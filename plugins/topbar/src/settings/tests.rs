@@ -140,7 +140,7 @@ fn navigation_icons_have_a_separate_size_picker() {
 
 #[test]
 fn oxid_uses_its_official_name_in_the_theme_picker() {
-    assert_eq!(style_name(i18n::style::Style::Mac), "Oxid");
+    assert_eq!(style_name(i18n::style::Style::Mac), "Apple");
 }
 
 #[test]

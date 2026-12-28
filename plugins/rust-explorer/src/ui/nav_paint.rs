@@ -37,10 +37,11 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let gap_line = |dc: HDC, y: i32| fill(dc, rc(sc(24), y - sc(1), cr.right - sc(24), y + sc(1)), pal().accent, sc(1));
     let spacing = compact::cur();
     let right = cr.right - sc(8) - nav_bar::room(&cr); // where the rows end
+    let finder = finder::on();
     NAV.with_borrow(|n| {
         let here = n.iter().enumerate().filter(|(_, it)| !it.path.as_os_str().is_empty() && is_inside(&cur, &it.path.to_string_lossy().to_lowercase())).max_by_key(|(_, it)| (it.path.as_os_str().len(), it.glyph != FAVORITE_GLYPH)).map(|(i, _)| i);
         for (i, it, y) in pane_rows(n, cr.bottom, NAVSCROLL.get()) {
-            if this_pc(&it.path) { fill(dc, rc(sc(12), y, cr.right - sc(12), y + 1), pal().line, 0); }
+            if this_pc(&it.path) && !finder { fill(dc, rc(sc(12), y, cr.right - sc(12), y + 1), pal().line, 0); }
             if it.path.as_os_str().is_empty() {
                 paint_heading(dc, it, i, y, right, hot, pin_hot, f_head, f_glyph);
                 continue;
@@ -50,7 +51,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             let (th, ta) = (hv(5000 + i as i32, hot == i as i32), hv(6000 + i as i32, here == Some(i)));
             let p = press_t(5000 + i as i32);
             if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
-            if ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
+            if ta > 0.01 && !finder { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
             let label = labels::color(&it.path);
             let inset = if it.glyph == FAVORITE_GLYPH { sc(12) } else { 0 }; // below "Favorites"
             let line = rc(r.left + inset, y, r.right, y + sc(spacing.nav_row)); // the title line (a drive has its usage bar below it)
@@ -59,13 +60,14 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 .or_else(|| device_icon(&it.path).filter(|&i| i >= 0));
             let icon = own.unwrap_or_else(|| if inset > 0 { -1 } else { nav_icons::icon(&it.path) });
             let himl = if icon >= 0 { small_icons() } else { 0 };
-            if himl != 0 {
+            if himl != 0 && finder::icon(himl, icon, dc, line.left + sc(17), (line.top + line.bottom - sc(16)) / 2, 255) {
+            } else if himl != 0 {
                 let (mut iw, mut ih) = (0, 0);
                 ImageList_GetIconSize(himl as _, &mut iw, &mut ih);
                 ImageList_Draw(himl as _, icon, dc, line.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
             } else {
                 SelectObject(dc, f_glyph);
-                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| mix(pal().dim, pal().accent, ta));
+                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| if finder { pal().accent } else { mix(pal().dim, pal().accent, ta) });
                 text(dc, it.glyph, rc(line.left + sc(10), line.top, line.left + sc(40), line.bottom), ink, DT_CENTER);
             }
             SelectObject(dc, f_txt);
@@ -78,7 +80,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 end -= sc(18);
             }
             if let Some(c) = label.filter(|_| inset == 0) { spot(dc, end - sc(8), (line.top + line.bottom) / 2, c); end -= sc(18); }
-            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), mix(pal().dim, pal().text, ta.max(th)), DT_LEFT);
+            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), if finder { pal().text } else { mix(pal().dim, pal().text, ta.max(th)) }, DT_LEFT);
             if let Some(drive) = it.cap {
                 let bar = rc(r.left + sc(48), y + sc(spacing.nav_bar), r.right - sc(14), y + sc(spacing.nav_bar + 4));
                 usage_bar(dc, bar, pal().bg, drive);

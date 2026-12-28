@@ -92,7 +92,7 @@ pub(super) fn custom_pal(base: &Pal, o: [u32; 8]) -> Pal {
 /// Names of the colours the user can set, in the order of `Pal`'s fields (bg, line, hover, active, accent, text, dim).
 /// The macOS style's own settings, from %ProgramData%\WinRust\glass.txt (`name=value` lines, written by the Glass
 /// The macOS style's light colours (light glass, dark text).
-pub const MAC_LIGHT: Pal = Pal { bg: rgb(236, 238, 242), line: rgb(204, 206, 212), hover: rgb(224, 226, 231), active: rgb(212, 215, 221), accent: rgb(0, 122, 255), text: rgb(28, 28, 30), dim: rgb(98, 100, 108) };
+pub const MAC_LIGHT: Pal = Pal { bg: rgb(245, 245, 247), line: rgb(218, 218, 222), hover: rgb(232, 232, 237), active: rgb(220, 220, 225), accent: rgb(0, 122, 255), text: rgb(29, 29, 31), dim: rgb(104, 104, 110) };
 
 pub const COLOR_NAMES: [&str; 8] = ["bg", "line", "hover", "active", "accent", "text", "dim", "icon"];
 

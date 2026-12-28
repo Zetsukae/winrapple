@@ -19,6 +19,7 @@ impl App {
         if !g.shown(lay.nav) {
             return;
         }
+        let apple = winrust_common::style::apple();
         g.fill(lay.nav, th.nav);
         g.glyph(lay.nav_toggle, '\u{E700}', th.text, false);
         if ui.hit == Hit::NavToggle {
@@ -30,15 +31,20 @@ impl App {
             let sel = page == ui.page;
             let hov = ui.hit == Hit::Nav(i);
             if sel || hov {
-                g.round(r.inset(g.px(3.0)), g.px(5.0), Some(if sel { th.sel } else { th.hover }), None);
+                g.round(r.inset(g.px(3.0)), g.px(5.0), Some(if !sel { th.hover } else if apple { th.accent } else { th.sel }), None);
             }
-            if sel {
+            if sel && !apple {
                 g.round(R::new(r.l + g.px(3.0), r.t + r.h() / 2 - g.px(8.0), r.l + g.px(6.0), r.t + r.h() / 2 + g.px(8.0)), g.px(2.0), Some(th.accent), None);
             }
             let ir = R::new(r.l, r.t, r.l + g.px(NAV_W), r.b);
-            g.glyph(ir, icon, if sel { th.accent } else { th.text }, false);
+            let (sign, ink) = match (sel, apple) {
+                (false, _) => (th.text, th.text),
+                (true, false) => (th.accent, th.text),
+                (true, true) => (Rgb(255, 255, 255), Rgb(255, 255, 255)),
+            };
+            g.glyph(ir, icon, sign, false);
             if ui.nav_open {
-                g.text(R::new(r.l + g.px(NAV_W), r.t, r.r - g.px(8.0), r.b), label, Font::Ui, th.text);
+                g.text(R::new(r.l + g.px(NAV_W), r.t, r.r - g.px(8.0), r.b), label, Font::Ui, ink);
             }
         }
     }
@@ -53,7 +59,9 @@ impl App {
         g.text(lay.title, page_title(ui.page), Font::Title, th.text);
         if ui.page_has_search() {
             g.round(lay.search, g.px(5.0), Some(th.panel), Some(th.border));
-            g.hline(lay.search.l + g.px(5.0), lay.search.r - g.px(5.0), lay.search.b - 1, th.accent.lerp(th.panel, 0.4));
+            if !winrust_common::style::apple() {
+                g.hline(lay.search.l + g.px(5.0), lay.search.r - g.px(5.0), lay.search.b - 1, th.accent.lerp(th.panel, 0.4));
+            }
             g.glyph(R::new(lay.search.r - g.px(32.0), lay.search.t, lay.search.r - g.px(4.0), lay.search.b), '\u{E721}', th.dim, true);
         }
         for (r, btn, label, glyph) in &lay.buttons {
@@ -79,6 +87,7 @@ impl App {
         let cols = columns(page);
         let xs = &lay.col_x;
         let area = lay.rows_area;
+        let apple = winrust_common::style::apple();
 
         // шапка
         let sort = ui.sort_of(page);
@@ -127,7 +136,7 @@ impl App {
                     g.glyph(R::new(cell.r - g.px(24.0), cell.t, cell.r - g.px(4.0), cell.t + g.px(14.0)), ch, dim, true);
                 }
             }
-            if i > 0 {
+            if i > 0 && !apple {
                 g.vline(cell.l, lay.header.t, lay.header.b, th.border);
             }
         }
@@ -157,13 +166,14 @@ impl App {
             if row.header {
                 // a section heading: the name over the whole row, no cells
                 g.fill(R::new(area.l, y, area.r, y + row_h), th.bg);
-                g.text(R::new(xs[0] + g.px(12.0), y, area.r, y + row_h), row.cells.first().map_or("", String::as_str), Font::Semibold, th.accent);
+                g.text(R::new(xs[0] + g.px(12.0), y, area.r, y + row_h), row.cells.first().map_or("", String::as_str), Font::Semibold, if apple { th.dim } else { th.accent });
                 g.hline(area.l, area.r, y + row_h - 1, th.border);
                 continue;
             }
             let selected = ui.sel.as_deref() == Some(row.key.as_str());
             let hovered = matches!(ui.hit, Hit::Row(j) | Hit::Chevron(j) if j == i);
-            let base = if selected { th.sel } else if hovered { th.hover } else { th.bg };
+            let stripe = if apple && i % 2 == 1 { th.bg.lerp(th.text, 0.03) } else { th.bg };
+            let base = if selected { th.sel } else if hovered { th.hover } else { stripe };
             if pass == 0 {
                 g.fill(R::new(area.l, y, xs[lay.cols.len()].min(area.r), y + row_h), base);
                 continue;
@@ -177,7 +187,10 @@ impl App {
                 let mut tc = th.text;
                 if let Some(Some((v, scale))) = row.heat.get(ci) {
                     let h = heat(&th, *v, *scale);
-                    let back = if selected { h.lerp(th.text, 0.07) } else if hovered { h.lerp(th.text, 0.04) } else { h };
+                    let back = if apple {
+                        // under a tenth of the scale the row keeps its own colour
+                        if selected || *v < *scale * 0.1 { base } else { h }
+                    } else if selected { h.lerp(th.text, 0.07) } else if hovered { h.lerp(th.text, 0.04) } else { h };
                     g.fill(cell, back);
                     if *v < 0.05 {
                         tc = th.dim.readable_on(back, th.text);
@@ -212,7 +225,7 @@ impl App {
                     g.text(inner, text, Font::Ui, tc);
                 }
             }
-            for i in (1..lay.cols.len()).filter(|_| pass == 1) {
+            for i in (1..lay.cols.len()).filter(|_| pass == 1 && !apple) {
                 if cols[lay.cols[i]].metric.is_some() || cols[lay.cols[i - 1]].metric.is_some() {
                     g.vline(xs[i], y, y + row_h, th.border);
                 }

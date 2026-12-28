@@ -60,6 +60,7 @@ pub(crate) fn rescan(hwnd: HWND, drive: char) {
 pub(crate) unsafe fn title_bar(hwnd: HWND) {
     let dark = !winrust_common::style::style().light() as i32;
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, &dark as *const _ as _, 4) };
+    winrust_common::style::apple_caption(hwnd);
 }
 
 unsafe fn paint(hwnd: HWND) {

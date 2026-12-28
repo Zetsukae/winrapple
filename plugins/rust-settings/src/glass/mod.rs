@@ -122,6 +122,9 @@ pub(super) unsafe fn card(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
             // Leave the cached grain visible across the entire card, even when scrolling.
             fill_rounded_on(g, r, t.card, 0.18, d);
             outline(g, r, t.fg, 0.10, 1.0, d);
+        } else if t.mac {
+            fill_rounded_on(g, r, t.card, 1.0, d);
+            outline(g, r, t.fg, if t.light { 0.06 } else { 0.07 }, 1.0, d);
         } else if !t.glass {
             fill_rounded_on(g, r, t.card, 1.0, d);
             outline(g, r, t.sep, 1.0, 1.0, d);
@@ -143,6 +146,9 @@ pub(super) unsafe fn field(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32, lit: 
             fill_rounded_on(g, r, t.accent, 0.13 * lit, d);
             return outline(g, r, t.fg, 0.14 + 0.13 * lit, 1.0, d);
         }
+        if t.mac {
+            return fill_rounded_on(g, r, t.fg, if t.light { 0.055 } else { 0.10 } + 0.05 * lit, d);
+        }
         fill_rounded_on(g, r, t.fg, if t.light { 0.045 } else { 0.085 } + 0.06 * lit, d);
         outline(g, r, t.fg, 0.12 + 0.14 * lit, 1.0, d);
     }
@@ -156,6 +162,10 @@ pub(super) unsafe fn chosen(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
             fill_rounded_on(g, r, t.accent, 0.15, d);
             return outline(g, r, t.accent, 0.55, 1.0, d);
         }
+        if t.mac {
+            fill_rounded_on(g, r, t.accent, if t.light { 0.12 } else { 0.20 }, d);
+            return outline(g, r, t.accent, 0.55, 1.0, d);
+        }
         if !t.square {
             // the edge glows outwards
             for (k, a) in [(3, 0.05), (2, 0.08), (1, 0.12)] {
@@ -165,6 +175,17 @@ pub(super) unsafe fn chosen(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
         gradient(g, r, argb(mix(t.accent, WHITE, 0.5), 0.26), argb(t.accent, 0.20), d, false);
         outline(g, r, glow, 0.85, 1.3, d);
     }
+}
+
+/// The open page in the Apple sidebar: solid, its text goes white.
+pub(super) unsafe fn selection(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
+    unsafe { if t.mac { fill_rounded_on(g, r, t.accent, 1.0, d) } else { chosen(g, r, t, d) } }
+}
+
+/// The coloured square under a white sign, a little lighter at its top.
+pub(super) unsafe fn tile(g: *mut GpGraphics, r: RECT, color: u32) {
+    let d = (r.right - r.left) * 46 / 100;
+    unsafe { gradient(g, r, argb(mix(color, WHITE, 0.16), 1.0), argb(mix(color, 0, 0.05), 1.0), d, false) }
 }
 
 /// Only the edge of a selection. The glass behind the list stays transparent.
@@ -185,7 +206,7 @@ pub(super) unsafe fn menu_edge(g:*mut GpGraphics, r:RECT, t:&Theme, d:i32, dpi:i
 /// A slider from `l` to `r` (device px) at height `cy`, filled to `v` in the two colours; without a value only its track.
 pub(super) unsafe fn slider(g: *mut GpGraphics, l: i32, r: i32, cy: i32, v: Option<f32>, colors: (u32, u32), t: &Theme, dpi: i32) {
     let p = |v: i32| v * dpi / 96;
-    let (h, rd) = (p(6), |v: i32| if t.square { 0 } else { v });
+    let (h, rd) = (p(if t.mac { 4 } else { 6 }), |v: i32| if t.square { 0 } else { v });
     let bar = RECT { left: l, top: cy - h / 2, right: r, bottom: cy - h / 2 + h };
     unsafe {
         fill_rounded_on(g, bar, t.fg, 0.16, rd(h));
@@ -196,6 +217,12 @@ pub(super) unsafe fn slider(g: *mut GpGraphics, l: i32, r: i32, cy: i32, v: Opti
             fill_rounded_on(g, RECT { right: x, ..bar }, t.accent, 1.0, rd(h));
             disc(p(9), t.card, 1.0);
             return disc(p(7), t.fg, 1.0);
+        }
+        if t.mac {
+            fill_rounded_on(g, RECT { right: x, ..bar }, t.accent, 1.0, rd(h));
+            disc(p(11), 0, 0.10);
+            disc(p(10), 0, 0.14);
+            return disc(p(9), WHITE, 1.0);
         }
         gradient(g, RECT { right: x, ..bar }, argb(colors.0, 1.0), argb(colors.1, 1.0), rd(h), true);
         disc(p(13), colors.1, 0.22);
@@ -221,6 +248,14 @@ pub(super) unsafe fn switch(g: *mut GpGraphics, right: i32, cy: i32, at: Option<
             fill_rounded_on(g, r, t.accent, at, rd(h));
             outline(g, r, mix(t.dim, t.accent, at), 1.0, 1.0, rd(h));
             return fill_rounded_on(g, knob, mix(t.dim, t.bg, at), 1.0, rd(h - p(8)));
+        }
+        if t.mac {
+            fill_rounded_on(g, r, t.fg, if t.light { 0.13 } else { 0.2 } * (1.0 - at), h);
+            fill_rounded_on(g, r, t.accent, at, h);
+            let x = r.left + p(2) + ((w - h) as f32 * at) as i32;
+            let knob = RECT { left: x, top: r.top + p(2), right: x + h - p(4), bottom: r.bottom - p(2) };
+            fill_rounded_on(g, RECT { top: knob.top + 1, bottom: knob.bottom + 1, ..knob }, 0, 0.18, h - p(4));
+            return fill_rounded_on(g, knob, WHITE, 1.0, h - p(4));
         }
         fill_rounded_on(g, r, t.fg, 0.2 * (1.0 - at), rd(h));
         let end = if warm { rgb(255, 205, 140) } else { blue(t).1 };

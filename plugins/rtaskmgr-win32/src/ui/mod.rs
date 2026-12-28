@@ -74,7 +74,17 @@ pub fn theme_fixed_note() -> &'static str {
 
 /// What the window wears.
 pub fn current_theme(dark: bool) -> Theme {
-    if theme_fixed() { win98_theme() } else { theme(dark) }
+    if theme_fixed() { win98_theme() } else if winrust_common::style::apple() { apple_theme(dark) } else { theme(dark) }
+}
+
+/// Activity Monitor: plain rows, and a blue breath only behind what really works.
+fn apple_theme(dark: bool) -> Theme {
+    let t = theme(dark);
+    if dark {
+        Theme { bg: Rgb(30, 30, 32), nav: Rgb(40, 40, 42), panel: Rgb(50, 50, 54), border: Rgb(54, 54, 58), sel: Rgb(10, 100, 200), hover: Rgb(44, 44, 47), heat0: Rgb(30, 30, 32), heat1: Rgb(24, 74, 130), dim: Rgb(152, 152, 158), ..t }
+    } else {
+        Theme { bg: Rgb(255, 255, 255), nav: Rgb(238, 238, 241), accent: Rgb(0, 122, 255), sel: Rgb(176, 212, 255), heat0: Rgb(255, 255, 255), heat1: Rgb(168, 207, 252), ..t }
+    }
 }
 
 pub fn theme(dark: bool) -> Theme {

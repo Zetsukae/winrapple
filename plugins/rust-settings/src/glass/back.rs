@@ -67,9 +67,9 @@ pub(crate) fn reload_aurora() {
     AURORA_CACHE.store(u8::MAX, Relaxed);
 }
 
-/// Whether `style` supports the Aurora backdrop at all: White road, Ruby, Terminal and Windows 98 keep their own.
+/// Whether `style` supports the Aurora backdrop at all: White road, Ruby, Terminal, Windows 98 and Apple keep their own.
 pub(crate) fn aurora_style_for(style: Style) -> bool {
-    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98)
+    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::Mac)
 }
 
 /// Whether `style` renders the Aurora gradient given the user's `aurora_on` toggle.
@@ -160,6 +160,11 @@ unsafe fn draw_back(like: HDC, key: Key, t: &Theme) -> Option<Back> {
         }
         with_canvas(dc, |g| {
             let line = if t.light { 0.10 } else { 0.13 };
+            if t.mac {
+                // the sidebar a shade away from the page, no line under the header
+                fill_rounded_on(g, RECT { right: side, ..all }, t.fg, if t.light { 0.035 } else { 0.05 }, 0);
+                return fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, if t.light { t.fg } else { 0 }, if t.light { 0.10 } else { 0.45 }, 0);
+            }
             if matte.is_none() {
                 fill_rounded_on(g, RECT { right: side, ..all }, if t.light { WHITE } else { t.fg }, if t.light { 0.30 } else { 0.055 }, 0);
             }
@@ -224,7 +229,7 @@ mod tests {
     fn use_aurora_respects_style_and_toggle() {
         for s in style::ALL {
             assert!(!use_aurora(s, false), "aurora disabled must turn off {s:?}");
-            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98);
+            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::Mac);
             assert_eq!(use_aurora(s, true), expected_on, "aurora enabled for {s:?}");
         }
     }
@@ -266,7 +271,7 @@ mod tests {
 
     #[test]
     fn back_key_invalidates_when_aurora_toggles_even_with_same_bg() {
-        let t = Theme { bg: rgb(22, 22, 24), card: rgb(36, 36, 40), sep: rgb(46, 46, 50), hover: rgb(44, 44, 49), accent: rgb(10, 132, 255), fg: rgb(245, 245, 247), dim: rgb(142, 142, 147), off: rgb(60, 60, 65), square: false, glass: false, light: false, themed: false, online: None, good: style::GOOD, warn: style::WARN, bad: style::BAD, on_accent: WHITE };
+        let t = Theme { bg: rgb(22, 22, 24), card: rgb(36, 36, 40), sep: rgb(46, 46, 50), hover: rgb(44, 44, 49), accent: rgb(10, 132, 255), fg: rgb(245, 245, 247), dim: rgb(142, 142, 147), off: rgb(60, 60, 65), square: false, glass: false, light: false, themed: false, mac: false, online: None, good: style::GOOD, warn: style::WARN, bad: style::BAD, on_accent: WHITE };
         let k_on = back_key(1010, 740, 96, &t, Style::Normal, true, 0);
         let k_off = back_key(1010, 740, 96, &t, Style::Normal, false, 0);
         assert_ne!(k_on, k_off);

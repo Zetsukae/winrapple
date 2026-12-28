@@ -23,6 +23,12 @@ fn disk_text(letter: char, free: u64, total: u64) -> String {
     format!("{letter}: {}", drive_used_text(&gb(total.saturating_sub(free)).to_string(), &format!("{} GB", gb(total))))
 }
 
+/// The place of a square icon `inset` from the left edge of `r`, in its middle.
+fn badge_square(r: RECT, inset: i32, side: i32) -> RECT {
+    let top = (r.top + r.bottom - side) / 2;
+    RECT { left: r.left + inset, top, right: r.left + inset + side, bottom: top + side }
+}
+
 pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scroll: i32, ink: &mut Ink) {
     let p = |v: i32| v * a.dpi / 96;
     let rd = |v: i32| if t.square { 0 } else { p(v) };
@@ -33,10 +39,10 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
     let night = fx::FX.with_borrow_mut(|f| f.knob(usize::MAX, d.night));
     let on = |r: &RECT| place(r, cw, a.dpi, scroll);
     let visible = |r: &RECT| r.bottom > p(HEAD) && r.top < ch;
-    let label = |page: usize, want: &dyn Fn(&Row) -> bool| a.pages[page].rows.iter().find(|r| want(r)).and_then(find::label).unwrap_or_default();
+    let label = |page: usize, want: &dyn Fn(&Row) -> bool| a.pages[page].rows.iter().find(|r| want(match r { Row::Hint(inner, _) => inner, r => r })).and_then(find::label).unwrap_or_default();
     let above = |r: RECT, dy: i32| RECT { top: r.top - p(dy), bottom: r.top - p(dy) + p(20), ..r };
     let white = rgb(255, 255, 255);
-    let icon = |page: usize| if t.themed { mix(t.fg, t.accent, 0.22) } else if t.square { t.accent } else if t.light { ICONS[page].1 } else { mix(ICONS[page].1, white, 0.35) };
+    let icon = |page: usize| if t.mac { ICONS[page].1 } else if t.themed { mix(t.fg, t.accent, 0.22) } else if t.square { t.accent } else if t.light { ICONS[page].1 } else { mix(ICONS[page].1, white, 0.35) };
     unsafe {
         glass::with_canvas(mem, |g| {
             for c in lay.cards.iter().map(on).filter(visible) {
@@ -56,8 +62,14 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                             NET_PAGE => t!("Сеть и устройства", "Network & devices", ar: "الشبكة والأجهزة", ja: "ネットワークとデバイス", pt: "Rede e dispositivos", zh: "网络和设备", cs: "Síť a zařízení", es: "Red y dispositivos", de: "Netzwerk und Geräte", fr: "Réseau et appareils", tr: "Ağ ve aygıtlar", tw: "網路與裝置", ko: "네트워크 및 장치", uk: "Мережа та пристрої", pl: "Sieć i urządzenia"),
                             _ => &a.pages[page].title,
                         };
-                        ink.icon(16.0, ICONS[page].0, RECT { right: r.left + p(18), ..r }, icon(page), DT_LEFT);
-                        ink.bold(14.5, name, RECT { left: r.left + p(26), right: r.right - p(20), ..r }, t.fg, DT_LEFT);
+                        if t.mac {
+                            let mark = badge_square(r, p(0), p(20));
+                            glass::tile(g, mark, ICONS[page].1);
+                            ink.icon(12.0, ICONS[page].0, mark, white, DT_CENTER);
+                        } else {
+                            ink.icon(16.0, ICONS[page].0, RECT { right: r.left + p(18), ..r }, icon(page), DT_LEFT);
+                        }
+                        ink.bold(14.5, name, RECT { left: r.left + p(if t.mac { 29 } else { 26 }), right: r.right - p(20), ..r }, t.fg, DT_LEFT);
                         ink.icon(11.0, "\u{E76C}", r, mix(t.dim, t.accent, lit), DT_RIGHT);
                     }
                     Part::Bright => {
@@ -185,6 +197,9 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                             Some(false) => sidebar::warn(t),
                             None => icon(page),
                         };
+                        if t.mac {
+                            glass::tile(g, badge_square(r, p(8), p(24)), ICONS[page].1);
+                        }
                         if t.themed && ok.is_some() {
                             let mark = RECT { left: r.left + p(5), right: r.left + p(33), top: r.top + p(10), bottom: r.bottom - p(10) };
                             glass::fill_rounded_on(g, mark, color, 0.13, rd(28));
@@ -194,7 +209,11 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                             (true, Some(false)) => "\u{E7BA}",
                             _ => ICONS[page].0,
                         };
-                        ink.icon(18.0, glyph, RECT { right: r.left + p(38), ..r }, color, DT_CENTER);
+                        if t.mac {
+                            ink.icon(14.0, ICONS[page].0, badge_square(r, p(8), p(24)), white, DT_CENTER);
+                        } else {
+                            ink.icon(18.0, glyph, RECT { right: r.left + p(38), ..r }, color, DT_CENTER);
+                        }
                         let tr = RECT { left: r.left + p(40), right: r.right - p(6), ..r };
                         if let Some(sub) = sub {
                             ink.body(13.5, &a.pages[page].title, RECT { top: r.top + p(6), bottom: r.top + p(26), ..tr }, t.fg, DT_LEFT);
@@ -217,7 +236,12 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                     Part::NewItem(k) => {
                         if let Some(entry) = whats_new::active_entry(k) {
                             glass::field(g, r, t, rd(14), lit);
-                            ink.icon(15.0, ICONS[entry.page].0, RECT { right: r.left + p(34), ..r }, icon(entry.page), DT_CENTER);
+                            if t.mac {
+                                glass::tile(g, badge_square(r, p(7), p(22)), ICONS[entry.page].1);
+                                ink.icon(13.0, ICONS[entry.page].0, badge_square(r, p(7), p(22)), white, DT_CENTER);
+                            } else {
+                                ink.icon(15.0, ICONS[entry.page].0, RECT { right: r.left + p(34), ..r }, icon(entry.page), DT_CENTER);
+                            }
                             let chip = whats_new::new_chip_label();
                             let cw_chip = (text_width(mem, a.fonts[3], chip) + p(14)).min(p(72));
                             let chip_r = RECT { left: r.right - p(24) - cw_chip, top: r.top + p(9), right: r.right - p(24), bottom: r.bottom - p(9) };

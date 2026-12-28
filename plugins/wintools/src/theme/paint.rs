@@ -42,6 +42,35 @@ pub(super) fn measure_menu(h: HWND, m: &mut MEASUREITEMSTRUCT) {
     m.itemHeight = if text.is_empty() { px(9) } else { cy + px(8) } as u32;
 }
 
+/// The signs a calculator shows, for what its keys type.
+fn key_sign(caption: &str) -> &str {
+    match caption {
+        "/" => "÷",
+        "*" => "×",
+        "-" => "−",
+        "sqrt" => "√",
+        "^" => "xʸ",
+        c => c,
+    }
+}
+
+/// A calculator key as a pill: grey digits, lighter functions, orange operators.
+fn apple_key(c: &NMCUSTOMDRAW, kind: usize, caption: &str, pressed: bool, level: f32) {
+    let (p, light, mix) = (pal(), style::style().light(), crate::anim::mix);
+    let (back, ink) = match kind {
+        KIND_KEY_OP | KIND_KEY_EQ => (style::rgb(255, 149, 0), style::rgb(255, 255, 255)),
+        KIND_KEY_FN => (mix(p.bg, p.text, if light { 0.17 } else { 0.32 }), p.text),
+        _ => (if light { style::rgb(255, 255, 255) } else { mix(p.bg, p.text, 0.17) }, p.text),
+    };
+    let back = mix(back, if light { p.text } else { style::rgb(255, 255, 255) }, if pressed { 0.25 } else { level * 0.1 });
+    fill(c.hdc, &c.rc, p.bg);
+    draw::smooth(c.hdc, &c.rc, back);
+    let sign = key_sign(caption);
+    let big = matches!(kind, KIND_KEY | KIND_KEY_OP | KIND_KEY_EQ) || sign != caption;
+    let font = draw::Font::new(super::ui_face(), if big { 15 } else { 11 }, if kind == KIND_KEY { 400 } else { 600 });
+    draw::text(c.hdc, sign, c.rc, ink, &font, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
 /// Push buttons are drawn whole; other custom-draw notifications are left to the control.
 pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
     let mut name = [0u16; 16];
@@ -58,6 +87,16 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
     let radius = if style::style().square() { 0 } else { px(12) };
     let mix = crate::anim::mix;
     let caption = text(h);
+    if kind >= KIND_KEY && style::apple() {
+        unsafe { SelectObject(c.hdc, send(h, WM_GETFONT, 0, 0) as HFONT) };
+        apple_key(c, kind, &caption, pressed, level);
+        return Some(CDRF_SKIPDEFAULT as LRESULT);
+    }
+    let kind = match kind {
+        KIND_KEY_EQ => KIND_ACCENT,
+        KIND_KEY.. => 0,
+        k => k,
+    };
     unsafe { SelectObject(c.hdc, send(h, WM_GETFONT, 0, 0) as HFONT) };
     match kind {
         KIND_TAB => {
@@ -110,13 +149,13 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
 /// DarkMode_Explorer has no edge for an edit box or a list box and Windows draws a thick white one: this puts the grey line of the other boxes there.
 pub(super) unsafe extern "system" fn edge_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
     let done = unsafe { DefSubclassProc(h, msg, wp, lp) };
-    if msg == WM_NCPAINT && !style::style().light() && unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_CLIENTEDGE != 0 {
+    if msg == WM_NCPAINT && (style::apple() || !style::style().light()) && unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_CLIENTEDGE != 0 {
         unsafe {
             let mut r: RECT = std::mem::zeroed();
             GetWindowRect(h, &mut r);
             OffsetRect(&mut r, -r.left, -r.top);
             let dc = GetWindowDC(h);
-            for colour in [0x9B9B9B, pal().bg] {
+            for colour in [if style::apple() { pal().line } else { 0x9B9B9B }, pal().bg] {
                 let b = CreateSolidBrush(colour);
                 FrameRect(dc, &r, b);
                 DeleteObject(b);

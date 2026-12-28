@@ -223,6 +223,15 @@ pub(super) static GLASS: Cached<GlassCfg> = Cached::new("glass.txt", GLASS_DEFAU
 
 /// The macOS style's glass is light (dark text on it): the appearance setting, or Windows' app theme when it follows it.
 pub fn mac_light() -> bool {
+    // WINRUST_APPEARANCE overrides the setting for this process only, as WINRUST_STYLE does the style
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    if let Some(light) = *ASKED.get_or_init(|| match std::env::var("WINRUST_APPEARANCE").as_deref() {
+        Ok("light") => Some(true),
+        Ok("dark") => Some(false),
+        _ => None,
+    }) {
+        return light;
+    }
     match glass_cfg().appearance {
         0 => true,
         1 => false,

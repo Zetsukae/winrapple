@@ -43,6 +43,28 @@ pub fn round(dc: HDC, r: &RECT, radius: i32, back: u32, border: Option<u32>) {
     }
 }
 
+/// A pill with smooth ends over whatever is there: drawn four times as large, then shrunk.
+pub fn smooth(dc: HDC, r: &RECT, colour: u32) {
+    const N: i32 = 4;
+    let (cx, cy) = (r.right - r.left, r.bottom - r.top);
+    if cx <= 0 || cy <= 0 {
+        return;
+    }
+    unsafe {
+        let mem = CreateCompatibleDC(dc);
+        let bmp = CreateCompatibleBitmap(dc, cx * N, cy * N);
+        let old = SelectObject(mem, bmp);
+        StretchBlt(mem, 0, 0, cx * N, cy * N, dc, r.left, r.top, cx, cy, SRCCOPY);
+        round(mem, &RECT { left: 0, top: 0, right: cx * N, bottom: cy * N }, cx.min(cy) * N, colour, None);
+        SetStretchBltMode(dc, HALFTONE);
+        SetBrushOrgEx(dc, 0, 0, null_mut());
+        StretchBlt(dc, r.left, r.top, cx, cy, mem, 0, 0, cx * N, cy * N, SRCCOPY);
+        SelectObject(mem, old);
+        DeleteObject(bmp);
+        DeleteDC(mem);
+    }
+}
+
 pub fn text(dc: HDC, s: &str, r: RECT, colour: u32, f: &Font, format: u32) {
     unsafe {
         let old = SelectObject(dc, f.0);

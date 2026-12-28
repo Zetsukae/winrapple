@@ -268,6 +268,11 @@ pub const KIND_TAB: usize = 1;
 pub const KIND_FLAT: usize = 2;
 pub const KIND_FLAT_STRIP: usize = 3; // flat, on the darker tab strip
 pub const KIND_ACCENT: usize = 4;
+// the calculator's keys: digits, functions, operators and "=" (round in the Apple style, ordinary buttons elsewhere)
+pub const KIND_KEY: usize = 5;
+pub const KIND_KEY_FN: usize = 6;
+pub const KIND_KEY_OP: usize = 7;
+pub const KIND_KEY_EQ: usize = 8;
 
 pub fn set_kind(button: HWND, kind: usize) {
     unsafe { SetPropW(button, w("wr-kind").as_ptr(), kind as HANDLE) };

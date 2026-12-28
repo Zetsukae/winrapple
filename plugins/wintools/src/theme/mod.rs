@@ -35,6 +35,7 @@ fn face(s: Style) -> &'static str {
     match s {
         Style::Terminal => "Consolas",
         Style::Win98 => "Tahoma",
+        Style::Mac => style::mac_face(),
         _ => "Segoe UI",
     }
 }

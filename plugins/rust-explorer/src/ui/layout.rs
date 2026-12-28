@@ -38,7 +38,7 @@ pub(crate) fn new_button_w() -> i32 {
 
 // Allow room for the full command strip and the breadcrumbs before sharing a row.
 // Use only the client width so navigation and search never move the file list vertically.
-fn separate_address(cw: i32) -> bool { cw < sc(1100) }
+fn separate_address(cw: i32) -> bool { cw < sc(1100) && !finder::on() }
 
 pub(crate) fn chrome_height(cw: i32) -> i32 {
     sc(CHROME_H) + if separate_address(cw) { sc(44) } else { 0 }
@@ -77,7 +77,7 @@ pub(crate) fn layout(cw: i32, n: usize) -> Layout {
     let search = take_right(3);
     let (can_new, drives) = ST.with(|s| s.try_borrow().map_or((false, false), |s| (can_create(&s.dir), this_pc(&s.dir))));
     let new_left = reload.right + sc(6);
-    let new = if can_new && slots >= 9 {
+    let new = if can_new && slots >= 9 && !finder::on() {
         let room = search.left - new_left - sc(8);
         let width = if new_button_w() <= room { new_button_w() } else { bs };
         if width <= room { rc(new_left, by0, new_left + width, by1) } else { hidden }
@@ -86,7 +86,7 @@ pub(crate) fn layout(cw: i32, n: usize) -> Layout {
     let start = new.right.max(left - gap) + sc(8);
     let reserve = if separate_address(cw) { 0 } else { sc(120) + sc(8) };
     let limit = search.left - sc(8) - reserve;
-    let cmds: Vec<RECT> = if drives || slots < 8 { vec![] } else {
+    let cmds: Vec<RECT> = if drives || slots < 8 || finder::on() { vec![] } else {
         (0..CMD_GLYPHS.len() as i32).map(|i| {
             let x = start + i * step;
             rc(x, by0, x + bs, by1)

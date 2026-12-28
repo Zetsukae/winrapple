@@ -105,7 +105,8 @@ unsafe fn build_scaled(idx: i32, px: i32) -> Option<(Box<[u32]>, *mut GpBitmap)>
         let fb = shil_icon(SHIL_EXTRALARGE as i32, idx);
         if !fb.is_null() { if let Some(e2) = extract_hicon(fb) { ext = Some(e2); } DestroyIcon(fb); }
     }
-    let (sw, sh, src_px) = ext?;
+    let (sw, sh, mut src_px) = ext?;
+    crate::ui::finder::recolour(idx, &mut src_px);
     scale_to_px(sw, sh, src_px, px)
 }
 

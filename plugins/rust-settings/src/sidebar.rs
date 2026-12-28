@@ -202,26 +202,26 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
         };
         glass::with_canvas(mem, |g| {
             if let Some(mini) = mini {
-                glass::card(g, mini, t, rd(22));
-                glass::fill_rounded_on(g, mini, t.accent, 0.1 + 0.14 * hot(Nav::Mini), rd(22));
+                if t.mac { glass::fill_rounded_on(g, mini, t.fg, 0.08 * hot(Nav::Mini), rd(16)); } else { glass::card(g, mini, t, rd(22)); }
+                if !t.mac { glass::fill_rounded_on(g, mini, t.accent, 0.1 + 0.14 * hot(Nav::Mini), rd(22)); }
             }
-            glass::card(g, lg, t, rd(24));
+            if !t.mac { glass::card(g, lg, t, rd(24)); }
             if a.home {
-                glass::chosen(g, lg, t, rd(24));
+                glass::selection(g, lg, t, rd(24));
             } else {
                 glass::fill_rounded_on(g, lg, t.fg, 0.05 * hot(Nav::Logo), rd(24));
             }
-            let mark = RECT { left: lg.left + p(10), top: lg.top + p(12), right: lg.left + p(42), bottom: lg.top + p(44) };
-            glass::fill_rounded_on(g, mark, if t.light || t.themed { t.accent } else { mix(t.accent, rgb(255, 255, 255), 0.25) }, if t.square || t.themed { 1.0 } else { 0.75 }, rd(16));
-            glass::field(g, sp, t, rd(30), hot(Nav::Search));
+            let mark = header::mark(t.mac, lg, a.dpi);
+            if t.mac { glass::tile(g, mark, rgb(142, 142, 147)); } else { glass::fill_rounded_on(g, mark, if t.light || t.themed { t.accent } else { mix(t.accent, rgb(255, 255, 255), 0.25) }, if t.square || t.themed { 1.0 } else { 0.75 }, rd(16)); }
+            glass::field(g, sp, t, rd(if t.mac { 14 } else { 30 }), hot(Nav::Search));
             if searching {
                 let r = RECT { left: sp.left + 1, top: sp.top + 1, right: sp.right - 1, bottom: sp.bottom - 1 };
-                glass::fill_rounded_on(g, r, t.card, 1.0, rd(30) - 2); // the solid colour of the edit control in it
+                glass::fill_rounded_on(g, r, t.card, 1.0, rd(if t.mac { 14 } else { 30 }) - 2); // the solid colour of the edit control in it
             }
             glass::fill_rounded_on(g, RECT { left: p(16), top: foot, right: p(SIDE - 16), bottom: foot + 1 }, t.fg, 0.13, 0);
-            glass::field(g, us, t, rd(16), hot(Nav::User));
+            if t.mac { glass::fill_rounded_on(g, us, t.fg, 0.07 * hot(Nav::User), rd(14)); } else { glass::field(g, us, t, rd(16), hot(Nav::User)); }
         });
-        header::labels(ink, lg, mini, a.dpi, t);
+        header::labels(a.home, ink, lg, mini, a.dpi, t);
         ink.icon(14.0, "\u{E721}", RECT { right: sp.left + p(30), ..sp }, t.dim, DT_CENTER);
         if !searching {
             ink.body(13.5, search_placeholder_for(lang!()), search_placeholder_rect(a.dpi), t.dim, DT_LEFT);
@@ -241,9 +241,14 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
             for (i, entry) in list.iter().enumerate().filter(|(i, _)| shown(&row(*i))) {
                 let Entry::Item(e) = entry else { continue };
                 if current(e) {
-                    glass::chosen(g, row(i), t, rd(16));
+                    glass::selection(g, row(i), t, rd(if t.mac { 14 } else { 16 }));
                 } else {
-                    glass::fill_rounded_on(g, row(i), t.fg, 0.07 * hot(Nav::Item(i)), rd(16));
+                    glass::fill_rounded_on(g, row(i), t.fg, 0.07 * hot(Nav::Item(i)), rd(if t.mac { 14 } else { 16 }));
+                }
+                if t.mac {
+                    let (r, half) = (row(i), p(11));
+                    let mid = (r.top + r.bottom) / 2;
+                    glass::tile(g, RECT { left: r.left + p(7), top: mid - half, right: r.left + p(7) + 2 * half, bottom: mid + half }, ICONS[e.page].1);
                 }
             }
             for (i, b, w) in &badges {
@@ -264,9 +269,13 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
                 Entry::Item(e) => {
                     let (glyph, color) = ICONS[e.page];
                     let on = current(e);
-                    ink.icon(16.0, glyph, RECT { left: r.left + p(8), right: r.left + p(28), ..r }, tint(color), DT_CENTER);
+                    if t.mac {
+                        ink.icon(13.0, glyph, RECT { left: r.left + p(7), right: r.left + p(29), ..r }, rgb(255, 255, 255), DT_CENTER);
+                    } else {
+                        ink.icon(16.0, glyph, RECT { left: r.left + p(8), right: r.left + p(28), ..r }, tint(color), DT_CENTER);
+                    }
                     let room = badges.iter().find(|b| b.0 == i).map_or(0, |b| b.2 + p(6));
-                    ink.body(13.5, &line_text(e, &list, &a.pages), RECT { left: r.left + p(36), right: r.right - p(8) - room, ..r }, if on || t.square { t.fg } else { mix(t.dim, t.fg, 0.8) }, DT_LEFT);
+                    ink.body(13.5, &line_text(e, &list, &a.pages), RECT { left: r.left + p(36), right: r.right - p(8) - room, ..r }, if t.mac && on { t.on_accent } else if on || t.square || t.mac { t.fg } else { mix(t.dim, t.fg, 0.8) }, DT_LEFT);
                 }
             }
         }

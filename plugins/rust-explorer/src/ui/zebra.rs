@@ -12,7 +12,11 @@ static INIT: OnceLock<()> = OnceLock::new();
 fn dir() -> PathBuf { PathBuf::from(env::var_os("APPDATA").unwrap_or_default()).join("rust-explorer") }
 
 /// Reads the persisted alternating-rows flag from `dir` (default false when absent).
-pub(crate) fn load_in(dir: &Path) -> bool { dir.join(FILE).exists() }
+#[cfg(test)]
+pub(crate) fn load_in(dir: &Path) -> bool { load_or(dir, false) }
+
+/// The same with the state of a user who never chose: Finder has its stripes from the start.
+fn load_or(dir: &Path, fresh: bool) -> bool { fs::read_to_string(dir.join(FILE)).map_or(fresh, |s| s.trim() != "0") }
 
 /// Persists the alternating-rows flag inside `dir`.
 pub(crate) fn set_in(dir: &Path, on: bool) {
@@ -25,7 +29,7 @@ pub(crate) fn set_in(dir: &Path, on: bool) {
     }
 }
 
-fn ensure_loaded() { INIT.get_or_init(|| { ON.store(load_in(&dir()), Relaxed); }); }
+fn ensure_loaded() { INIT.get_or_init(|| { ON.store(load_or(&dir(), finder::on()), Relaxed); }); }
 
 /// Alternating row colors are switched on.
 pub(crate) fn on() -> bool {
@@ -38,6 +42,7 @@ pub(crate) fn toggle() {
     ensure_loaded();
     let next = !ON.fetch_xor(true, Relaxed);
     set_in(&dir(), next);
+    if !next && finder::on() { let _ = fs::write(dir().join(FILE), "0"); } // switched off for good
     let main = ST.with(|c| c.try_borrow().map_or(ptr::null_mut(), |st| st.main_list));
     if !main.is_null() { unsafe { InvalidateRect(main, ptr::null(), 0) }; }
 }

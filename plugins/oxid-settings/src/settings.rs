@@ -15,7 +15,7 @@ impl Glass {
                 ui.image(id, vec2(54.0, 54.0), 0.0);
                 ui.space(8.0);
             }
-            ui.heading("Oxid");
+            ui.heading("winrapple");
             ui.secondary(t!("Liquid Glass для WinRust", "Liquid Glass for WinRust", ar: "Liquid Glass لـ WinRust", zh: "WinRust 液态玻璃停靠栏", es: "Vidrio líquido para WinRust", tw: "適用於 WinRust 的液態玻璃", uk: "Liquid Glass для WinRust", de: "Liquid Glass für WinRust", pl: "Liquid Glass dla WinRust"));
             ui.space(14.0);
             nav_list(ui, &mut self.page, &[(Icon::Drop, t!("Оформление", "Appearance", ar: "المظهر", zh: "主题", es: "Apariencia", tw: "外觀", uk: "Оформлення", de: "Aussehen", pl: "Wygląd")), (Icon::Grid, t!("Док", "Dock", ar: "شريط الإرساء", zh: "停靠栏", es: "Dock", tw: "Dock", uk: "Док", de: "Dock", pl: "Dok")), (Icon::Home, t!("Пуск и часы", "Start & Clock", ar: "ابدأ والساعة", zh: "开始菜单与时钟", es: "Inicio y reloj", tw: "開始與時鐘", uk: "Пуск і годинник", de: "Start und Uhr", pl: "Start i zegar"))]);

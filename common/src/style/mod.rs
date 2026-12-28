@@ -37,7 +37,7 @@ pub use bar::{
     try_set_icon_size, try_set_side, try_set_start_left,
 };
 pub use corners::{CORNERS, Corners, corners, try_set_corners};
-pub use dwm::{dark_title_bar_attr, set_dark_title_bar};
+pub use dwm::{apple_caption, dark_title_bar_attr, set_dark_title_bar};
 pub use font_probe::icon_face_for;
 pub use fonts::{
     custom_ui_font, icon_face, load_private_fonts, mac_face, sans_face,
@@ -88,7 +88,7 @@ pub enum Style {
     Win7Dark, // the dark look #1422 was merged with: charcoal surfaces, the same taskbar, Start menu and tools, no Aero glass
     Win11Light,
     Win11Dark,
-    Mac,      // Oxid: a Liquid Glass dock hugging its icons, glass menus, Inter type
+    Mac,      // Apple, the default (its file name stays "oxid"): a Liquid Glass dock, glass menus, Inter type
     Sakura,     // blush pink, light, with soft glows
     Lagoon,     // deep turquoise, dark, with soft glows
 }
@@ -128,17 +128,19 @@ impl Style {
             Style::Win7Dark => crate::t!("Windows 7 (тёмная)", "Windows 7 Dark", ar: "Windows 7 داكن", ja: "Windows 7 ダーク", pt: "Windows 7 escuro", zh: "Windows 7 深色", es: "Windows 7 oscuro", tw: "Windows 7 深色", uk: "Windows 7 (темна)", de: "Windows 7 (dunkel)", pl: "Windows 7 (ciemny)"),
             Style::Win11Light => crate::t!("Windows 11 (светлая)", "Windows 11 Light", ar: "Windows 11 فاتح", ja: "Windows 11 ライト", pt: "Windows 11 claro", zh: "Windows 11 浅色", es: "Windows 11 claro", tw: "Windows 11 淺色", uk: "Windows 11 (світла)", de: "Windows 11 (hell)", pl: "Windows 11 (jasny)"),
             Style::Win11Dark => crate::t!("Windows 11 (тёмная)", "Windows 11 Dark", ar: "Windows 11 داكن", ja: "Windows 11 ダーク", pt: "Windows 11 escuro", zh: "Windows 11 深色", es: "Windows 11 oscuro", tw: "Windows 11 深色", uk: "Windows 11 (темна)", de: "Windows 11 (dunkel)", pl: "Windows 11 (ciemny)"),
-            Style::Mac => "Oxid",
+            Style::Mac => "Apple",
             Style::Sakura => crate::t!("Сакура", "Sakura", ar: "ساكورا", ja: "さくら", pt: "Sakura", zh: "樱花", es: "Sakura", tw: "櫻花", uk: "Сакура", fr: "Sakura", de: "Sakura", tr: "Sakura", ko: "벚꽃", pl: "Sakura"),
             Style::Lagoon => crate::t!("Лагуна", "Lagoon", ar: "لاغون", ja: "ラグーン", pt: "Lagoa", zh: "泻湖", es: "Laguna", tw: "潟湖", uk: "Лагуна", fr: "Lagon", de: "Lagune", tr: "Lagün", ko: "라군", pl: "Laguna"),
         }
     }
-    /// Unknown or empty text (no file yet, a hand edit) is the normal style.
+    /// What a new install wears.
+    pub const DEFAULT: Style = Style::Mac;
+    /// Unknown or empty text (no file yet, a hand edit) is the default style.
     pub fn parse(s: &str) -> Style {
         if s.trim().eq_ignore_ascii_case("macos") {
             return Style::Mac; // what Oxid was called before it had a name
         }
-        ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Normal)
+        ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::DEFAULT)
     }
     /// Square corners everywhere: the user's choice, else the style's own.
     // only the terminal keeps the monospace, square look; tiling uses the same sans and rounded shapes as the rest
@@ -147,7 +149,7 @@ impl Style {
     }
     /// Still unfinished: the menu marks it with a red BETA.
     pub fn beta(self) -> bool {
-        matches!(self, Style::Win98 | Style::Mac)
+        self == Style::Win98
     }
     /// The Windows 7 look family: the Win7 style and its dark version share the taskbar, buttons, Start menu and tools.
     pub fn is_win7(self) -> bool {
@@ -208,6 +210,11 @@ fn reload_manual_style() {
 /// The style this program shows: the shared one, unless it has its own (`set_own_style`).
 pub fn style() -> Style {
     own::active().unwrap_or_else(bar_style)
+}
+
+/// Whether windows wear the Apple look now: its colours alone are not used under a contrast theme or a matte preset.
+pub fn apple() -> bool {
+    style() == Style::Mac && !high_contrast() && atmos::current().is_none()
 }
 
 /// The shared style, which the bar shows. The file is read again within a second of a change, so a program that missed the broadcast still follows.
@@ -301,22 +308,23 @@ mod tests {
 
 
     #[test]
-    fn names_round_trip_and_junk_is_normal() {
+    fn names_round_trip_and_junk_is_the_default() {
         for s in ALL {
             assert_eq!(Style::parse(s.name()), s);
         }
         assert_eq!(Style::parse(" Tiling\r\n"), Style::Tiling);
-        assert_eq!(Style::parse(""), Style::Normal);
-        assert_eq!(Style::parse("neon"), Style::Normal);
+        assert_eq!(Style::parse(""), Style::Mac);
+        assert_eq!(Style::parse("neon"), Style::Mac);
         assert_eq!(PALS.len(), ALL.len());
     }
 
     #[test]
-    fn oxid_is_a_beta_style_with_a_legacy_alias() {
+    fn the_apple_style_is_the_default_and_keeps_its_old_names() {
         assert_eq!(Style::parse(" Oxid "), Style::Mac);
         assert_eq!(Style::parse("MACOS"), Style::Mac);
         assert_eq!(Style::Mac.name(), "oxid");
-        assert!(Style::Mac.beta());
+        assert_eq!((Style::Mac.title(), Style::DEFAULT), ("Apple", Style::Mac));
+        assert!(!Style::Mac.beta());
         let index = ALL.iter().position(|&s| s == Style::Mac).unwrap();
         assert_eq!(PALS[index].accent, rgb(10, 132, 255));
     }

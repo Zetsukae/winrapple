@@ -1,4 +1,4 @@
-//! Anonymous discovery of official `HuhDept/WinRust` `build.yml` `main` push builds.
+//! Anonymous discovery of official `Zetsukae/winrapple` `build.yml` `main` push builds.
 use super::{
     Arch, DevBuild, DevError, HttpClient, MAIN_BRANCH, MAX_ARCHIVE_BYTES, OFFICIAL_REPO,
     PUSH_EVENT, WORKFLOW_FILE, WORKFLOW_PATH, is_valid_commit_sha, map_http_status, parse_sha256_digest,
@@ -18,12 +18,12 @@ pub fn runs_api_url() -> String {
     format!("https://api.github.com/repos/{OFFICIAL_REPO}/actions/workflows/{WORKFLOW_FILE}/runs?branch={MAIN_BRANCH}&event={PUSH_EVENT}&status=success&per_page=15")
 }
 
-/// Accepts only official `HuhDept/WinRust` Actions artifact archive URLs for the exact `artifact_id`.
+/// Accepts only official `Zetsukae/winrapple` Actions artifact archive URLs for the exact `artifact_id`.
 pub fn validate_artifact_url_for_id(url: &str, artifact_id: u64) -> bool {
     artifact_id > 0 && url == format!("https://api.github.com/repos/{OFFICIAL_REPO}/actions/artifacts/{artifact_id}/zip")
 }
 
-/// Accepts only official `HuhDept/WinRust` Actions artifact archive URLs.
+/// Accepts only official `Zetsukae/winrapple` Actions artifact archive URLs.
 pub fn validate_artifact_url(url: &str) -> bool {
     let prefix = format!("https://api.github.com/repos/{OFFICIAL_REPO}/actions/artifacts/");
     let Some(rest) = url.strip_prefix(&prefix) else { return false };
@@ -35,7 +35,7 @@ fn validate_artifacts_list_url(url: &str, run_id: u64) -> bool {
     url == format!("https://api.github.com/repos/{OFFICIAL_REPO}/actions/runs/{run_id}/artifacts")
 }
 
-/// Filters GitHub Actions workflow runs strictly to completed, successful `main` pushes on `HuhDept/WinRust`.
+/// Filters GitHub Actions workflow runs strictly to completed, successful `main` pushes on `Zetsukae/winrapple`.
 pub fn parse_eligible_runs(json_bytes: &[u8]) -> Result<Vec<CandidateRun>, DevError> {
     let root: Value = serde_json::from_slice(json_bytes).map_err(|e| DevError::InvalidResponse(e.to_string()))?;
     let runs = root.get("workflow_runs").and_then(Value::as_array).ok_or_else(|| DevError::InvalidResponse("missing workflow_runs".into()))?;

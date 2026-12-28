@@ -108,6 +108,9 @@ pub fn service_ctl(name: &str, start: bool) -> Result<(), u32> {
 
 /// Включена ли тёмная тема приложений в Windows.
 pub fn system_dark() -> bool {
+    if winrust_common::style::apple() {
+        return !winrust_common::style::style().light(); // its own light or dark setting, like the other windows
+    }
     let (key, val) = (wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), wide("AppsUseLightTheme"));
     let (mut data, mut size) = (1u32, 4u32);
     let rc = unsafe {

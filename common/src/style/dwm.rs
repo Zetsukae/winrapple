@@ -26,12 +26,30 @@ pub const fn dark_title_bar_attr(build: u32) -> Option<u32> {
     }
 }
 
+/// In the Apple style the title bar has the window's own colour, so both read as one surface (Windows 11; ignored before).
+/// Leaving the style gives the caption back to Windows.
+pub fn apple_caption(hwnd: HWND) {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT};
+    static OURS: AtomicBool = AtomicBool::new(false);
+    let color = if super::apple() {
+        OURS.store(true, Relaxed);
+        super::pal().bg
+    } else if OURS.load(Relaxed) {
+        DWMWA_COLOR_DEFAULT
+    } else {
+        return;
+    };
+    unsafe { DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR as u32, (&raw const color).cast(), 4) };
+}
+
 /// Applies `DWMWA_USE_IMMERSIVE_DARK_MODE` using the build-appropriate attribute ID.
 /// Forces a non-client frame repaint when `hwnd` is already visible so Windows 10 1809 updates immediately.
 pub fn set_dark_title_bar(hwnd: HWND, dark: bool) {
     let Some(attr) = dark_title_bar_attr(crate::windows_build()) else {
         return;
     };
+    apple_caption(hwnd);
     let value: i32 = i32::from(dark);
     unsafe {
         let _ = DwmSetWindowAttribute(hwnd, attr, (&raw const value).cast(), size_of::<i32>() as u32);

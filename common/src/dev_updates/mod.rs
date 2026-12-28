@@ -1,5 +1,5 @@
 //! Shared Developer Updates build discovery and GCM-authenticated artifact download.
-//! Discovery is strictly anonymous against official `HuhDept/WinRust` `build.yml` `main` push runs.
+//! Discovery is strictly anonymous against official `Zetsukae/winrapple` `build.yml` `main` push runs.
 //! Downloads require interactive user-context Git Credential Manager auth and never auto-execute unsigned installers.
 use crate::{t, tf};
 use std::io::Write;
@@ -31,7 +31,7 @@ pub use manifest::{DEV_MANIFEST_MAGIC, DEV_RELEASE_BASE, DEV_UPDATE_PUBKEY, DevM
 pub use public_http::{download_public_dev_asset, get_public_dev_bytes, is_allowed_dev_release_url};
 pub use winhttp::{WinHttpClient, is_allowed_redirect_host, parse_https_url, should_send_auth};
 
-pub const OFFICIAL_REPO: &str = "HuhDept/WinRust";
+pub const OFFICIAL_REPO: &str = "Zetsukae/winrapple";
 pub const WORKFLOW_FILE: &str = "build.yml";
 pub const WORKFLOW_PATH: &str = ".github/workflows/build.yml";
 pub const MAIN_BRANCH: &str = "main";

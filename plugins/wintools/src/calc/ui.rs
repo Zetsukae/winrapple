@@ -143,7 +143,7 @@ pub(super) fn set_mode(h: HWND, mode: Mode) {
 
 pub(super) fn layout(h: HWND) {
     let (cx, cy) = client(h);
-    let gap = px(4);
+    let gap = px(if winrust_common::style::apple() { 8 } else { 4 });
     let mode = MODE.get();
     place(item(FIELD), gap, gap, cx - 2 * gap, px(52));
     let mut top = px(60);
@@ -187,11 +187,17 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             send(b, WM_SETFONT, font("Consolas", 11) as usize, 1);
             for (i, k) in BASE.iter().chain(&MEMORY).enumerate() {
                 let b = ctl(h, "BUTTON", k, WS_TABSTOP, 0, KEY0 + i);
-                set_kind(b, if *k == "=" { KIND_ACCENT } else if i >= BASE.len() { KIND_FLAT } else { 0 });
+                set_kind(b, match *k {
+                    "=" => KIND_KEY_EQ,
+                    _ if i >= BASE.len() => KIND_FLAT,
+                    "/" | "*" | "-" | "+" => KIND_KEY_OP,
+                    "(" | ")" | "%" | "C" | "sqrt" | "^" | "⌫" => KIND_KEY_FN,
+                    _ => KIND_KEY,
+                });
             }
             store(Num::default());
-            for i in 0..12 { ctl(h, "BUTTON", "", WS_TABSTOP, 0, EXTRA0 + i); }
-            ctl(h, "BUTTON", "DEG", WS_TABSTOP, 0, ANGLE);
+            for i in 0..12 { set_kind(ctl(h, "BUTTON", "", WS_TABSTOP, 0, EXTRA0 + i), KIND_KEY_FN); }
+            set_kind(ctl(h, "BUTTON", "DEG", WS_TABSTOP, 0, ANGLE), KIND_KEY_FN);
             let cat = ctl(h, "COMBOBOX", "", WS_TABSTOP | CBS_DROPDOWNLIST as u32, 0, CAT);
             for (name, _) in categories() {
                 send(cat, CB_ADDSTRING, 0, w(name).as_ptr() as isize);

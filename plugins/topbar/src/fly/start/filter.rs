@@ -329,6 +329,7 @@ mod pinned_search_tests {
                 .args(["--exact", "fly::start::filter::pinned_search_tests::search_finds_pinned_paths_outside_the_catalog",
                        "--test-threads=1", "--nocapture"])
                 .env(CHILD, "1")
+                .env("WINRUST_STYLE", "normal")
                 .env("APPDATA", profile.join("Roaming"))
                 .env("LOCALAPPDATA", profile.join("Local"))
                 .env("PROGRAMDATA", profile.join("Program"))
@@ -339,7 +340,7 @@ mod pinned_search_tests {
             assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
             return;
         }
-        assert!(!crate::start_mac(), "fresh isolated profile should use the normal Start style");
+        assert!(!crate::start_mac(), "the isolated profile should use the normal Start style");
         let dir = std::env::temp_dir().join(format!("wr-pin-search-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("Pinned Demo App.lnk");
