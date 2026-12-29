@@ -75,6 +75,9 @@ pub(crate) fn command_line(argv: &[String]) -> bool {
         pipe::hook();
         return true;
     }
+    if crate::toast_acts::helper(argv) {
+        return true;
+    }
     // `topbar --claude-hooks on|off`: run with the user's rights by the settings window and the uninstaller
     if argv.get(1).is_some_and(|a| a == "--claude-hooks") {
         let exe = std::env::current_exe().ok().filter(|_| argv.get(2).is_some_and(|a| a == "on"));

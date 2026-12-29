@@ -28,7 +28,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - Refresh rate and Night light have their names back on the overview of Settings.
 - Updates and problem reports point to this fork.
 
-The dock is WinRust's glass dock in two pieces: Start and the apps in one, background apps, network, sound and the clock in the other. Every app icon has the same rounded tile, with small round dots under the running ones and a plain grid for Start. Notifications are frosted cards that slide in at the top right. The installer is dark, in the same blue.
+The dock is WinRust's glass dock in two pieces: Start and the apps in one, background apps, network, sound and the clock in the other. Every app icon has the same rounded tile, with small round dots under the running ones and a plain grid for Start. Notifications are frosted cards that slide in at the top right, with the buttons and the reply field of the app that sent them. Windows does not hand those buttons out, so the dock looks up the one message it is about to show in the list Windows keeps on your PC. It only reads, saves nothing, and sends nothing except your click or reply to that app. Apps that accept clicks from Windows alone show no buttons. The installer is dark, in the same blue.
 
 ## Download
 

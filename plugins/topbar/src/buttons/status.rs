@@ -146,6 +146,7 @@ pub(crate) fn refresh_status() {
         }
         let mode = toast_mode_from_opt(opt(Opt::NoToasts));
         watch_native_toasts();
+        notify_ui::second();
         // the Apple look: our cards always, Windows' own pop-up stays hidden (toast_window.rs)
         let pop = toasts_ours(mac(), mode) || should_pop_toasts(up, tray_vis, shell_exp, native_host, mode);
         let mac_bell = mac_dock() && i18n::style::glass_cfg().bell;

@@ -4,6 +4,7 @@
 use super::*;
 use super::card::{CardFonts, Dib, ensure_icon_alpha, stamp_rrect_alpha};
 use super::draw::{CardTheme, RenderCard};
+use super::field::{field_box, send_box};
 use super::icons::{BadgeGlyph, action_label, argb, draw_glyph, draw_thumb, island_rrect, source_badge};
 use super::measure::{CardMeasure, layout_button_rows};
 use super::model::{CardAction, ToastCard, ToastSource, actions_for};
@@ -11,12 +12,12 @@ use super::place::s;
 use winrust_common::dwrite::{draw_text, measure_text};
 use winrust_common::style::mix;
 
-const PAD: i32 = 14;
+pub(super) const PAD: i32 = 14;
 const ICON: i32 = 40;
 const THUMB: (i32, i32) = (72, 46);
 const GAP: i32 = 12;
 const LINE_GAP: i32 = 2;
-const BTN_H: i32 = 26;
+pub(super) const BTN_H: i32 = 26;
 const BTN_AIR: i32 = 10;
 const MORE: i32 = 22;
 const CLOSE: i32 = 22;
@@ -24,7 +25,7 @@ const MIN_H: i32 = 68;
 /// Corner radius of a card, logical px.
 pub(super) const ROUND: f32 = 20.0;
 
-type Box4 = [i32; 4];
+pub(super) type Box4 = [i32; 4];
 
 fn inside(r: Box4, x: i32, y: i32) -> bool {
     x >= r[0] && x < r[2] && y >= r[1] && y < r[3]
@@ -69,8 +70,8 @@ pub(super) unsafe fn measure(dc: HDC, fonts: &CardFonts, card: &ToastCard, width
         all.clamp(line, line * if card.expanded { 10 } else { 3 }) + s(1, scale)
     };
     SelectObject(dc, fonts.btn);
-    let btn_widths: Vec<(CardAction, i32)> = pills(card).into_iter().map(|a| (a, if a == CardAction::OpenFolder { 0 } else { measure_text(dc, &action_label(a, card), 0, DT_SINGLELINE | DT_NOPREFIX).0 })).collect();
-    let (_, btn_rows) = layout_button_rows(text_w, &btn_widths, scale);
+    let btn_widths: Vec<(CardAction, i32)> = if card.draft.is_some() { vec![] } else { pills(card).into_iter().map(|a| (a, if a == CardAction::OpenFolder { 0 } else { measure_text(dc, &action_label(a, card), 0, DT_SINGLELINE | DT_NOPREFIX).0 })).collect() };
+    let btn_rows = if card.draft.is_some() { 1 } else { layout_button_rows(text_w, &btn_widths, scale).1 };
     let text_h = title_h + if body_h > 0 { s(LINE_GAP, scale) + body_h } else { 0 };
     let icon_h = s(if card.source.is_screenshot() { THUMB.1 } else { ICON }, scale);
     CardMeasure { width, height: height(text_h, icon_h, btn_rows, scale), meta_h, title_h, body_h, time_w, btn_x: x, btn_rows, btn_widths, apple: Some(note) }
@@ -107,6 +108,11 @@ pub(super) fn hit(card: &ToastCard, m: &CardMeasure, at: Box4, x: i32, y: i32, s
     }
     if card.can_expand() && inside(more_box(at, scale), x, y) {
         return Some(Some(CardAction::ToggleExpand));
+    }
+    if card.draft.is_some() {
+        let field = field_box(at, m, scale);
+        let on = |r| inside(r, x, y);
+        return Some(if on(send_box(field, scale)) { Some(CardAction::Send) } else { on(field).then_some(CardAction::Field) });
     }
     Some(pill_boxes(at, m, scale).into_iter().find(|(r, _)| inside(*r, x, y)).map(|(_, a)| a))
 }
@@ -185,6 +191,9 @@ pub(super) unsafe fn draw(dib: &mut Dib, item: &RenderCard<'_>, theme: &CardThem
         let y = top + m.title_h + s(LINE_GAP, scale);
         draw_text(dib.dc, &card.body, RECT { left: x, top: y, right, bottom: y + m.body_h }, mix(theme.text, theme.bg, 0.1), DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
     }
+    if let Some(d) = &card.draft {
+        super::field::draw(dib, item, d, theme, fonts, scale);
+    }
     for (r, act) in pill_boxes(at, m, scale) {
         let a = if item.pressed == Some(act) { 70 } else if item.hot == Some(act) { 52 } else { 34 };
         let bh = (r[3] - r[1]) as f32;
@@ -230,6 +239,7 @@ pub(super) fn draw_close(out: &mut [u32], bw: i32, bh: i32, from: (i32, i32), ca
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::draft::Draft;
 
     fn card(body: &str) -> ToastCard {
         ToastCard::new(ToastSource::App { notif_id: 1, aumid: "a".into() }, "App".into(), "Title".into(), body.into(), String::new(), 6000)
@@ -250,6 +260,25 @@ mod tests {
         assert_eq!(hit(&c, &m, at, 995, 16, 1.0), Some(Some(CardAction::Dismiss)));
         assert_eq!(hit(&c, &m, at, 1340, 40, 1.0), Some(None), "nothing more to read");
         assert_eq!(hit(&c, &m, at, 1400, 40, 1.0), None);
+    }
+
+    #[test]
+    fn the_reply_field_takes_the_place_of_the_buttons() {
+        use crate::toast_acts::{Acts, Button, Kind, Reply};
+        let b = |l: &str| Button { label: l.into(), args: l.into(), kind: Kind::App };
+        let mut c = card("Dinner?");
+        c.acts = Acts { buttons: vec![b("Like"), b("Send")], reply: Some(Reply { id: "t".into(), hint: String::new(), button: 1 }), ..Acts::default() };
+        assert_eq!(pills(&c), [CardAction::Toast(0), CardAction::Reply]);
+        c.draft = Some(Draft::default());
+        let mut m = measured(&c);
+        (m.btn_rows, m.height) = (1, height(38, ICON, 1, 1.0));
+        let at = [100, 50, 464, 50 + m.height];
+        let f = field_box(at, &m, 1.0);
+        assert!(f[0] == 100 + m.btn_x && f[2] == 464 - PAD && f[3] == at[3] - PAD && f[1] > 50 + PAD + 38);
+        let to = send_box(f, 1.0);
+        assert_eq!(hit(&c, &m, at, f[0] + 20, f[1] + 5, 1.0), Some(Some(CardAction::Field)));
+        assert_eq!(hit(&c, &m, at, to[0] + 5, to[1] + 5, 1.0), Some(Some(CardAction::Send)));
+        assert_eq!(hit(&c, &m, at, at[0] + 5, at[1] + 5, 1.0), Some(None), "beside it the card still opens its app");
     }
 
     #[test]

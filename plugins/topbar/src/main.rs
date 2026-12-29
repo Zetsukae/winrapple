@@ -70,6 +70,7 @@ mod notif; // notifications under the calendar
 mod notif_activate; // documented app-notification activation and fallbacks
 mod notif_state; // pure deduplication, backoff, batch sizing, and QUNS gating
 mod notif_watch; // event-driven wpndatabase watcher + metadata-only timing log
+mod toast_acts; // the buttons and reply fields of messages
 mod notify_ui; // unified adaptive theme-aware notification cards
 mod lowbat; // the low battery notice without Explorer: once a level, the rule is pure
 mod quiet; // "Do not disturb"

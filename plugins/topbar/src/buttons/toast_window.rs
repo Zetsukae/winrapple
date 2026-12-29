@@ -78,6 +78,7 @@ pub(crate) unsafe fn watch() {
     static ON: AtomicBool = AtomicBool::new(false);
     let wanted = ours(mac(), toast_mode_from_opt(opt(Opt::NoToasts))) && notif::readable();
     WANTED.store(wanted, Relaxed);
+    crate::toast_acts::set_wanted(wanted);
     if !wanted || ON.swap(true, Relaxed) {
         return;
     }

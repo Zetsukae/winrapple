@@ -9,7 +9,8 @@ pub(super) const MAX_SEEN: usize = 1024;
 pub(super) const RECONCILE_FLOOR: Duration = Duration::from_secs(600);
 
 // GetNotificationsAsync can make WpnUserService rewrite hundreds of MiB even when no toast changed.
-// Use file timestamps and sizes as hints only; never read wpndatabase.db contents.
+// Use file timestamps and sizes as hints only. The one place that reads wpndatabase.db itself is toast_acts/store.rs:
+// read only, one row, the message a card is about to show (the listener leaves its buttons out).
 pub(super) type Stamp = [Option<(SystemTime, u64)>; 2];
 
 pub(super) fn stamp() -> Stamp {

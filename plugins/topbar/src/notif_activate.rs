@@ -86,7 +86,7 @@ fn find_reg_exes(aumid: &str) -> Vec<String> {
     out
 }
 
-fn find_start_lnk(aumid: &str) -> Option<(PathBuf, String)> {
+pub(crate) fn find_start_lnk(aumid: &str) -> Option<(PathBuf, String)> {
     let target_a = aumid.trim();
     if target_a.is_empty() { return None; }
     let mut stack = Vec::new();

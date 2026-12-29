@@ -142,6 +142,16 @@ pub(crate) unsafe fn lnk_aumid(lnk: &[u16]) -> String {
     .unwrap_or_default()
 }
 
+/// The class a shortcut names for clicks on its app's messages (PKEY_AppUserModel_ToastActivatorCLSID).
+pub(crate) unsafe fn lnk_toast_class(lnk: &[u16]) -> Option<String> {
+    use windows::{core::GUID, Win32::{Foundation::PROPERTYKEY, System::Com::StructuredStorage::PropVariantToGUID, UI::Shell::PropertiesSystem::IPropertyStore}};
+    let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+    sl.cast::<IPersistFile>().ok()?.Load(PCWSTR(lnk.as_ptr()), STGM(0)).ok()?;
+    let ps: IPropertyStore = sl.cast().ok()?;
+    let key = PROPERTYKEY { fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3), pid: 26 };
+    PropVariantToGUID(&ps.GetValue(&key).ok()?).ok().filter(|g| *g != GUID::zeroed()).map(|g| format!("{g:?}"))
+}
+
 /// A text property of a window's property store (PKEY_AppUserModel_*: 2 command, 3 icon, 4 name, 5 app id), "" if none.
 pub(crate) unsafe fn win_text_prop(h: HWND, pid: u32) -> String {
     use windows::{core::GUID, Win32::{Foundation::{HWND as WHWND, PROPERTYKEY}, System::Com::{CoTaskMemFree, StructuredStorage::PropVariantToStringAlloc}, UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow}}};

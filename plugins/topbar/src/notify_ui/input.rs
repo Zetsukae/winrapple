@@ -128,6 +128,9 @@ unsafe fn dispatch_action(hwnd: HWND, uid: u64, action: CardAction) {
     let bar = BAR.load(Relaxed) as HWND;
     let Some(card) = HOST.with_borrow(|h| h.queue.find(uid).filter(|c| !c.leaving).cloned()) else { return };
     match (action, &card.source) {
+        (CardAction::Toast(i), _) => super::reply::button(hwnd, uid, i as usize),
+        (CardAction::Reply | CardAction::Field, _) => super::reply::begin(hwnd, uid),
+        (CardAction::Send, _) => super::reply::send(hwnd, uid),
         (CardAction::Dismiss, _) => { HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); tick_and_render(hwnd); }
         (CardAction::ToggleExpand, _) => { HOST.with_borrow_mut(|h| { h.queue.toggle_expand(uid); h.dirty = true; }); tick_and_render(hwnd); }
         (CardAction::OpenApp | CardAction::OpenCard, ToastSource::App { notif_id, aumid }) => {
@@ -212,7 +215,11 @@ unsafe fn press_target_at(sx: i32, sy: i32) -> Option<PressTarget> {
 }
 
 pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(done) = super::reply::message(hwnd, msg, wp) {
+        return done;
+    }
     match msg {
+        winrust_common::fg::WM_FORCE => { winrust_common::fg::take_foreground(hwnd); 0 }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
         WM_MOUSEMOVE => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
@@ -261,7 +268,10 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let up = press_target_at(pt.x, pt.y);
             match match_press_release(down, up) {
                 Some(PressTarget::ClearAll) => super::api::clear_all(),
-                Some(PressTarget::CardBtn(uid, act)) => dispatch_action(hwnd, uid, act),
+                Some(PressTarget::CardBtn(uid, act)) => {
+                    dispatch_action(hwnd, uid, act);
+                    if act == CardAction::Field { super::reply::point(hwnd, uid, pt.x); }
+                }
                 Some(PressTarget::CardBody(uid)) => dispatch_action(hwnd, uid, CardAction::OpenCard),
                 None if down.is_some() => tick_and_render(hwnd),
                 None => {}

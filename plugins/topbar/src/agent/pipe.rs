@@ -69,27 +69,29 @@ fn send(line: &str, asks: bool) -> Option<String> {
     Some(reply)
 }
 
-fn served_by_us(pipe: HANDLE) -> bool {
-    unsafe {
-        let mut pid = 0;
-        if GetNamedPipeServerProcessId(pipe, &mut pid) == 0 {
-            return false;
-        }
+pub(crate) fn served_by_us(pipe: HANDLE) -> bool {
+    let mut pid = 0;
+    unsafe { GetNamedPipeServerProcessId(pipe, &mut pid) != 0 && is_us(pid) }
+}
+
+/// Whether the process runs this very exe. Windows names both files, so a linked folder in the path does not matter.
+pub(crate) fn is_us(pid: u32) -> bool {
+    let exe = |pid: u32| unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if process.is_null() {
-            return false;
+            return None;
         }
         let mut path = [0u16; 1024];
         let mut len = path.len() as u32;
         let ok = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut len);
         CloseHandle(process);
-        let ours = std::env::current_exe().map(|p| p.to_string_lossy().to_lowercase());
-        ok != 0 && ours.is_ok_and(|o| o == String::from_utf16_lossy(&path[..len as usize]).to_lowercase())
-    }
+        (ok != 0).then(|| String::from_utf16_lossy(&path[..len as usize]).to_lowercase())
+    };
+    exe(pid).is_some_and(|other| exe(unsafe { GetCurrentProcessId() }) == Some(other))
 }
 
 /// SYSTEM, administrators and this user; None if the user cannot be told (then no pipe at all).
-fn security() -> Option<SECURITY_ATTRIBUTES> {
+pub(crate) fn security() -> Option<SECURITY_ATTRIBUTES> {
     unsafe {
         let mut token = std::ptr::null_mut();
         if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
@@ -108,7 +110,7 @@ fn security() -> Option<SECURITY_ATTRIBUTES> {
         LocalFree(sid.cast());
         let sddl: Vec<u16> = format!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;{user})").encode_utf16().chain([0]).collect();
         let mut sd = std::ptr::null_mut();
-        // never freed: it lives as long as the server, i.e. the process
+        // `serve` never frees it: it lives as long as the server, i.e. the process
         (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.as_ptr(), 1, &mut sd, std::ptr::null_mut()) != 0)
             .then_some(SECURITY_ATTRIBUTES { nLength: size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: sd, bInheritHandle: 0 })
     }
@@ -152,14 +154,14 @@ pub(crate) fn serve(wake: fn()) {
 }
 
 /// Bytes waiting; None once the other end is gone.
-fn waiting(pipe: &std::fs::File) -> Option<u32> {
+pub(crate) fn waiting(pipe: &std::fs::File) -> Option<u32> {
     let mut n = 0;
     let ok = unsafe { PeekNamedPipe(pipe.as_raw_handle() as HANDLE, std::ptr::null_mut(), 0, std::ptr::null_mut(), &mut n, std::ptr::null_mut()) };
     (ok != 0).then_some(n)
 }
 
 /// One line, within two seconds: a client that says nothing does not keep a thread.
-fn read_line(pipe: &mut std::fs::File) -> Option<String> {
+pub(crate) fn read_line(pipe: &mut std::fs::File) -> Option<String> {
     let (mut out, mut chunk) = (Vec::new(), [0u8; 4096]);
     let until = Instant::now() + Duration::from_secs(2);
     while out.last() != Some(&b'\n') {

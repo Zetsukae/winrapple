@@ -30,6 +30,20 @@ fn card_picture() {
             ToastCard::new(ToastSource::LowBattery { pct: 12 }, String::new(), "Low battery".into(), "12% left".into(), String::new(), 6000),
             ToastCard::new(ToastSource::ScreenshotSaved { path: "a.png".into(), size: String::new(), video: false }, String::new(), "Screenshot saved".into(), "Pictures, 1920 × 1080".into(), String::new(), 6000),
         ];
+        if std::env::var_os("CARD_CHAT").is_some() {
+            use crate::toast_acts::{Acts, Button, Kind, Reply};
+            let b = |l: &str, kind| Button { label: l.into(), args: String::new(), kind };
+            let chat = || Acts { buttons: vec![b("Reply", Kind::App), b("Like", Kind::App), b("Mute for an hour", Kind::App)], reply: Some(Reply { id: "t".into(), hint: "Message Sam".into(), button: 0 }), ..Acts::default() };
+            cards = [app("Sam", "Are we still on for dinner tonight?"), app("Sam", "I can be there at 19:30."), app("Sam", "Bring the keys!"), app("Team meeting", "Starts in 15 minutes")];
+            for c in &mut cards[..3] { c.acts = chat(); }
+            cards[1].draft = Some(super::draft::Draft::default());
+            let mut d = super::draft::Draft::default();
+            d.insert("Yes, see you there. I will take the train at seven, 🙂 and bring them with me");
+            if std::env::var_os("CARD_SHORT").is_some() { d.select_all(); d.insert("See you there"); d.key(windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LEFT, true, true); }
+            cards[2].draft = Some(d);
+            cards[3].acts.buttons = vec![b("", Kind::Snooze), b("", Kind::Dismiss)];
+            super::reply::type_on(3);
+        }
         for (i, c) in cards.iter_mut().enumerate() { c.uid = i as u64 + 1; }
         cards[1].hovered = true;
         let (w, h) = (900, 860);

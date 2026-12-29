@@ -66,6 +66,7 @@ pub(crate) unsafe fn apply_activate_result(uid: u64, code: isize) {
     let ok = code == crate::notif_activate::ACT_OK;
     let hwnd = HOST.with_borrow_mut(|h| {
         let Some(c) = h.queue.visible.iter_mut().find(|c| c.uid == uid && !c.leaving) else { return null_mut() };
+        c.busy = false;
         match super::input::app_activation_outcome(ok, c.can_expand(), c.expanded) {
             super::input::AppOutcome::Dismiss => { c.leaving = true; c.hovered = false; }
             super::input::AppOutcome::Expand => {
@@ -143,7 +144,10 @@ pub(crate) unsafe fn flush_pending() {
 }
 
 pub(crate) unsafe fn push_app(id: u32, aumid: String, app: String, title: String, body: String, time: String) {
-    present_card(ToastCard::new(ToastSource::App { notif_id: id, aumid }, app, title, body, time, DEFAULT_TIMEOUT_MS));
+    let acts = crate::toast_acts::take(id);
+    let mut card = ToastCard::new(ToastSource::App { notif_id: id, aumid }, app, title, body, time, acts.stay_ms().unwrap_or(DEFAULT_TIMEOUT_MS));
+    card.acts = acts;
+    present_card(card);
 }
 
 pub(crate) unsafe fn push_shot_auto(capture_id: u64, copied: bool, w: i32, h: i32, has_bmp: bool, title: String, body: String, time: String) {

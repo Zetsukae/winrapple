@@ -216,7 +216,9 @@ fn poll_inner(pop: bool, from_event: bool, src: &'static str, origin: Instant) -
         let quiet = crate::quiet::on();
         let allow = pop && fresh_count > 0 && !quiet && quns_allows_toast(quns_opt);
         if let Some(new) = new && allow {
-            FRESH.lock().unwrap_or_else(|e| e.into_inner()).extend(take_fresh_batch(new));
+            let new = take_fresh_batch(new);
+            for n in &new { crate::toast_acts::look(n.id, &n.aumid); }
+            FRESH.lock().unwrap_or_else(|e| e.into_inner()).extend(new);
             unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(super::BAR.load(Relaxed) as _, super::TOAST, 0, 0) };
         }
         if fresh_count > 0 || from_event || stats.drop_total() > 0 || stats.read_err_hr.is_some() {

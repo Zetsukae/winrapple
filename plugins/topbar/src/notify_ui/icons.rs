@@ -15,7 +15,22 @@ pub(super) fn action_label(act: CardAction, card: &ToastCard) -> String {
         CardAction::CopySaved => t!("Копировать", "Copy", ar: "نسخ", ja: "コピー", pt: "Copiar", zh: "复制", es: "Copiar", de: "Kopieren", fr: "Copier", tr: "Kopyala", tw: "複製", ko: "복사", uk: "Копіювати", pl: "Kopiuj").to_string(),
         CardAction::ToggleExpand if card.expanded => t!("Свернуть", "Less", ar: "أقل", ja: "折りたたむ", pt: "Menos", zh: "收起", es: "Menos", de: "Weniger", fr: "Réduire", tr: "Daralt", tw: "收合", ko: "접기", uk: "Згорнути", pl: "Mniej").to_string(),
         CardAction::ToggleExpand => t!("Ещё", "More", ar: "المزيد", ja: "もっと見る", pt: "Mais", zh: "展开", es: "Más", de: "Mehr", fr: "Plus", tr: "Daha fazla", tw: "展開", ko: "더 보기", uk: "Більше", pl: "Więcej").to_string(),
+        CardAction::Reply => t!("Ответить", "Reply", ar: "رد", ja: "返信", pt: "Responder", zh: "回复", cs: "Odpovědět", es: "Responder", de: "Antworten", fr: "Répondre", tr: "Yanıtla", tw: "回覆", ko: "답장", uk: "Відповісти", pl: "Odpowiedz").into(),
+        CardAction::Toast(i) => match card.acts.buttons.get(i as usize) {
+            Some(b) if !b.label.is_empty() => b.label.clone(),
+            Some(b) if b.kind == crate::toast_acts::Kind::Snooze => t!("Отложить", "Snooze", ar: "غفوة", ja: "スヌーズ", pt: "Adiar", zh: "稍后提醒", cs: "Odložit", es: "Posponer", de: "Später erinnern", fr: "Rappeler plus tard", tr: "Ertele", tw: "延後提醒", ko: "다시 알림", uk: "Відкласти", pl: "Odłóż").into(),
+            Some(_) => t!("Закрыть", "Dismiss", ar: "تجاهل", ja: "閉じる", pt: "Dispensar", zh: "关闭", cs: "Zavřít", es: "Descartar", de: "Schließen", fr: "Ignorer", tr: "Kapat", tw: "關閉", ko: "닫기", uk: "Закрити", pl: "Odrzuć").into(),
+            None => String::new(),
+        },
         _ => String::new(),
+    }
+}
+
+/// The grey words in an empty reply field: the app's own, else ours.
+pub(super) fn reply_hint(card: &ToastCard) -> String {
+    match &card.acts.reply {
+        Some(r) if !r.hint.is_empty() => r.hint.clone(),
+        _ => t!("Сообщение", "Message", ar: "رسالة", ja: "メッセージ", pt: "Mensagem", zh: "消息", cs: "Zpráva", es: "Mensaje", de: "Nachricht", fr: "Message", tr: "Mesaj", tw: "訊息", ko: "메시지", uk: "Повідомлення", pl: "Wiadomość").into(),
     }
 }
 

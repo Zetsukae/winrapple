@@ -288,7 +288,7 @@ pub(crate) fn measure_key(card: &ToastCard, width: i32, scale: f32) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     card.uid.hash(&mut h);
-    card.expanded.hash(&mut h);
+    (card.expanded, card.draft.is_some()).hash(&mut h);
     card.app.hash(&mut h);
     card.title.hash(&mut h);
     card.body.hash(&mut h);

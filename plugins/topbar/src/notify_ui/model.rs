@@ -1,5 +1,7 @@
 //! Pure typed notification card model and action routing.
 
+use super::draft::Draft;
+use crate::toast_acts::Acts;
 use std::path::PathBuf;
 
 pub(crate) const MAX_VISIBLE: usize = 4;
@@ -31,7 +33,7 @@ impl ToastSource {
     }
 }
 
-/// Action buttons and card click targets. Third-party replies/buttons are intentionally never fabricated.
+/// Action buttons and card click targets. The apps' own buttons are only what `toast_acts` found, never made up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CardAction {
     OpenCard,
@@ -42,6 +44,12 @@ pub(crate) enum CardAction {
     OpenFolder,
     ToggleExpand,
     Dismiss,
+    /// A button of the app, by its place on the message.
+    Toast(u8),
+    /// Opens the reply field.
+    Reply,
+    Field,
+    Send,
 }
 
 /// One live notification card in the stack.
@@ -59,12 +67,17 @@ pub(crate) struct ToastCard {
     pub(crate) leaving: bool,
     pub(crate) hovered: bool,
     pub(crate) feedback: Option<String>,
+    pub(crate) acts: Acts,
+    /// The reply being written; the card stays while there is one.
+    pub(crate) draft: Option<Draft>,
+    /// A click is on its way to the app.
+    pub(crate) busy: bool,
 }
 
 impl ToastCard {
     pub(crate) fn new(source: ToastSource, app: String, title: String, body: String, time: String, timeout_ms: u64) -> Self {
         let timeout_ms = timeout_ms.max(1000);
-        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, hovered: false, feedback: None }
+        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, hovered: false, feedback: None, acts: Acts::default(), draft: None, busy: false }
     }
 
     pub(crate) fn can_expand(&self) -> bool {
@@ -83,6 +96,8 @@ pub(crate) fn actions_for(card: &ToastCard) -> Vec<CardAction> {
             if card.can_expand() {
                 out.push(CardAction::ToggleExpand);
             }
+            let reply = card.acts.reply.as_ref().map(|r| r.button);
+            out.extend((0..card.acts.buttons.len()).map(|i| if reply == Some(i) { CardAction::Reply } else { CardAction::Toast(i as u8) }));
         }
         ToastSource::ScreenshotAuto { copied, has_bmp, .. } => {
             if *has_bmp && !*copied {

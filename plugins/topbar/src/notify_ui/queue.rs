@@ -64,7 +64,8 @@ impl NotifyQueue {
         let cap = max_visible.min(MAX_VISIBLE);
         let mut evicted = Vec::new();
         while self.visible.iter().filter(|c| !c.leaving).count() > cap {
-            let Some(idx) = self.visible.iter().rposition(|c| !c.leaving) else { break };
+            let free = |c: &ToastCard| !c.leaving && c.draft.is_none(); // the one somebody types on goes last
+            let Some(idx) = self.visible.iter().rposition(free).or_else(|| self.visible.iter().rposition(|c| !c.leaving)) else { break };
             let mut card = self.visible.remove(idx);
             card.hovered = false;
             self.pending.push_front(card);
@@ -148,7 +149,7 @@ impl NotifyQueue {
     pub(crate) fn tick(&mut self, dt_ms: f32) -> bool {
         let mut started_leaving = false;
         for c in &mut self.visible {
-            if c.leaving || c.hovered {
+            if c.leaving || c.hovered || c.draft.is_some() {
                 continue;
             }
             c.remaining_ms = (c.remaining_ms - dt_ms).max(0.0);
@@ -164,7 +165,7 @@ impl NotifyQueue {
     /// Returns `None` when the stack is empty or every active card is paused by hover.
     pub(crate) fn next_expiry_ms(&self) -> Option<u32> {
         self.visible.iter()
-            .filter(|c| !c.leaving && !c.hovered)
+            .filter(|c| !c.leaving && !c.hovered && c.draft.is_none())
             .map(|c| c.remaining_ms.max(16.0).ceil() as u32)
             .min()
     }

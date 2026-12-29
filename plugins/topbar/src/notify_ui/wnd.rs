@@ -173,7 +173,7 @@ unsafe fn load_thumb(path: &PathBuf) -> Option<HBITMAP> {
     Some(hb)
 }
 
-unsafe fn allow_card(card: &ToastCard) -> bool {
+pub(super) unsafe fn allow_card(card: &ToastCard) -> bool {
     if card.source.is_screenshot() {
         opt(Opt::ShotHint) != 1 && !popups::osd_suppressed()
     } else {

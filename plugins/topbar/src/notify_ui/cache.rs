@@ -35,7 +35,15 @@ pub(super) struct CardCacheKey {
     body: String,
     app: String,
     time: String,
-    feedback: Option<String>,
+    state: u64,
+}
+
+/// The message on the card, and the reply with its caret.
+fn state(c: &super::model::ToastCard) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (&c.feedback, &c.draft, c.busy, super::reply::typing(c.uid)).hash(&mut h);
+    h.finish()
 }
 
 fn source_flags(src: &ToastSource) -> (bool, bool, bool) {
@@ -57,7 +65,7 @@ impl CardCacheKey {
             bg: theme.bg, line: theme.line, hover: theme.hover, accent: theme.accent, on_accent: theme.on_accent,
             text: theme.text, dim: theme.dim, square: theme.square, light: theme.light, opacity: theme.opacity, glows: theme.glows,
             title: c.title.clone(), body: c.body.clone(), app: c.app.clone(), time: c.time.clone(),
-            feedback: c.feedback.clone(),
+            state: state(c),
         }
     }
 
@@ -71,7 +79,7 @@ impl CardCacheKey {
             && self.bg == theme.bg && self.line == theme.line && self.hover == theme.hover && self.accent == theme.accent
             && self.on_accent == theme.on_accent && self.text == theme.text && self.dim == theme.dim
             && self.square == theme.square && self.light == theme.light && self.opacity == theme.opacity && self.glows == theme.glows
-            && self.title == c.title && self.body == c.body && self.app == c.app && self.time == c.time
+            && self.title == c.title && self.body == c.body && self.app == c.app && self.time == c.time && self.state == state(c)
     }
 }
 
