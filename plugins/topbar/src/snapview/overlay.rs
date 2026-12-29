@@ -25,6 +25,8 @@ impl Drop for Pmv2 {
 
 thread_local! {
     pub(super) static PREVIEW: Cell<HWND> = const { Cell::new(null_mut()) };
+    /// whether the window was made for the Apple look: the two kinds of layered window cannot change into each other
+    static GLASS: Cell<bool> = const { Cell::new(false) };
     /// cached DWM accent color for preview painting (avoids DWM IPC on every glide frame)
     static ACCENT: Cell<Option<u32>> = const { Cell::new(None) };
     /// what the preview shows now: the window it sits under and the rectangle
@@ -39,7 +41,12 @@ pub(super) unsafe fn refresh_accent() {
 pub(super) unsafe fn window() -> HWND {
     let p = PREVIEW.get();
     if !p.is_null() && IsWindow(p) != 0 {
-        return p;
+        if GLASS.get() == crate::mac() {
+            return p;
+        }
+        crate::tiler::cancel(p);
+        DestroyWindow(p);
+        SHOWN.set(None);
     }
     let _pm = Pmv2::enter();
     let cls = wide("winrust_snap_preview");
@@ -62,8 +69,11 @@ pub(super) unsafe fn window() -> HWND {
     if p.is_null() {
         return p;
     }
-    SetLayeredWindowAttributes(p, 0, ALPHA, LWA_ALPHA);
-    let round = DWMWCP_ROUND;
+    GLASS.set(crate::mac());
+    let round = if crate::mac() { DWMWCP_DONOTROUND } else { DWMWCP_ROUND };
+    if !crate::mac() {
+        SetLayeredWindowAttributes(p, 0, ALPHA, LWA_ALPHA);
+    }
     DwmSetWindowAttribute(p, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const _ as *const _, size_of::<i32>() as u32);
     PREVIEW.set(p);
     p
@@ -104,6 +114,9 @@ pub(super) unsafe fn show_at(w: HWND, r: RECT) {
         // it grows out of the dragged window into the place
         let f = crate::frame(w);
         SetWindowPos(p, null_mut(), f.left, f.top, f.right - f.left, f.bottom - f.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        if GLASS.get() {
+            super::glass::show(p);
+        }
         ShowWindow(p, SW_SHOWNOACTIVATE);
     }
     crate::tiler::glide(p, [r.left, r.top, r.right, r.bottom]);
@@ -156,7 +169,11 @@ unsafe extern "system" fn proc_(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRES
             super::window::on_tick();
             0
         }
-        WM_PAINT => {
+        WM_SIZE if GLASS.get() && h == PREVIEW.get() => {
+            super::glass::show(h);
+            0
+        }
+        WM_PAINT if !GLASS.get() => {
             paint(h);
             0
         }

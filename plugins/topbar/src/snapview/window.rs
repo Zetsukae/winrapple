@@ -51,7 +51,7 @@ fn drag_snap_disabled(no_drag_snap: u32, win_snap: u32) -> bool {
     no_drag_snap != 0 || win_snap != 0
 }
 
-fn drag_snap_off() -> bool {
+pub(super) fn drag_snap_off() -> bool {
     drag_snap_disabled(crate::opt(crate::Opt::NoDragSnap), crate::opt(crate::Opt::WinSnap))
 }
 
@@ -157,8 +157,11 @@ pub(crate) unsafe fn stop() {
     end_drag(|| clear_preview(), || crate::drag_watch(false));
 }
 
-/// Is `w`'s thread still in its move/size loop?
+/// Is `w` still being dragged: its thread in its move/size loop, or held with Win and the button?
 pub(crate) unsafe fn moving(w: HWND) -> bool {
+    if crate::win_drag::holds(w) {
+        return true;
+    }
     let tid = GetWindowThreadProcessId(w, null_mut());
     let mut gi: GUITHREADINFO = zeroed();
     gi.cbSize = size_of::<GUITHREADINFO>() as u32;

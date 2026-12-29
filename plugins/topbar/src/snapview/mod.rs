@@ -6,7 +6,7 @@
 //! are all in physical pixels; the preview window is per-monitor aware too.
 use super::*;
 use windows_sys::Win32::{
-    Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmGetColorizationColor},
+    Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmGetColorizationColor},
     UI::HiDpi::{DPI_AWARENESS_CONTEXT, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetThreadDpiAwarenessContext},
 };
 
@@ -198,8 +198,10 @@ pub(crate) fn check_drag(
 
 
 mod cache;
+mod glass;
 mod overlay;
 mod window;
+pub(crate) mod windows_own;
 
 pub(crate) use window::{edge_target, from, invalidate_monitors, moving, refresh_later, start, stop};
 #[cfg(test)]

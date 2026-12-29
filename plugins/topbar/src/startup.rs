@@ -47,7 +47,7 @@ pub(super) fn run() {
         if winrust_common::launch::args().any(|a| a == "--restore") {
             init_dpi_awareness(); // monitor, bar and work-area rectangles in real pixels here too
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            touchpad::give_back(); system_theme::restore(); // a killed bar left Windows' swipes or tray theme changed
+            touchpad::give_back(); system_theme::restore(); snapview::windows_own::give_back(); // a killed bar left Windows' swipes, tray theme or snapping changed
             barmon::apply();
             restore_taskbar();
             announce(); // a killed bar took its tray icons with it; apps re-register with explorer

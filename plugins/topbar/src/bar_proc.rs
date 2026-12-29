@@ -128,7 +128,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         BAR_TOGGLE => toggle_bar_reveal(hwnd),
         HIDE_FLYOUTS => fly::close_now(),
         WIN_NUM => win_num(wp),
-        WIN_ARROW => win_arrow(wp, lp == 1),
+        WIN_ARROW => win_arrow(wp, lp == 1), WIN_DRAG => snap::held_with_win(wp as HWND, lp == 1),
         WIN_MIN => min_windows(wp),
         WIN_X => start_menu(tip_cx(&bar_layout(hwnd), 0)),
         FOCUS_WIN if IsWindow(wp as HWND) != 0 => {
@@ -248,7 +248,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         WM_WTSSESSION_CHANGE => session_changed(hwnd, wp as u32),
         0x0218 if on_power_broadcast(hwnd, wp) => return 1, // WM_POWERBROADCAST
         WM_DESTROY => {
-            snapview::stop();
+            snapview::stop(); snapview::windows_own::give_back();
             tiler::close(); always_on_top::cleanup(); dim::shutdown(hwnd); outside_click::shutdown(); // the tiled windows go back where they were
             liquid::stop(); shelf::release(); mac::release_unused();
             lang::stop(); desk_icons::reset(); popups::stop_desktop_watch();

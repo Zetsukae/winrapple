@@ -3,8 +3,9 @@
 //! The `WH_MOUSE_LL` hook lives on a thread of its own and only while Win is down or a window is held: the rest of the time
 //! the mouse does not pass through here at all. The press and its release are taken away, so the program under the pointer
 //! sees no click. The window is moved outside of the hook, always to the newest place of the pointer.
+//! The bar is told when a window begins to move and when it is let go: it snaps it as one dragged by its title (snap).
 use super::*;
-use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicIsize, AtomicU32};
 use windows_sys::Win32::{
     System::Threading::{GetCurrentProcessId, GetCurrentThread, GetCurrentThreadId, SetThreadPriority},
     UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext},
@@ -14,8 +15,10 @@ const WIN: u32 = WM_APP + 1; // wParam: whether Win went down
 const STEP: u32 = WM_APP + 2; // the pointer moved
 const DROP: u32 = WM_APP + 3; // the button came up
 const SWEEP_MS: u32 = 1000;
+const PATIENCE: u8 = 12;
 
 static THREAD: AtomicU32 = AtomicU32::new(0);
+static HOLDS: AtomicIsize = AtomicIsize::new(0);
 
 /// A window held at a share of its width and height: the pointer stays there when the window changes size on its way.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -25,6 +28,7 @@ struct Hold {
     from: (i32, i32),
     moving: bool,
     size: Option<(i32, i32)>, // to go back to: the window was snapped
+    waits: Option<u8>, // the bar is not told yet: steps left for the window to take its size back
 }
 
 thread_local! {
@@ -82,6 +86,44 @@ unsafe fn win_alone_down() -> bool {
     (down(VK_LWIN) || down(VK_RWIN)) && !down(VK_CONTROL) && !down(VK_MENU) && !down(VK_SHIFT)
 }
 
+/// Whether this window is being moved here now.
+pub(crate) fn holds(w: HWND) -> bool {
+    !w.is_null() && HOLDS.load(Relaxed) == w as isize
+}
+
+fn tell_bar(w: isize, began: bool) {
+    HOLDS.store(if began { w } else { 0 }, Relaxed);
+    let bar = bar();
+    if !bar.is_null() {
+        unsafe { PostMessageW(bar, WIN_DRAG, w as usize, began as isize) };
+    }
+}
+
+#[cfg(not(test))]
+fn bar() -> HWND {
+    BAR.load(Relaxed) as HWND
+}
+#[cfg(test)]
+use tests::bar;
+
+/// The window was closed in the hand, or the release got lost: the bar must not think it is still held.
+fn lost() {
+    if let Some(hold) = HELD.take().filter(|h| h.moving && h.waits.is_none()) {
+        tell_bar(hold.window, false);
+    }
+}
+
+/// The button came up: the window stays, or the bar snaps it.
+unsafe fn drop_it() {
+    step();
+    if let Some(hold) = HELD.take().filter(|h| h.moving) {
+        if hold.waits.is_some() {
+            tell_bar(hold.window, true); // let go before it had its size back
+        }
+        tell_bar(hold.window, false);
+    }
+}
+
 fn tell(msg: u32) {
     unsafe { PostThreadMessageW(GetCurrentThreadId(), msg, 0, 0) };
 }
@@ -91,10 +133,10 @@ unsafe extern "system" fn hook(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         let p = (*(l as *const MSLLHOOKSTRUCT)).pt;
         match w as u32 {
             WM_LBUTTONDOWN => {
-                HELD.set(None); // a release that got lost
+                lost();
                 TAKEN.set(false);
                 if let Some(h) = win_alone_down().then(|| window_at(p)).flatten() {
-                    HELD.set(Some(Hold { window: h as isize, share: share((p.x, p.y), &rect(h)), from: (p.x, p.y), moving: false, size: None }));
+                    HELD.set(Some(Hold { window: h as isize, share: share((p.x, p.y), &rect(h)), from: (p.x, p.y), moving: false, size: None, waits: Some(PATIENCE) }));
                     TAKEN.set(true);
                     run::win_used(); // letting Win go opens no Start
                     return 1;
@@ -122,22 +164,26 @@ unsafe fn step() {
     let Some(mut hold) = HELD.get() else { return };
     let (h, p) = (hold.window as HWND, AT.get());
     if IsWindow(h) == 0 {
-        return HELD.set(None);
+        return lost();
     }
     if !hold.moving {
         if !started(hold.from, p, GetSystemMetrics(SM_CXDRAG)) {
             return;
         }
         hold.moving = true;
-        if IsZoomed(h) != 0 {
+        let size = |r: RECT| (r.right - r.left, r.bottom - r.top);
+        let mut place: WINDOWPLACEMENT = zeroed();
+        place.length = size_of::<WINDOWPLACEMENT>() as u32;
+        let normal = (GetWindowPlacement(h, &mut place) != 0).then(|| size(place.rcNormalPosition));
+        let zoomed = IsZoomed(h) != 0;
+        if zoomed {
             ShowWindowAsync(h, SW_RESTORE);
         } else if IsWindowArranged(h) != 0 {
-            let mut place: WINDOWPLACEMENT = zeroed();
-            place.length = size_of::<WINDOWPLACEMENT>() as u32;
-            if GetWindowPlacement(h, &mut place) != 0 {
-                let r = place.rcNormalPosition;
-                hold.size = Some((r.right - r.left, r.bottom - r.top));
-            }
+            hold.size = normal;
+        }
+        // snapped by us: Windows knows nothing of it
+        if let Some(before) = normal.filter(|_| zoomed).or(Some(size(rect(h)))).and_then(|now| unsnap::back_to(h, now)) {
+            hold.size = Some(before);
         }
         HELD.set(Some(hold));
         let to = hold.window;
@@ -154,6 +200,18 @@ unsafe fn step() {
     let keep = if hold.size.is_some() { 0 } else { SWP_NOSIZE };
     // never waits for the program, which may be busy
     SetWindowPos(h, null_mut(), x, y, size.0, size.1, keep | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+    if let Some(left) = hold.waits {
+        // the bar compares the window's size at both ends of the drag, so it hears of it once the size is the right one
+        let ready = left == 0 || hold.size.is_none_or(|s| unsnap::near(s, (r.right - r.left, r.bottom - r.top)));
+        hold.waits = (!ready).then(|| left - 1);
+        if ready {
+            hold.size = None; // from here on it is only moved: a screen with another scale gives it another size
+        }
+        HELD.set(Some(hold));
+        if ready {
+            tell_bar(hold.window, true);
+        }
+    }
 }
 
 unsafe fn watch(on: bool) {
@@ -182,8 +240,7 @@ unsafe fn main_loop() {
                 step();
             }
             DROP => {
-                step();
-                HELD.set(None);
+                drop_it();
                 watch(win());
             }
             // Win+L and the like swallow the release of Win
@@ -261,10 +318,8 @@ mod tests {
                         WAITING.set(false);
                         step();
                     }
-                    DROP if m.hwnd.is_null() => {
-                        step();
-                        HELD.set(None);
-                    }
+                    DROP if m.hwnd.is_null() => drop_it(),
+                    WIN_DRAG => TOLD.with_borrow_mut(|t| t.push(m.lParam == 1)),
                     _ => {
                         DispatchMessageW(&m);
                     }
@@ -274,15 +329,22 @@ mod tests {
         }
     }
 
+    /// Which window is held is known to the whole program: these tests take turns.
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     unsafe fn held(style: u32, grab: (i32, i32)) -> HWND {
         let w = CreateWindowExW(0, wide("STATIC").as_ptr(), null(), style, 100, 100, 600, 400, null_mut(), null_mut(), null_mut(), null());
-        HELD.set(Some(Hold { window: w as isize, share: share(grab, &rect(w)), from: grab, moving: false, size: None }));
+        HELD.set(Some(Hold { window: w as isize, share: share(grab, &rect(w)), from: grab, moving: false, size: None, waits: Some(PATIENCE) }));
         TAKEN.set(true);
         w
     }
 
     #[test]
     fn a_held_window_follows_the_pointer_until_the_button_is_let_go() {
+        let _turn = turn();
         unsafe {
             let w = held(WS_OVERLAPPEDWINDOW, (300, 250));
             let corner = || (rect(w).left, rect(w).top);
@@ -306,14 +368,99 @@ mod tests {
     }
 
     #[test]
+    fn a_window_we_snapped_gets_its_size_back_while_it_is_pulled_away() {
+        let _turn = turn();
+        unsafe {
+            let w = held(WS_OVERLAPPEDWINDOW, (400, 110));
+            unsnap::snapped(w, RECT { left: 0, top: 0, right: 300, bottom: 200 });
+            mouse(WM_MOUSEMOVE, (420, 110));
+            pump();
+            mouse(WM_MOUSEMOVE, (600, 310));
+            pump();
+            let r = rect(w);
+            assert_eq!((r.right - r.left, r.bottom - r.top), (300, 200));
+            assert_eq!((r.left, r.top), (450, 305), "half its width left of the pointer, as it was held");
+            let hold = HELD.get().unwrap();
+            assert!(hold.moving && hold.waits.is_none(), "the bar was told");
+            assert!(holds(w));
+            mouse(WM_LBUTTONUP, (600, 310));
+            pump();
+            assert!(HELD.get().is_none() && !holds(w));
+            DestroyWindow(w);
+        }
+    }
+
+    thread_local! {
+        static FAKE: Cell<HWND> = const { Cell::new(null_mut()) };
+        static TOLD: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(super) fn bar() -> HWND {
+        FAKE.get()
+    }
+
+    #[test]
+    fn the_bar_hears_once_of_the_start_and_once_of_the_end() {
+        let _turn = turn();
+        unsafe {
+            FAKE.set(CreateWindowExW(0, wide("STATIC").as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), null_mut(), null()));
+            let told = || {
+                pump();
+                TOLD.take()
+            };
+            let w = held(WS_OVERLAPPEDWINDOW, (300, 250));
+            mouse(WM_LBUTTONUP, (301, 250));
+            assert!(told().is_empty(), "a click is no drag");
+
+            held_again(w);
+            for x in [330, 360, 390] {
+                mouse(WM_MOUSEMOVE, (x, 250));
+                pump();
+            }
+            assert_eq!(told(), [true]);
+            mouse(WM_LBUTTONUP, (400, 250));
+            assert_eq!(told(), [true, false][1..]);
+
+            // a snapped one, let go before it has its size back; once it has, its size is its own
+            held_again(w);
+            let r = rect(w);
+            unsnap::snapped(w, RECT { left: 0, top: 0, right: 300, bottom: 200 });
+            mouse(WM_LBUTTONUP, (r.left + 300, r.top + 100));
+            assert_eq!(told(), [true, false]);
+            assert!(!holds(w));
+
+            held_again(w);
+            mouse(WM_MOUSEMOVE, (900, 500));
+            assert_eq!(told(), [true]);
+            SetWindowPos(w, null_mut(), 0, 0, 450, 300, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); // a screen at 150 %
+            mouse(WM_MOUSEMOVE, (950, 500));
+            pump();
+            assert_eq!(rect(w).right - rect(w).left, 450);
+            DestroyWindow(w); // closed in the hand
+            mouse(WM_MOUSEMOVE, (960, 500));
+            assert_eq!(told(), [false]);
+            assert!(!holds(w));
+            DestroyWindow(FAKE.replace(null_mut()));
+        }
+    }
+
+    unsafe fn held_again(w: HWND) {
+        let r = rect(w);
+        let grab = (r.left + 20, r.top + 10);
+        HELD.set(Some(Hold { window: w as isize, share: share(grab, &r), from: grab, moving: false, size: None, waits: Some(PATIENCE) }));
+        TAKEN.set(true);
+    }
+
+    #[test]
     #[ignore = "shows a maximized window; run it on a desktop of its own"]
     fn a_maximized_window_gets_small_under_the_pointer() {
+        let _turn = turn();
         unsafe {
             let w = held(WS_OVERLAPPEDWINDOW | WS_VISIBLE, (300, 250));
             ShowWindow(w, SW_MAXIMIZE);
             let big = rect(w);
             let grab = ((big.left + big.right) / 2, (big.top + big.bottom) / 2);
-            HELD.set(Some(Hold { window: w as isize, share: share(grab, &big), from: grab, moving: false, size: None }));
+            HELD.set(Some(Hold { window: w as isize, share: share(grab, &big), from: grab, moving: false, size: None, waits: Some(PATIENCE) }));
             mouse(WM_MOUSEMOVE, (grab.0 + 20, grab.1));
             pump();
             mouse(WM_LBUTTONUP, (grab.0 + 50, grab.1 + 30));

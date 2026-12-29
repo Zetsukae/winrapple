@@ -182,6 +182,7 @@ pub(crate) fn refresh_status() {
             fly_refresh(); // the open overflow flyout kept drawing the dead icon until the pointer moved over it (#737)
         }
         soda_music::poll(); // place the player before syncing the fallback tray inset
+        snapview::windows_own::sync();
         sync_host(); // kept in front of explorer's Shell_TrayWnd, over the bar
     }
     if n % 15 == 7 {

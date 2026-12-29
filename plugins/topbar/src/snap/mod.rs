@@ -61,6 +61,12 @@ pub(super) unsafe extern "system" fn snap_proc(_: windows_sys::Win32::UI::Access
     snapview::refresh_later();
 }
 
+/// A window held with Win and the button began to move, or was let go. It moves without its program knowing of a drag, so
+/// Windows says nothing; from here on it is a drag like any other: preview, snapping, tiles, magnet.
+pub(crate) unsafe fn held_with_win(w: HWND, began: bool) {
+    snap_proc(null_mut(), if began { 0x000A } else { 0x000B }, w, 0, 0, 0, 0);
+}
+
 pub(super) fn stick_file() -> PathBuf {
     appdata_file("topbar-stick.txt")
 }

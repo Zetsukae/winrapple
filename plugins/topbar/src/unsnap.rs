@@ -5,8 +5,14 @@ use super::*;
 /// The window, its size before the snap and the size the snap gave it.
 type Snapped = (isize, (i32, i32), (i32, i32));
 
+/// Read by the thread that moves windows held with Win too.
+static SNAPPED: Mutex<Vec<Snapped>> = Mutex::new(Vec::new());
+
+fn list() -> std::sync::MutexGuard<'static, Vec<Snapped>> {
+    SNAPPED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 thread_local! {
-    static SNAPPED: RefCell<Vec<Snapped>> = const { RefCell::new(Vec::new()) };
     /// The dragged window's size when it was taken hold of.
     static HELD: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
 }
@@ -37,29 +43,33 @@ pub(super) unsafe fn remember(w: HWND, to: RECT) {
         to.right - to.left + (now.right - now.left) - (seen.right - seen.left),
         to.bottom - to.top + (now.bottom - now.top) - (seen.bottom - seen.top),
     );
-    SNAPPED.with_borrow_mut(|v| {
-        let before = v.iter().find(|s| s.0 == w as isize && near(s.2, size(now))).map_or(size(now), |s| s.1);
-        v.retain(|s| s.0 != w as isize && IsWindow(s.0 as HWND) != 0);
-        v.push((w as isize, before, given));
-    });
+    let mut v = list();
+    let before = v.iter().find(|s| s.0 == w as isize && near(s.2, size(now))).map_or(size(now), |s| s.1);
+    v.retain(|s| s.0 != w as isize && IsWindow(s.0 as HWND) != 0);
+    v.push((w as isize, before, given));
 }
 
 /// `w` was snapped with the keys; it was as large as `before`.
 pub(super) unsafe fn snapped(w: HWND, before: RECT) {
     let given = size(outer(w));
-    SNAPPED.with_borrow_mut(|v| {
-        v.retain(|s| s.0 != w as isize && IsWindow(s.0 as HWND) != 0);
-        v.push((w as isize, size(before), given));
-    });
+    let mut v = list();
+    v.retain(|s| s.0 != w as isize && IsWindow(s.0 as HWND) != 0);
+    v.push((w as isize, size(before), given));
 }
 
-fn near(a: (i32, i32), b: (i32, i32)) -> bool {
+/// The size `w` had before the snap that made it `now` large. Still kept: let go too soon, it is not back yet.
+pub(super) fn back_to(w: HWND, now: (i32, i32)) -> Option<(i32, i32)> {
+    list().iter().find(|s| s.0 == w as isize && near(s.2, now)).map(|s| s.1)
+}
+
+pub(super) fn near(a: (i32, i32), b: (i32, i32)) -> bool {
     (a.0 - b.0).abs() <= 16 && (a.1 - b.1).abs() <= 16
 }
 
 /// A snapped window was dropped away from the edges: back to its old size. False when it was not snapped.
 pub(super) unsafe fn restore(w: HWND) -> bool {
-    let Some((_, before, given)) = SNAPPED.with_borrow_mut(|v| v.iter().position(|s| s.0 == w as isize).map(|i| v.swap_remove(i))) else { return false };
+    let entry = { let mut v = list(); v.iter().position(|s| s.0 == w as isize).map(|i| v.swap_remove(i)) };
+    let Some((_, before, given)) = entry else { return false };
     let now = outer(w);
     let mut p: POINT = zeroed();
     // resized by hand since the snap: that size is the one wanted now
@@ -88,7 +98,14 @@ mod tests {
             let w = CreateWindowExW(0, wide("STATIC").as_ptr(), null(), WS_POPUP, 0, 0, 960, 1040, null_mut(), null_mut(), null_mut(), null());
             snapped(w, RECT { left: 100, top: 100, right: 800, bottom: 600 });
             remember(w, RECT { left: 960, top: 0, right: 1920, bottom: 1040 });
-            assert_eq!(SNAPPED.with_borrow(|v| v.iter().map(|s| s.1).collect::<Vec<_>>()), [(700, 500)]);
+            assert_eq!(list().iter().filter(|s| s.0 == w as isize).map(|s| s.1).collect::<Vec<_>>(), [(700, 500)]);
+            assert_eq!(back_to(w, (500, 500)), None, "resized by hand since");
+            let given = list().iter().find(|s| s.0 == w as isize).unwrap().2;
+            assert_eq!(back_to(w, given), Some((700, 500)));
+            // flung to another edge before its program made it small again
+            SetWindowPos(w, null_mut(), 0, 0, given.0, given.1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            remember(w, RECT { left: 0, top: 0, right: 960, bottom: 1040 });
+            assert_eq!(back_to(w, given), Some((700, 500)));
             DestroyWindow(w);
         }
     }
