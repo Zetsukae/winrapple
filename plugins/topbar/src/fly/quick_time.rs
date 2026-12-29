@@ -104,7 +104,11 @@ pub(super) unsafe fn paint(dc: HDC, glyph: HFONT, label: HFONT) {
     let base = card();
     let accent = mix(base, pal().accent, 0.18);
     let active = open() || hot(None);
-    fill(dc, button(), if active { accent } else { mix(base, pal().text, 0.06) }, sc(10));
+    if crate::mac() {
+        crate::mac::wash(dc, button(), if active { 0.2 } else { 0.1 }, sc(15));
+    } else {
+        fill(dc, button(), if active { accent } else { mix(base, pal().text, 0.06) }, sc(10));
+    }
     SelectObject(dc, glyph);
     text(dc, "\u{E823}", button(), if enabled() { icon_ink() } else { pal().dim }, DT_CENTER);
     if !open() { return; }

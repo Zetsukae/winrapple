@@ -537,16 +537,17 @@ fn panel_keys_include_game_bar_and_yield_to_explorer_and_remaps() {
     use crate::i18n::shortcuts::{self as sc, Action, Shortcut};
     let mut table = sc::ALL.map(|a| a.default());
     for key in [0x41, 0x47, 0x4E, 0x50] {
-        assert!(panel_key(&table, sc::MOD_WIN, key, false), "key {key:#x} should match without Explorer");
-        assert!(!panel_key(&table, sc::MOD_WIN, key, true), "key {key:#x} should yield to Explorer");
-        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_SHIFT, key, false));
-        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_ALT, key, false));
-        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_CONTROL, key, false));
+        assert!(panel_key(&table, sc::MOD_WIN, key, false, false), "key {key:#x} should match without Explorer");
+        assert!(!panel_key(&table, sc::MOD_WIN, key, true, false), "key {key:#x} should yield to Explorer");
+        assert_eq!(panel_key(&table, sc::MOD_WIN, key, true, true), key != 0x47, "key {key:#x} in the Apple look");
+        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_SHIFT, key, false, false));
+        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_ALT, key, false, false));
+        assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_CONTROL, key, false, false));
     }
     table[Action::BarClip as usize] = Shortcut::new(sc::MOD_WIN, 0x41);
-    assert!(!panel_key(&table, sc::MOD_WIN, 0x41, false));
+    assert!(!panel_key(&table, sc::MOD_WIN, 0x41, false, false));
     table[Action::BarEmoji as usize] = Shortcut::new(sc::MOD_WIN, 0x47);
-    assert!(!panel_key(&table, sc::MOD_WIN, 0x47, false));
+    assert!(!panel_key(&table, sc::MOD_WIN, 0x47, false, false));
 }
 
 #[test]
@@ -637,7 +638,7 @@ fn win_ctrl_t_and_third_party_win_chords_pass_through_without_explorer() {
     for explorer_up in [false, true] {
         assert_eq!(match_window_mgmt_hook(&t, mods, vk_t, explorer_up), None);
         assert!(!matches_emoji_hook(&t, mods, vk_t, explorer_up, false));
-        assert!(!panel_key(&t, mods, vk_t, explorer_up));
+        assert!(!panel_key(&t, mods, vk_t, explorer_up, false));
     }
     assert_eq!(win_digit(mods, vk_t, false), None);
     assert!(!ctrl_esc_start(&t, mods, vk_t));

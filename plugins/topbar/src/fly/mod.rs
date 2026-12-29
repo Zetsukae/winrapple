@@ -33,6 +33,7 @@ mod open; mod own_click;
 mod panel;
 mod panel_keys;
 mod pos;
+mod screens;
 mod start_bar;
 mod state;
 mod sync;
@@ -40,6 +41,8 @@ mod wheel;
 mod wnd;
 mod wnd_key;
 mod wnd_mouse;
+#[cfg(test)]
+mod shot;
 #[cfg(test)]
 mod tests;
 use actions::*;
@@ -92,6 +95,7 @@ pub enum Kind {
     Cal,
     Start,
     Menu, // right-click menu of the bar
+    Screens, // Win+P in the Apple look: which screens are used
     Tools, // Win7: the dropdown strip of Search, Task View, Recycle Bin and the gear
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -153,6 +157,7 @@ enum Act {
     PowerMenuClose, // Win7 Start: a click beside the open power menu closes it
     PowerGo(u8), // the question that follows a power button: yes
     PowerNo,     // ...and no
+    Screens(u8), // Win+P: a mode, its place in screens::MODES
     Media(u8),  // quick settings' player: 0 previous, 1 play / pause, 2 next
     Keyboard,   // the on-screen keyboard button in the Start search field
     Store,      // the mod store banner, always at the top of Start
@@ -276,6 +281,9 @@ pub fn note(s: &str) {
 
 /// Shared by the projection tile and Win+P.
 pub(super) unsafe fn project() {
+    if crate::mac() {
+        return if is_open(Kind::Screens) { screens::step() } else { toggle(Kind::Screens) };
+    }
     AllowSetForegroundWindow(u32::MAX); close_now();
     let _ = std::process::Command::new("DisplaySwitch.exe").spawn();
 }

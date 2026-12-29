@@ -43,7 +43,9 @@ mod card_shot;
 mod wnd;
 mod wnd_sync;
 
+pub(crate) use app_icon::icon_of_app;
 pub(crate) use api::{
+    toast_meta,
     apply_activate_result, drain_and_show, enqueue, filetime_hms, flush_pending, on_destroy, on_fullscreen,
     on_quiet_changed, on_theme_changed, prune_toast_meta, push_shot_auto, push_shot_saved,
     record_toast_meta, remove_shot_auto, split_toast_parts, update_shot_auto_copied,

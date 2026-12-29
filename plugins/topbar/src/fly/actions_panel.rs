@@ -61,6 +61,7 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
             SELDAY.set(day);
             REM_PAST.set(false);
         }
+        Act::Screens(i) => screens::choose(i as usize),
         Act::RemEvery => {
             use crate::rem::Every;
             REM_PAST.set(false);

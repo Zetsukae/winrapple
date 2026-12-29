@@ -4,7 +4,7 @@
 use super::*;
 
 mod bt;
-mod cal;
+pub(in crate::fly::draw) mod cal;
 mod menu;
 mod mixer;
 mod quick;

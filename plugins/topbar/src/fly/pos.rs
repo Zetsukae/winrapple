@@ -286,6 +286,7 @@ pub(super) fn flyout_x(k: Kind, w: i32, sw: i32, bar_x: i32, bar_w: i32, start_l
         Kind::Start | Kind::Tools if start_left => bar_x,
         Kind::Start | Kind::Tools => bar_x + (bar_w - w) / 2,
         Kind::Menu => menu_x,
+        Kind::Screens => (sw - w) / 2,
         Kind::Quick | Kind::Volume | Kind::Wifi | Kind::Bt | Kind::Mixer | Kind::Cal => bar_x + bar_w - w,
     };
     raw.min(hi).max(margin)

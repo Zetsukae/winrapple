@@ -5,6 +5,7 @@ use pages::*;
 pub(in crate::fly) use pages::{volume_key_delta, volume_rects, volume_size};
 mod mac;
 use mac::*;
+pub(super) use mac::ground;
 pub(crate) mod win7;
 pub(crate) use win7::*;
 use super::*;
@@ -177,7 +178,8 @@ unsafe fn paint_panel(hw: HWND, k: Kind, canvas: &mut crate::surface::Surface, c
         Kind::Volume => paint_volume(dc, w, h, f_txt, f_small, f_glyph, f_semi, f_gs),
         Kind::Cal => {
             winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom);
-            paint_cal(dc, w, f_txt, f_small, f_glyph, f_title, f_big, f_semi, f_gs, f_label, f_tiny);
+            if crate::mac() { mac_cal(dc, w, h, [f_txt, f_small, f_glyph, f_title, f_big, f_semi, f_gs, f_tiny]); }
+            else { paint_cal(dc, w, f_txt, f_small, f_glyph, f_title, f_big, f_semi, f_gs, f_label, f_tiny); }
             winrust_common::dwrite::finish_text_frame();
             quick_time::paint(dc, f_glyph, f_txt);
         }
@@ -185,6 +187,7 @@ unsafe fn paint_panel(hw: HWND, k: Kind, canvas: &mut crate::surface::Surface, c
         Kind::Bt => paint_bt(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Mixer => paint_mixer(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Menu => paint_menu(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
+        Kind::Screens => screens::paint(dc, w, [f_small, f_glyph, f_title, f_semi]),
         Kind::Tools => paint_tools(dc, w, h, f_glyph),
         Kind::Start if win7_start => paint_start_win7(dc, k, w, h, f_txt, f_small, f_glyph, f_semi, f_title),
         Kind::Start if crate::start_mac() => mac_start(dc, w, h, &hot, [f_txt, f_small, f_glyph, f_gs, f_semi]),

@@ -103,3 +103,8 @@ pub(crate) fn lookup_cached(src: &ToastSource, app: &str) -> Option<HICON> {
         _ => None,
     }
 }
+
+/// The icon of the app a notification is from, for the list under the calendar.
+pub(crate) fn icon_of_app(notif_id: u32, aumid: &str, app: &str) -> Option<HICON> {
+    lookup_cached(&ToastSource::App { notif_id, aumid: aumid.into() }, app)
+}

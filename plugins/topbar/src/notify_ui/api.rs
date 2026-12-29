@@ -12,6 +12,11 @@ pub(crate) fn record_toast_meta(id: u32, title: String, body: String, time: Stri
     m.insert(id, (title, body, time));
 }
 
+/// Title and text of a notification, as its card showed them.
+pub(crate) fn toast_meta(id: u32) -> Option<(String, String)> {
+    TOAST_META.lock().unwrap_or_else(|e| e.into_inner()).get(&id).map(|(title, body, _)| (title.clone(), body.clone()))
+}
+
 pub(crate) fn prune_toast_meta(live_ids: &std::collections::HashSet<u32>) {
     let mut m = TOAST_META.lock().unwrap_or_else(|e| e.into_inner());
     m.retain(|id, _| live_ids.contains(id));

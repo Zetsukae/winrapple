@@ -9,7 +9,7 @@ thread_local! { static KEYED: Cell<Option<Act>> = const { Cell::new(None) }; } /
 const STEP: i32 = 5; // per cent of a slider, for one key
 
 pub(super) fn has(k: Kind) -> bool {
-    matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Mixer) && PASS.with_borrow(|p| p.is_none())
+    matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Mixer | Kind::Screens) && PASS.with_borrow(|p| p.is_none())
 }
 
 fn inside(a: &RECT, b: &RECT) -> bool {
@@ -73,6 +73,12 @@ pub(super) unsafe fn key(k: Kind, vk: VIRTUAL_KEY) -> bool {
         KEYED.set(OVER.get());
     }
     true
+}
+
+/// The keyboard goes to `a`.
+pub(super) fn go_to(a: Act) {
+    OVER.set(Some(a));
+    KEYED.set(Some(a));
 }
 
 /// Enter or Space, as WM_CHAR: a network that asks for its password would get the character of a WM_KEYDOWN.

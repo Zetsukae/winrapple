@@ -17,7 +17,7 @@ fn cut(r: RECT, area: RECT) -> (RECT, bool) {
 }
 
 /// Paints the weeks of the shown month, whose grid starts `cy` below the top of the panel.
-pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32), picked: (i32, i32, i32), f_txt: HFONT, f_tiny: HFONT) {
+pub(in crate::fly::draw) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32), picked: (i32, i32, i32), f_txt: HFONT, f_tiny: HFONT) {
     let ((y, m), p, n) = (CAL.get(), pal(), cal_today());
     let go = glide::step();
     let moving = go.left != 0.0 || go.lit < 1.0;
@@ -40,7 +40,13 @@ pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32
     let weeks = settings::clock_format::shows_week(); // week numbers left of the rows, with the clock's
     let grey = mix(p.dim, p.bg, 0.35);
     let red = mix(crate::paint::atmosphere::signal(BAD), p.text, 0.2); // a day off, readable on the light and the dark ground
-    let round = sc(mz(18));
+    // the Apple look: a circle in the middle of the cell
+    let disc = crate::mac().then(|| sc(mz(34)));
+    let round = disc.unwrap_or(sc(mz(18)));
+    let spot = |c: RECT| disc.map_or(c, |d| {
+        let (x, y) = ((c.left + c.right - d) / 2, (c.top + c.bottom - d) / 2);
+        RECT { left: x, top: y, right: x + d, bottom: y + d }
+    });
     for row in rows {
         let (top, bottom) = (cy + 84 + 40 * row, cy + 120 + 40 * row);
         let band = at(0, top, CAL_W, bottom);
@@ -57,14 +63,14 @@ pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32
             let day_no = start + 7 * row + col;
             let date = glide::day_date(day_no);
             let cell = at(18 + 42 * col, top, 60 + 42 * col, bottom);
-            let (seen, whole) = cut(cell, area);
+            let (seen, whole) = cut(spot(cell), area);
             let today = n == date;
             if today {
                 fill(dc, seen, p.accent, if whole { round } else { 0 });
             } else if picked == date {
                 fill(dc, seen, mix(p.bg, p.text, 0.14), if whole { round } else { 0 }); // the day the reminders below are for
             } else if !moving {
-                g(Act::CalDay(day_no - first + 1), cell, p.bg, mix(p.bg, p.text, 0.07), round);
+                g(Act::CalDay(day_no - first + 1), spot(cell), p.bg, mix(p.bg, p.text, 0.07), round);
             }
             if (date.0, date.1) != (y, m) {
                 // a day of the month before or after; the one just left fades to grey
