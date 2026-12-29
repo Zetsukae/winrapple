@@ -23,10 +23,12 @@ use windows_sys::Win32::{
 mod road;
 mod shape;
 mod sheet;
+mod slide;
 mod warp;
 use road::{Kept, Road, keep, kept, roads};
 pub use shape::{Bend, genie, scaled};
 use sheet::{Sheet, Still, grab};
+pub use slide::{Change, slide};
 pub use warp::Picture;
 
 fn wide(s: &str) -> Vec<u16> {

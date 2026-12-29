@@ -164,6 +164,11 @@ pub(crate) unsafe fn behind(hwnd: HWND, shown: bool, r: [i32; 4]) -> Vec<u32> {
     grab_for(hwnd, shown, Area { left: r[0], top: r[1], right: r[2], bottom: r[3] }).unwrap_or_else(|| vec![0; ((r[2] - r[0]).max(1) * (r[3] - r[1]).max(1)) as usize])
 }
 
+/// The screen at `r` without the docks. None when Windows gives no copy.
+pub(crate) unsafe fn screen(r: RECT) -> Option<Vec<u32>> {
+    grab_for(null_mut(), false, Area { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+}
+
 /// Waits until a window just taken out of screen copies is out of them. One frame is not enough: a fast screen shows several
 /// before the slowest one has shown any, and the dock's own icons were then in its glass.
 unsafe fn settle() {

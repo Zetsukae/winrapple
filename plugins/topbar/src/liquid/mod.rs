@@ -73,7 +73,7 @@ pub(super) fn wanted() -> bool {
     winrust_common::style::lend(None, enabled) || crate::style().glass() && unsafe { crate::second::any_liquid() }
 }
 
-pub(crate) use capture::{aside, behind, forget, home, note, refresh};
+pub(crate) use capture::{aside, behind, forget, home, note, refresh, screen};
 pub(crate) use gpu::{ready, stop, sync_gpu, warm};
 pub(crate) use strip::repaint_strip;
 pub(crate) use surface::{base, finish, present};

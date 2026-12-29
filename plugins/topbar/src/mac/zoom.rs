@@ -186,6 +186,7 @@ unsafe fn window(hwnd: HWND) -> HWND {
     RegisterClassW(&wc); // fails harmlessly when already registered
     let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST);
     let wnd = CreateWindowExW(ex, class.as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, hwnd, null_mut(), wc.hInstance, null());
+    crate::liquid::aside(wnd, true); // part of the dock: in no picture of what is behind it
     OVER.with_borrow_mut(|m| {
         m.retain(|&d, _| IsWindow(d as HWND) != 0);
         if let Some(o) = m.get_mut(&(hwnd as isize)) { o.wnd = wnd; }

@@ -14,15 +14,15 @@ pub(super) fn grab(r: RECT, layered: bool) -> Option<Vec<u32>> {
     }
 }
 
-struct Canvas {
-    dc: HDC,
+pub(super) struct Canvas {
+    pub(super) dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
-    bits: *mut u32,
+    pub(super) bits: *mut u32,
 }
 
 impl Canvas {
-    fn new(w: i32, h: i32) -> Option<Canvas> {
+    pub(super) fn new(w: i32, h: i32) -> Option<Canvas> {
         if w <= 0 || h <= 0 {
             return None;
         }
@@ -52,16 +52,20 @@ impl Drop for Canvas {
 }
 
 pub(super) struct Sheet {
-    h: HWND,
-    at: RECT,
-    canvas: Canvas,
+    pub(super) h: HWND,
+    pub(super) at: RECT,
+    pub(super) canvas: Canvas,
     drawn: (usize, usize), // the rows with something in them
 }
 
 impl Sheet {
     /// `below`: a window it stays under (the dock), or null.
     pub(super) fn new(at: RECT, below: HWND) -> Option<Sheet> {
-        let canvas = Canvas::new(at.right - at.left, at.bottom - at.top)?;
+        Sheet::with(at, below, Canvas::new(at.right - at.left, at.bottom - at.top)?)
+    }
+
+    /// The same with pixels of another size.
+    pub(super) fn with(at: RECT, below: HWND, canvas: Canvas) -> Option<Sheet> {
         let h = unsafe { layer(at, 0) };
         if h.is_null() {
             return None;

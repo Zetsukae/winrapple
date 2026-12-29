@@ -99,6 +99,19 @@ unsafe fn moved(at: (usize, usize), coming: Vec<HWND>) {
     COMING.set(coming);
 }
 
+/// The screens slide to the desktop with this number, the next or one before, while these windows go and come; false when
+/// nothing moves.
+unsafe fn slide(to: usize, next: bool, closes: bool, leave: &[HWND], come: &[HWND]) -> bool {
+    if cfg!(test) { return false; } // the tests' windows live where nothing can be copied
+    ShowWindow(TIPWND.get(), SW_HIDE); // the name of the last one stays out of the picture
+    let ids = |v: &[HWND]| v.iter().map(|&w| w as usize).collect();
+    let bars = second::bars();
+    let mut screens = vec![(second::rect(barmon::rect()), BAR.load(Relaxed) as usize)];
+    screens.extend(second::others().into_iter().map(|m| (second::rect(m), bars.iter().find(|b| b.1 == m).map_or(0, |b| b.0 as usize))));
+    winrust_common::winanim::slide(screens, winrust_common::winanim::Change { next, closes, leave: ids(leave), come: ids(come) }, |r| liquid::screen(r),
+        move || popups::say_desktop(run::default_desktop_name(to)))
+}
+
 /// Shows desktop `to`.
 pub(crate) unsafe fn go(to: usize) {
     let (cur, n) = AT.get();
@@ -110,6 +123,7 @@ pub(crate) unsafe fn go(to: usize) {
     let all = windows();
     let leave = here(&all);
     let come: Vec<HWND> = away(&all).into_iter().filter(|&(_, d)| d == to).map(|(w, _)| w).collect();
+    let slides = slide(to, to > cur, false, &leave, &come);
     moved((to, n), come.clone());
     // the desktop in front first: else Windows hands the focus to one window after another while they are hidden
     let desk = FindWindowW(wide("Progman").as_ptr(), null());
@@ -117,7 +131,7 @@ pub(crate) unsafe fn go(to: usize) {
     come.iter().for_each(|&w| show(w));
     leave.iter().for_each(|&w| hide(w, cur));
     if let Some(&w) = come.iter().find(|&&w| IsIconic(w) == 0 && root(w) == w) { focus_when_there(w); }
-    popups::say_desktop(run::default_desktop_name(to));
+    if !slides { popups::say_desktop(run::default_desktop_name(to)); }
 }
 
 /// Its program shows the window in its own time: only then can it take the focus.
@@ -149,13 +163,14 @@ fn after_close(gone: usize, d: usize) -> usize { if d > gone || d == gone && gon
 pub(crate) unsafe fn close(gone: usize) {
     let (cur, n) = AT.get();
     if n < 2 || gone >= n { return; }
-    let cur = after_close(gone, cur);
+    let (seen, cur) = (gone == cur, after_close(gone, cur));
     let mut come = Vec::new();
     for (w, d) in away(&windows()) {
         let d = after_close(gone, d);
         if d == cur { come.push(w); } else { set_mark(w, d); }
     }
     if settling() { COMING.with_borrow(|c| come.extend(c)); }
+    if seen { slide(cur, gone == 0, true, &[], &come); }
     moved((cur, n - 1), come.clone());
     come.iter().for_each(|&w| if mark(w).is_some() { show(w) });
 }
