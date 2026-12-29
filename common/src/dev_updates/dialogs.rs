@@ -4,8 +4,8 @@ use crate::{t, tf};
 
 pub fn enable_dev_spec() -> DialogSpec {
     DialogSpec {
-        title: "WinRust".into(),
-        brand: "WinRust".into(),
+        title: "winrapple".into(),
+        brand: "winrapple".into(),
         heading: t!("Включить сборки разработчика?", "Enable developer builds?", ar: "تفعيل إصدارات المطورين؟", ja: "開発者ビルドを有効にしますか？", pt: "Ativar builds de desenvolvedor?", zh: "启用开发者构建？", cs: "Povolit vývojářské sestavení?", es: "¿Activar compilaciones de desarrollador?", de: "Entwickler-Builds aktivieren?", fr: "Activer les versions de développement ?", tr: "Geliştirici derlemeleri etkinleştirilsin mi?", tw: "啟用開發者建置？", ko: "개발자 빌드를 사용하시겠습니까?", uk: "Увімкнути збірки розробника?", pl: "Włączyć kompilacje deweloperskie?").into(),
         body: t!(
             "Сборки разработчика содержат последние изменения из ветки main до официального выпуска.",
@@ -42,8 +42,8 @@ pub fn enable_dev_spec() -> DialogSpec {
 
 pub fn stable_restore_spec(stable_ver: &str) -> DialogSpec {
     DialogSpec {
-        title: "WinRust".into(),
-        brand: "WinRust".into(),
+        title: "winrapple".into(),
+        brand: "winrapple".into(),
         heading: t!("Вернуться на канал Stable?", "Switch back to Stable?", ar: "العودة إلى القناة المستقرة؟", ja: "安定版チャンネルに戻りますか？", pt: "Voltar para o canal Estável?", zh: "切回稳定版频道？", cs: "Přepnout zpět na Stable?", es: "¿Volver al canal Estable?", de: "Zurück zu Stable wechseln?", fr: "Revenir au canal Stable ?", tr: "Kararlı kanala dönülsün mü?", tw: "切換回穩定版頻道？", ko: "안정판 채널로 돌아가시겠습니까?", uk: "Повернутися на канал Stable?", pl: "Wrócić do kanału Stable?").into(),
         body: t!(
             "Сейчас установлена сборка разработчика. Выберите, как вернуться к выпускам Stable:",
@@ -92,8 +92,8 @@ pub fn stable_restore_spec(stable_ver: &str) -> DialogSpec {
 
 pub fn gcm_signin_spec() -> DialogSpec {
     DialogSpec {
-        title: "WinRust".into(),
-        brand: "WinRust".into(),
+        title: "winrapple".into(),
+        brand: "winrapple".into(),
         heading: t!("Войти в GitHub?", "Sign in to GitHub?", ar: "تسجيل الدخول إلى GitHub؟", ja: "GitHub にサインインしますか？", pt: "Entrar no GitHub?", zh: "登录 GitHub？", cs: "Přihlásit se k GitHubu?", es: "¿Iniciar sesión en GitHub?", de: "Bei GitHub anmelden?", fr: "Se connecter à GitHub ?", tr: "GitHub’a giriş yapılsın mı?", tw: "要登入 GitHub 嗎？", ko: "GitHub에 로그인하시겠습니까?", uk: "Увійти в GitHub?", pl: "Zalogować się do GitHuba?").into(),
         body: t!(
             "Git Credential Manager должен открыть браузер, чтобы скачать эту сборку разработчика с GitHub Actions.",
@@ -113,7 +113,7 @@ pub fn gcm_signin_spec() -> DialogSpec {
             pl: "Git Credential Manager wymaga logowania w przeglądarce, aby pobrać tę kompilację deweloperską z GitHub Actions."
         ).into(),
         bullets: vec![
-            t!("Учётные данные остаются в GCM и не сохраняются в WinRust.", "Your credentials stay in Git Credential Manager and are never saved by WinRust.", ar: "تبقى بيانات اعتمادك داخل GCM ولا يحفظها WinRust أبدًا.", ja: "認証情報は GCM に保持され、WinRust には保存されません。", pt: "Suas credenciais ficam no Git Credential Manager e nunca são salvas pelo WinRust.", zh: "您的凭据保留在 Git Credential Manager 中，WinRust 不会保存。", cs: "Vaše přihlašovací údaje zůstávají v GCM a WinRust je nikdy neukládá.", es: "Tus credenciales permanecen en GCM y WinRust nunca las guarda.", de: "Ihre Anmeldedaten bleiben in GCM und werden von WinRust nie gespeichert.", fr: "Vos identifiants restent dans GCM et ne sont jamais enregistrés par WinRust.", tr: "Kimlik bilgileriniz GCM içinde kalır ve WinRust tarafından asla kaydedilmez.", tw: "您的憑證只會留在 Git Credential Manager 中，WinRust 不會儲存。", ko: "자격 증명은 GCM에 유지되며 WinRust에 저장되지 않습니다.", uk: "Ваші облікові дані залишаються в GCM і не зберігаються у WinRust.", pl: "Twoje poświadczenia pozostają w GCM i nigdy nie są zapisywane przez WinRust.").into(),
+            t!("Учётные данные остаются в GCM и не сохраняются в winrapple.", "Your credentials stay in Git Credential Manager and are never saved by winrapple.", ar: "تبقى بيانات اعتمادك داخل GCM ولا يحفظها winrapple أبدًا.", ja: "認証情報は GCM に保持され、winrapple には保存されません。", pt: "Suas credenciais ficam no Git Credential Manager e nunca são salvas pelo winrapple.", zh: "您的凭据保留在 Git Credential Manager 中，winrapple 不会保存。", cs: "Vaše přihlašovací údaje zůstávají v GCM a winrapple je nikdy neukládá.", es: "Tus credenciales permanecen en GCM y winrapple nunca las guarda.", de: "Ihre Anmeldedaten bleiben in GCM und werden von winrapple nie gespeichert.", fr: "Vos identifiants restent dans GCM et ne sont jamais enregistrés par winrapple.", tr: "Kimlik bilgileriniz GCM içinde kalır ve winrapple tarafından asla kaydedilmez.", tw: "您的憑證只會留在 Git Credential Manager 中，winrapple 不會儲存。", ko: "자격 증명은 GCM에 유지되며 winrapple에 저장되지 않습니다.", uk: "Ваші облікові дані залишаються в GCM і не зберігаються у winrapple.", pl: "Twoje poświadczenia pozostają w GCM i nigdy nie są zapisywane przez winrapple.").into(),
             t!("Можно отменить в любой момент без изменения текущей сборки.", "Canceling leaves your current installation and channel unchanged.", ar: "الإلغاء يترك التثبيت الحالي والقناة دون تغيير.", ja: "キャンセルしても現在のインストールとチャンネルは変更されません。", pt: "Cancelar mantém sua instalação e canal atuais inalterados.", zh: "取消不会更改当前的安装和频道设置。", cs: "Zrušením zůstane aktuální instalace i kanál beze změny.", es: "Cancelar deja tu instalación y canal actuales sin cambios.", de: "Durch Abbrechen bleiben Installation und Kanal unverändert.", fr: "Annuler laisse votre installation et votre canal inchangés.", tr: "İptal etmek mevcut kurulumunuzu ve kanalınızı değiştirmez.", tw: "隨時都可以取消，不會變更目前的安裝與頻道設定。", ko: "취소해도 현재 설치와 채널은 변경되지 않습니다.", uk: "Скасування залишає поточну інсталяцію та канал без змін.", pl: "Anulowanie pozostawia bieżącą instalację i kanał bez zmian.").into(),
         ],
         icon: "\u{E72E}",
@@ -129,8 +129,8 @@ pub fn gcm_signin_spec() -> DialogSpec {
 
 pub fn gcm_missing_spec(git_missing: bool) -> DialogSpec {
     DialogSpec {
-        title: "WinRust".into(),
-        brand: "WinRust".into(),
+        title: "winrapple".into(),
+        brand: "winrapple".into(),
         heading: if git_missing {
             t!("Требуется Git for Windows", "Git for Windows required", ar: "مطلوب Git for Windows", ja: "Git for Windows が必要です", pt: "Git for Windows necessário", zh: "需要 Git for Windows", cs: "Je vyžadován Git for Windows", es: "Se requiere Git for Windows", de: "Git for Windows erforderlich", fr: "Git for Windows requis", tr: "Git for Windows gerekli", tw: "需要 Git for Windows", ko: "Git for Windows 필요", uk: "Потрібен Git for Windows", pl: "Wymagany Git for Windows").into()
         } else {
@@ -170,8 +170,8 @@ pub fn gcm_missing_spec(git_missing: bool) -> DialogSpec {
 
 pub fn unsigned_install_spec(short_sha: &str, run_number: u64, sha256_short: &str) -> DialogSpec {
     DialogSpec {
-        title: "WinRust".into(),
-        brand: "WinRust".into(),
+        title: "winrapple".into(),
+        brand: "winrapple".into(),
         heading: tf!("Установить неподписанную сборку Commit {short_sha}?", "Install unsigned build Commit {short_sha}?", ar: "تثبيت الإصدار غير الموقّع Commit {short_sha}؟", ja: "未署名ビルド Commit {short_sha} をインストールしますか？", pt: "Instalar build não assinada Commit {short_sha}?", zh: "安装未签名构建 Commit {short_sha}？", cs: "Nainstalovat nepodepsané sestavení Commit {short_sha}?", es: "¿Instalar compilación sin firmar Commit {short_sha}?", de: "Unsignierten Build Commit {short_sha} installieren?", fr: "Installer la version non signée Commit {short_sha} ?", tr: "İmzasız derleme Commit {short_sha} yüklensin mi?", tw: "要安裝未簽章建置 Commit {short_sha} 嗎？", ko: "서명되지 않은 빌드 Commit {short_sha}을(를) 설치하시겠습니까?", uk: "Встановити непідписану збірку Commit {short_sha}?", pl: "Zainstalować niepodpisaną kompilację Commit {short_sha}?"),
         body: tf!(
             "Сборка Commit {short_sha} (запуск #{run_number}, SHA-256 {sha256_short}…) не имеет подписи издателя Ed25519.",

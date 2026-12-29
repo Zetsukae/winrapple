@@ -1,6 +1,27 @@
 1 ICON "app.ico"
 1 24 "app.manifest"
 
+// the name Task Manager and "Open with" show for the program
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x4
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "winrapple Explorer"
+      VALUE "ProductName", "winrapple"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
 // the blue folder Rust Explorer had before #1336, for "Rust Explorer icon" (winrust_common::icons::BLUE_FOLDER)
 90 ICON "../../assets/icons/explorer/blue.ico"
 

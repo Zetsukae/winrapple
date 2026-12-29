@@ -11,8 +11,8 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Task Manager (Rust)"
-      VALUE "ProductName", "RTaskMgr"
+      VALUE "FileDescription", "winrapple Task Manager"
+      VALUE "ProductName", "winrapple"
       VALUE "FileVersion", "1.0.0"
       VALUE "ProductVersion", "1.0.0"
       VALUE "InternalName", "rtaskmgr-win32"

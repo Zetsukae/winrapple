@@ -39,9 +39,9 @@ pub fn set_variant(v: u8) {
 pub const BLUE_FOLDER: u16 = 90;
 
 /// Rust Explorer's picture on its windows, its pin and its Start entry (%ProgramData%\WinRust\explorer-icon.txt):
-/// 0 WinRust's folder, 1 the blue folder it had before (as it comes in the Apple style), 2 Windows' own Explorer.
+/// 0 winrapple's folder (as it comes), 1 the folder on black it had before, 2 Windows' own Explorer.
 pub fn explorer_look() -> u8 {
-    crate::style::read_file("explorer-icon.txt").and_then(|s| s.trim().parse().ok()).filter(|&v| v <= 2).unwrap_or_else(|| u8::from(crate::style::style() == crate::style::Style::Mac))
+    crate::style::read_file("explorer-icon.txt").and_then(|s| s.trim().parse().ok()).filter(|&v| v <= 2).unwrap_or(0)
 }
 
 /// The caller announces it with `style::broadcast()`.

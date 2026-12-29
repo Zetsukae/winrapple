@@ -67,7 +67,7 @@ fn apple_key(c: &NMCUSTOMDRAW, kind: usize, caption: &str, pressed: bool, level:
     draw::smooth(c.hdc, &c.rc, back);
     let sign = key_sign(caption);
     let big = matches!(kind, KIND_KEY | KIND_KEY_OP | KIND_KEY_EQ) || sign != caption;
-    let font = draw::Font::new(super::ui_face(), if big { 15 } else { 11 }, if kind == KIND_KEY { 400 } else { 600 });
+    let font = draw::Font::new(super::ui_face(), if big { 17 } else { 13 }, if kind == KIND_KEY { 400 } else { 600 });
     draw::text(c.hdc, sign, c.rc, ink, &font, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 

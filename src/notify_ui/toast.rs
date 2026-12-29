@@ -65,9 +65,9 @@ fn toast_command() -> String {
 
 fn register_toast() {
     let cmd = toast_command();
-    let _ = run("reg", &["add", AUMID_KEY, "/v", "DisplayName", "/t", "REG_SZ", "/d", "WinRust Updater", "/f"]);
+    let _ = run("reg", &["add", AUMID_KEY, "/v", "DisplayName", "/t", "REG_SZ", "/d", "winrapple Updater", "/f"]);
     let _ = run("reg", &["add", AUMID_KEY, "/v", "ShowInSettings", "/t", "REG_DWORD", "/d", "1", "/f"]);
-    let _ = run("reg", &["add", PROTO_KEY, "/ve", "/t", "REG_SZ", "/d", "URL:WinRust Update", "/f"]);
+    let _ = run("reg", &["add", PROTO_KEY, "/ve", "/t", "REG_SZ", "/d", "URL:winrapple Update", "/f"]);
     let _ = run("reg", &["add", PROTO_KEY, "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f"]);
     let _ = run("reg", &["add", &format!(r"{PROTO_KEY}\shell\open\command"), "/ve", "/t", "REG_SZ", "/d", &cmd, "/f"]);
 }
@@ -99,41 +99,41 @@ pub(super) fn notify_title(notice: &i18n::install::UpdateNotice) -> String {
     match notice {
         i18n::install::UpdateNotice::DevAvailable(sha) => tf!("Доступна dev-сборка Commit {sha}", "Developer build Commit {sha} is available", ar: "يتوفر إصدار المطورين Commit {sha}", ja: "開発者ビルド Commit {sha} が利用可能です", pt: "Build de desenvolvedor Commit {sha} disponível", zh: "开发者构建 Commit {sha} 可用", cs: "K dispozici je vývojářské sestavení Commit {sha}", es: "Compilación de desarrollador Commit {sha} disponible", de: "Entwickler-Build Commit {sha} verfügbar", fr: "Version de développement Commit {sha} disponible", tr: "Geliştirici derlemesi Commit {sha} kullanılabilir", tw: "有可用的開發者建置 Commit {sha}", ko: "개발자 빌드 Commit {sha} 사용 가능", uk: "Доступна dev-збірка Commit {sha}", pl: "Dostępna kompilacja deweloperska Commit {sha}"),
         i18n::install::UpdateNotice::DevRefreshPending(Some(sha)) => tf!("Обновление плагинов для Commit {sha} не завершено", "Plugin refresh incomplete for Commit {sha}", ar: "تحديث الإضافات غير مكتمل للإيداع Commit {sha}", ja: "Commit {sha} のプラグイン更新が未完了です", pt: "Atualização de plugins incompleta para Commit {sha}", zh: "Commit {sha} 的插件刷新未完成", cs: "Obnovení zásuvných modulů pro Commit {sha} je neúplné", es: "Actualización de complementos incompleta para Commit {sha}", de: "Plugin-Aktualisierung für Commit {sha} unvollständig", fr: "Actualisation des plugins incomplète pour Commit {sha}", tr: "Commit {sha} için eklenti yenileme eksik", tw: "Commit {sha} 的外掛程式重新整理尚未完成", ko: "Commit {sha}의 플러그인 새로 고침이 완료되지 않음", uk: "Оновлення плагінів для Commit {sha} не завершено", pl: "Odświeżanie wtyczek dla Commit {sha} niekompletne"),
-        i18n::install::UpdateNotice::DevRefreshPending(None) => t!("Обновление плагинов WinRust не завершено", "WinRust plugin refresh is incomplete", ar: "تحديث إضافات WinRust غير مكتمل", ja: "WinRust プラグインの更新が未完了です", pt: "A atualização de plugins do WinRust está incompleta", zh: "WinRust 插件刷新未完成", cs: "Obnovení zásuvných modulů WinRust je neúplné", es: "La actualización de complementos de WinRust está incompleta", de: "WinRust-Plugin-Aktualisierung ist unvollständig", fr: "L’actualisation des plugins WinRust est incomplète", tr: "WinRust eklenti yenileme tamamlanmadı", tw: "WinRust 外掛程式重新整理尚未完成", ko: "WinRust 플러그인 새로 고침이 완료되지 않음", uk: "Оновлення плагінів WinRust не завершено", pl: "Odświeżanie wtyczek WinRust niekompletne").into(),
-        i18n::install::UpdateNotice::Stable(ver) if installed(ver) => tf!("WinRust обновлён до {ver}", "WinRust was updated to {ver}", ar: "حُدّث WinRust إلى {ver}", ja: "WinRust を {ver} に更新しました", pt: "WinRust foi atualizado para {ver}", zh: "WinRust 已更新到 {ver}", es: "WinRust se actualizó a {ver}", de: "WinRust wurde auf {ver} aktualisiert", fr: "WinRust a été mis à jour vers {ver}", tr: "WinRust {ver} sürümüne güncellendi", tw: "WinRust 已更新至 {ver}", ko: "WinRust가 {ver}(으)로 업데이트되었습니다", uk: "WinRust оновлено до {ver}", pl: "Zaktualizowano WinRust do {ver}"),
+        i18n::install::UpdateNotice::DevRefreshPending(None) => t!("Обновление плагинов winrapple не завершено", "winrapple plugin refresh is incomplete", ar: "تحديث إضافات winrapple غير مكتمل", ja: "winrapple プラグインの更新が未完了です", pt: "A atualização de plugins do winrapple está incompleta", zh: "winrapple 插件刷新未完成", cs: "Obnovení zásuvných modulů winrapple je neúplné", es: "La actualización de complementos de winrapple está incompleta", de: "winrapple-Plugin-Aktualisierung ist unvollständig", fr: "L’actualisation des plugins winrapple est incomplète", tr: "winrapple eklenti yenileme tamamlanmadı", tw: "winrapple 外掛程式重新整理尚未完成", ko: "winrapple 플러그인 새로 고침이 완료되지 않음", uk: "Оновлення плагінів winrapple не завершено", pl: "Odświeżanie wtyczek winrapple niekompletne").into(),
+        i18n::install::UpdateNotice::Stable(ver) if installed(ver) => tf!("winrapple обновлён до {ver}", "winrapple was updated to {ver}", ar: "حُدّث winrapple إلى {ver}", ja: "winrapple を {ver} に更新しました", pt: "winrapple foi atualizado para {ver}", zh: "winrapple 已更新到 {ver}", es: "winrapple se actualizó a {ver}", de: "winrapple wurde auf {ver} aktualisiert", fr: "winrapple a été mis à jour vers {ver}", tr: "winrapple {ver} sürümüne güncellendi", tw: "winrapple 已更新至 {ver}", ko: "winrapple이 {ver}(으)로 업데이트되었습니다", uk: "winrapple оновлено до {ver}", pl: "Zaktualizowano winrapple do {ver}"),
         i18n::install::UpdateNotice::Stable(ver) => tf!(
-            "Доступно обновление WinRust {ver}",
-            "WinRust {ver} is available", ar: "WinRust {ver} متوفر",
-            ja: "WinRust {ver} が利用可能です",
-            pt: "WinRust {ver} está disponível",
-            zh: "WinRust {ver} 可用",
-            es: "WinRust {ver} está disponible",
-            de: "WinRust {ver} ist verfügbar",
-            fr: "WinRust {ver} est disponible",
-            tr: "WinRust {ver} kullanılabilir",
-            tw: "WinRust {ver} 已推出",
-            ko: "WinRust {ver} 업데이트 사용 가능", uk: "Доступне оновлення WinRust {ver}", pl: "Dostępny jest WinRust {ver}"
+            "Доступно обновление winrapple {ver}",
+            "winrapple {ver} is available", ar: "winrapple {ver} متوفر",
+            ja: "winrapple {ver} が利用可能です",
+            pt: "winrapple {ver} está disponível",
+            zh: "winrapple {ver} 可用",
+            es: "winrapple {ver} está disponible",
+            de: "winrapple {ver} ist verfügbar",
+            fr: "winrapple {ver} est disponible",
+            tr: "winrapple {ver} kullanılabilir",
+            tw: "winrapple {ver} 已推出",
+            ko: "winrapple {ver} 업데이트 사용 가능", uk: "Доступне оновлення winrapple {ver}", pl: "Dostępny jest winrapple {ver}"
         ),
     }
 }
 
 pub(super) fn notify_body(notice: &i18n::install::UpdateNotice) -> &'static str {
     match notice {
-        i18n::install::UpdateNotice::DevAvailable(_) => t!("Откройте раздел «Обновления WinRust», чтобы проверить и загрузить сборку.", "Open WinRust Updates to review and download this developer build.", ar: "افتح تحديثات WinRust لمراجعة إصدار المطورين هذا وتنزيله.", ja: "WinRust の更新を開いてこの開発者ビルドを確認・ダウンロードしてください。", pt: "Abra Atualizações do WinRust para revisar e baixar esta build.", zh: "打开 WinRust 更新以查看并下载此开发者构建。", cs: "Otevřete Aktualizace WinRust a zkontrolujte či stáhněte toto sestavení.", es: "Abre Actualizaciones de WinRust para revisar y descargar esta compilación.", de: "Öffnen Sie WinRust-Updates, um diesen Entwickler-Build zu prüfen und herunterzuladen.", fr: "Ouvrez Mises à jour WinRust pour examiner et télécharger cette version.", tr: "Bu geliştirici derlemesini inceleyip indirmek için WinRust Güncellemeleri’ni açın.", tw: "請開啟「WinRust 更新」頁面檢視並下載此開發者建置。", ko: "WinRust 업데이트를 열어 이 개발자 빌드를 확인하고 다운로드하세요.", uk: "Відкрийте «Оновлення WinRust», щоб перевірити та завантажити збірку.", pl: "Otwórz Aktualizacje WinRust, aby przejrzeć i pobrać tę kompilację."),
-        i18n::install::UpdateNotice::DevRefreshPending(_) => t!("Откройте «Обновления WinRust», чтобы повторить без повторной загрузки.", "Open WinRust Updates to retry refreshing plugins without downloading again.", ar: "افتح تحديثات WinRust لإعادة محاولة تحديث الإضافات دون تنزيل.", ja: "WinRust の更新を開いて再ダウンロードせずにプラグイン更新を再試行してください。", pt: "Abra Atualizações do WinRust para tentar atualizar os plugins sem baixar de novo.", zh: "打开 WinRust 更新以重试刷新插件（无需重新下载）。", cs: "Otevřete Aktualizace WinRust a zopakujte obnovení bez nového stahování.", es: "Abre Actualizaciones de WinRust para reintentar sin volver a descargar.", de: "Öffnen Sie WinRust-Updates, um ohne erneuten Download zu wiederholen.", fr: "Ouvrez Mises à jour WinRust pour réessayer sans retélécharger.", tr: "Yeniden indirmeden eklenti yenilemeyi denemek için WinRust Güncellemeleri’ni açın.", tw: "請開啟「WinRust 更新」頁面以重試重新整理外掛程式（無需重新下載）。", ko: "다시 다운로드하지 않고 플러그인을 새로 고치려면 WinRust 업데이트를 여세요.", uk: "Відкрийте «Оновлення WinRust», щоб повторити без повторного завантаження.", pl: "Otwórz Aktualizacje WinRust, aby ponowić bez ponownego pobierania."),
+        i18n::install::UpdateNotice::DevAvailable(_) => t!("Откройте раздел «Обновления winrapple», чтобы проверить и загрузить сборку.", "Open winrapple Updates to review and download this developer build.", ar: "افتح تحديثات winrapple لمراجعة إصدار المطورين هذا وتنزيله.", ja: "winrapple の更新を開いてこの開発者ビルドを確認・ダウンロードしてください。", pt: "Abra Atualizações do winrapple para revisar e baixar esta build.", zh: "打开 winrapple 更新以查看并下载此开发者构建。", cs: "Otevřete Aktualizace winrapple a zkontrolujte či stáhněte toto sestavení.", es: "Abre Actualizaciones de winrapple para revisar y descargar esta compilación.", de: "Öffnen Sie winrapple-Updates, um diesen Entwickler-Build zu prüfen und herunterzuladen.", fr: "Ouvrez Mises à jour winrapple pour examiner et télécharger cette version.", tr: "Bu geliştirici derlemesini inceleyip indirmek için winrapple Güncellemeleri’ni açın.", tw: "請開啟「winrapple 更新」頁面檢視並下載此開發者建置。", ko: "winrapple 업데이트를 열어 이 개발자 빌드를 확인하고 다운로드하세요.", uk: "Відкрийте «Оновлення winrapple», щоб перевірити та завантажити збірку.", pl: "Otwórz Aktualizacje winrapple, aby przejrzeć i pobrać tę kompilację."),
+        i18n::install::UpdateNotice::DevRefreshPending(_) => t!("Откройте «Обновления winrapple», чтобы повторить без повторной загрузки.", "Open winrapple Updates to retry refreshing plugins without downloading again.", ar: "افتح تحديثات winrapple لإعادة محاولة تحديث الإضافات دون تنزيل.", ja: "winrapple の更新を開いて再ダウンロードせずにプラグイン更新を再試行してください。", pt: "Abra Atualizações do winrapple para tentar atualizar os plugins sem baixar de novo.", zh: "打开 winrapple 更新以重试刷新插件（无需重新下载）。", cs: "Otevřete Aktualizace winrapple a zopakujte obnovení bez nového stahování.", es: "Abre Actualizaciones de winrapple para reintentar sin volver a descargar.", de: "Öffnen Sie winrapple-Updates, um ohne erneuten Download zu wiederholen.", fr: "Ouvrez Mises à jour winrapple pour réessayer sans retélécharger.", tr: "Yeniden indirmeden eklenti yenilemeyi denemek için winrapple Güncellemeleri’ni açın.", tw: "請開啟「winrapple 更新」頁面以重試重新整理外掛程式（無需重新下載）。", ko: "다시 다운로드하지 않고 플러그인을 새로 고치려면 winrapple 업데이트를 여세요.", uk: "Відкрийте «Оновлення winrapple», щоб повторити без повторного завантаження.", pl: "Otwórz Aktualizacje winrapple, aby ponowić bez ponownego pobierania."),
         i18n::install::UpdateNotice::Stable(ver) if installed(ver) => t!("Перезапустите открытые программы, чтобы они перешли на новую версию.", "Restart the running programs to use the new version.", ar: "أعد تشغيل البرامج قيد التشغيل لاستخدام الإصدار الجديد.", ja: "実行中のプログラムを再起動すると、新しいバージョンになります。", pt: "Reinicie os programas em execução para usar a nova versão.", zh: "重启正在运行的程序即可使用新版本。", es: "Reinicia los programas en ejecución para usar la nueva versión.", de: "Starten Sie die laufenden Programme neu, um die neue Version zu verwenden.", fr: "Redémarrez les programmes en cours pour utiliser la nouvelle version.", tr: "Yeni sürümü kullanmak için çalışan programları yeniden başlatın.", tw: "重新啟動執行中的程式即可使用新版本。", ko: "실행 중인 프로그램을 다시 시작하면 새 버전이 적용됩니다.", uk: "Перезапустіть відкриті програми, щоб вони перейшли на нову версію.", pl: "Uruchom ponownie działające programy, aby używać nowej wersji."),
         i18n::install::UpdateNotice::Stable(_) => t!(
             "Нажмите «Обновить», чтобы обновить установленные компоненты.",
-            "Update your installed WinRust components when you're ready.", ar: "حدّث مكونات WinRust المثبّتة لديك عندما تكون مستعدًا.",
+            "Update your installed winrapple components when you're ready.", ar: "حدّث مكونات winrapple المثبّتة لديك عندما تكون مستعدًا.",
             ja: "準備ができたらインストール済みコンポーネントを更新できます。",
-            pt: "Atualize seus componentes instalados do WinRust quando quiser.",
-            zh: "随时更新已安装的 WinRust 组件。",
-            es: "Actualiza los componentes instalados de WinRust cuando quieras.",
-            de: "Aktualisieren Sie Ihre installierten WinRust-Komponenten, wenn Sie bereit sind.",
-            fr: "Mettez à jour vos composants WinRust installés quand vous êtes prêt.",
-            tr: "Hazır olduğunuzda kurulu WinRust bileşenlerini güncelleyin.",
-            tw: "準備好後即可更新已安裝的 WinRust 元件。",
-            ko: "준비가 되면 설치된 WinRust 구성 요소를 업데이트하세요.", uk: "Натисніть «Оновити», щоб оновити встановлені компоненти.", pl: "Zaktualizuj zainstalowane składniki WinRust w dogodnym momencie."
+            pt: "Atualize seus componentes instalados do winrapple quando quiser.",
+            zh: "随时更新已安装的 winrapple 组件。",
+            es: "Actualiza los componentes instalados de winrapple cuando quieras.",
+            de: "Aktualisieren Sie Ihre installierten winrapple-Komponenten, wenn Sie bereit sind.",
+            fr: "Mettez à jour vos composants winrapple installés quand vous êtes prêt.",
+            tr: "Hazır olduğunuzda kurulu winrapple bileşenlerini güncelleyin.",
+            tw: "準備好後即可更新已安裝的 winrapple 元件。",
+            ko: "준비가 되면 설치된 winrapple 구성 요소를 업데이트하세요.", uk: "Натисніть «Оновити», щоб оновити встановлені компоненти.", pl: "Zaktualizuj zainstalowane składniki winrapple w dogodnym momencie."
         ),
     }
 }

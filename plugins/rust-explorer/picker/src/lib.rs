@@ -238,7 +238,7 @@ pub fn open(owner: HWND, folder: Option<&Path>, spec: &str, external: bool) -> C
         let dpi=owner_dpi(owner);
         let width=(860*dpi/96).min(r.right-r.left);
         let height=(570*dpi/96).min(r.bottom-r.top);
-        let title=format!("{}  ·  WinRust Explorer",t!("Открыть","Open", ar: "فتح",ja:"開く",pt:"Abrir",zh:"打开", es: "Abrir",tw:"開啟", uk: "Відкрити", de: "Öffnen", pl: "Otwórz"));
+        let title=format!("{}  ·  winrapple Explorer",t!("Открыть","Open", ar: "فتح",ja:"開く",pt:"Abrir",zh:"打开", es: "Abrir",tw:"開啟", uk: "Відкрити", de: "Öffnen", pl: "Otwórz"));
         // Cross-process ownership attaches the input queues. Keep the host free
         // to process its hide request and its own validation messages.
         let (parent,host)=if external { (null_mut(),owner) } else { (owner,null_mut()) };

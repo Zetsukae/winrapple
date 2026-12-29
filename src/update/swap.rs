@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn plan_updater_sync_skips_when_binary_and_shortcut_are_already_in_sync() {
         let d = dir("sync-noop");
-        let (src, upd, lnk) = (d.join("WinRust.exe"), d.join("WinRust Updater.exe"), d.join("WinRust Updater.lnk"));
+        let (src, upd, lnk) = (d.join("WinRust.exe"), d.join("WinRust Updater.exe"), d.join("winrapple Updater.lnk"));
         let payload = vec![0x33u8; 70_000];
         fs::write(&src, &payload).unwrap();
         fs::write(&upd, &payload).unwrap();
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn plan_updater_sync_detects_missing_or_changed_binary_and_missing_shortcut() {
         let d = dir("sync-work");
-        let (src, upd, lnk) = (d.join("WinRust.exe"), d.join("WinRust Updater.exe"), d.join("WinRust Updater.lnk"));
+        let (src, upd, lnk) = (d.join("WinRust.exe"), d.join("WinRust Updater.exe"), d.join("winrapple Updater.lnk"));
         // Missing source: nothing to copy, only create shortcut if missing.
         assert_eq!(plan_updater_sync(&src, &upd, &lnk), UpdaterSyncPlan { binary: BinarySync::Keep, write_shortcut: true });
         fs::write(&src, b"v2").unwrap();

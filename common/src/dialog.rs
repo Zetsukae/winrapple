@@ -242,8 +242,8 @@ mod tests {
     #[test]
     fn long_button_labels_fall_back_from_row_to_stacked() {
         let spec = DialogSpec {
-            title: "WinRust".into(),
-            brand: "WinRust".into(),
+            title: "winrapple".into(),
+            brand: "winrapple".into(),
             heading: "Heading".into(),
             body: "Body text".into(),
             bullets: vec!["Item one".into()],
@@ -264,8 +264,8 @@ mod tests {
     #[test]
     fn layout_scales_cleanly_at_100_125_and_150_dpi() {
         let spec = DialogSpec {
-            title: "WinRust".into(),
-            brand: "WinRust".into(),
+            title: "winrapple".into(),
+            brand: "winrapple".into(),
             heading: "Enable developer builds?".into(),
             body: "Developer builds track main.".into(),
             bullets: vec!["May be unstable.".into(), "No Stable Ed25519 signature.".into()],

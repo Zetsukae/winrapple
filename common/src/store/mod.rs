@@ -305,7 +305,7 @@ permissions = ["network"]
     fn issue_tool_body_includes_versions() {
         let b = issue_tool_body("Bug", "it broke", "0.8.8", 22000, Some("log line"));
         assert!(b.contains("Type: Bug"));
-        assert!(b.contains("WinRust: 0.8.8"));
+        assert!(b.contains("winrapple: 0.8.8"));
         assert!(b.contains("Windows build: 22000"));
         assert!(b.contains("log line"));
     }

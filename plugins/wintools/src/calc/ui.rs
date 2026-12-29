@@ -1,4 +1,4 @@
-use super::{eval::{categories, clean, convert, calc}, history, keys::press, num::{Num, RADIANS, show}};
+use super::{eval::{categories, clean, convert, calc}, history, keys::press, look, num::{Num, RADIANS, show}};
 use crate::gui::*;
 use std::cell::{Cell, RefCell};
 use winrust_common::t;
@@ -122,17 +122,12 @@ pub(super) fn set_mode(h: HWND, mode: Mode) {
         visible(EXTRA0 + i, mode == Mode::Scientific || mode == Mode::Programmer);
     }
     visible(ANGLE, mode == Mode::Scientific);
-    visible(HISTORY, keys);
+    visible(HISTORY, keys && look::history_on());
     visible(BASES, mode == Mode::Programmer);
     for id in [CAT, FROM, TO, RESULT] {
         visible(id, !keys);
     }
-    let (width, height) = match mode {
-        Mode::Standard => (560, 500),
-        Mode::Scientific => (760, 500),
-        Mode::Programmer => (760, 580),
-        Mode::Converter => (440, 260),
-    };
+    let (width, height) = look::window_size(mode);
     unsafe {
         SetWindowPos(h, std::ptr::null_mut(), 0, 0, px(width), px(height), SWP_NOMOVE | SWP_NOZORDER);
         send(h, WM_SIZE, 0, 0);
@@ -141,38 +136,46 @@ pub(super) fn set_mode(h: HWND, mode: Mode) {
     update();
 }
 
+/// Where the converter's answer starts, under the two lists of units.
+pub(super) fn result_top() -> i32 {
+    px(80) + look::number_h()
+}
+
 pub(super) fn layout(h: HWND) {
     let (cx, cy) = client(h);
     let gap = px(if winrust_common::style::apple() { 8 } else { 4 });
     let mode = MODE.get();
-    place(item(FIELD), gap, gap, cx - 2 * gap, px(52));
-    let mut top = px(60);
+    look::place_number(FIELD, gap, gap, cx - 2 * gap);
+    let mut top = px(8) + look::number_h();
     if mode == Mode::Converter {
         place(item(CAT), gap, top, cx - 2 * gap, px(200));
         place(item(FROM), gap, top + px(34), cx / 2 - 2 * gap, px(240));
         place(item(TO), cx / 2 + gap, top + px(34), cx / 2 - 2 * gap, px(240));
-        place(item(RESULT), gap, top + px(72), cx - 2 * gap, px(52));
+        look::place_number(RESULT, gap, result_top(), cx - 2 * gap);
         return;
     }
     if mode == Mode::Programmer {
         place(item(BASES), gap, top, cx - 2 * gap, px(76));
         top += px(80);
     }
-    let history = px(170);
+    let history = if look::history_on() { px(look::HISTORY_W) } else { 0 };
     let columns = if mode == Mode::Standard { 4 } else { 7 };
-    let area = cx - history - 2 * gap;
-    let (kw, kh) = (area / columns, (cy - top - gap) / 7);
+    let area = cx - history - if winrust_common::style::apple() { gap } else { 2 * gap }; // the same margin on both sides
+    // the memory keys are only letters: in the Apple style they take a lower row, so that the others come out round
+    let memory = if winrust_common::style::apple() { px(36) } else { (cy - top - gap) / 7 };
+    let (kw, kh) = (area / columns, (cy - top - gap - memory) / 6);
     for i in 0..4 {
-        place(item(KEY0 + BASE.len() + i as usize), gap + i * (area / 4), top, area / 4 - gap, kh - gap);
+        place(item(KEY0 + BASE.len() + i as usize), gap + i * (area / 4), top, area / 4 - gap, memory - gap);
     }
+    let keys = top + memory;
     let left = if columns == 4 { 0 } else { 3 };
     for i in 0..24 {
-        place(item(KEY0 + i as usize), gap + (left + i % 4) * kw, top + (i / 4 + 1) * kh, kw - gap, kh - gap);
+        place(item(KEY0 + i as usize), gap + (left + i % 4) * kw, keys + i / 4 * kh, kw - gap, kh - gap);
     }
     for i in 0..12 {
-        place(item(EXTRA0 + i as usize), gap + (i % 3) * kw, top + (i / 3 + 1) * kh, kw - gap, kh - gap);
+        place(item(EXTRA0 + i as usize), gap + (i % 3) * kw, keys + i / 3 * kh, kw - gap, kh - gap);
     }
-    place(item(ANGLE), gap, top + 5 * kh, 3 * kw - gap, kh - gap);
+    place(item(ANGLE), gap, keys + 4 * kh, 3 * kw - gap, kh - gap);
     place(item(HISTORY), cx - history, top, history - gap, cy - top - gap);
 }
 
@@ -180,9 +183,9 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
     match msg {
         WM_CREATE => {
             MAIN_H.set(h as isize);
-            let e = ctl(h, "EDIT", "", WS_TABSTOP | (ES_RIGHT | ES_AUTOHSCROLL) as u32, WS_EX_CLIENTEDGE, FIELD);
+            let e = ctl(h, "EDIT", "", WS_TABSTOP | (ES_RIGHT | ES_AUTOHSCROLL) as u32, look::edge(), FIELD);
             send(e, WM_SETFONT, font("Segoe UI", 20) as usize, 1);
-            ctl(h, "LISTBOX", "", WS_TABSTOP | WS_VSCROLL | (LBS_NOTIFY | LBS_NOINTEGRALHEIGHT) as u32 | WS_HSCROLL, WS_EX_CLIENTEDGE, HISTORY);
+            ctl(h, "LISTBOX", "", WS_TABSTOP | WS_VSCROLL | (LBS_NOTIFY | LBS_NOINTEGRALHEIGHT) as u32 | WS_HSCROLL, look::edge(), HISTORY);
             let b = ctl(h, "EDIT", "", (ES_MULTILINE | ES_READONLY) as u32, 0, BASES);
             send(b, WM_SETFONT, font("Consolas", 11) as usize, 1);
             for (i, k) in BASE.iter().chain(&MEMORY).enumerate() {
@@ -206,11 +209,12 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             for id in [FROM, TO] {
                 ctl(h, "COMBOBOX", "", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32, 0, id);
             }
-            let r = ctl(h, "EDIT", "", (ES_RIGHT | ES_READONLY) as u32, WS_EX_CLIENTEDGE, RESULT);
+            let r = ctl(h, "EDIT", "", (ES_RIGHT | ES_READONLY) as u32, look::edge(), RESULT);
             send(r, WM_SETFONT, font("Segoe UI", 20) as usize, 1);
             fill_units();
             menu(h, &[(t!("Режим", "Mode", ja: "モード", pt: "Modo", zh: "模式", cs: "Režim", ko: "모드", tw: "模式", uk: "Режим", ar: "الوضع", es: "Modo", fr: "Mode", de: "Modus", tr: "Mod", pl: "Tryb"), &[(10, t!("Обычный\tCtrl+1", "Standard\tCtrl+1", ja: "標準\tCtrl+1", pt: "Padrão\tCtrl+1", zh: "标准\tCtrl+1", cs: "Standardní\tCtrl+1", ko: "표준\tCtrl+1", tw: "標準\tCtrl+1", uk: "Звичайний\tCtrl+1", ar: "القياسي\tCtrl+1", es: "Estándar\tCtrl+1", fr: "Standard\tCtrl+1", de: "Standard\tStrg+1", tr: "Standart\tCtrl+1", pl: "Standardowy\tCtrl+1")), (11, t!("Инженерный\tCtrl+2", "Scientific\tCtrl+2", ja: "関数電卓\tCtrl+2", pt: "Científica\tCtrl+2", zh: "科学\tCtrl+2", cs: "Vědecká\tCtrl+2", ko: "공학용\tCtrl+2", tw: "工程\tCtrl+2", uk: "Інженерний\tCtrl+2", ar: "العلمي\tCtrl+2", es: "Científica\tCtrl+2", fr: "Scientifique\tCtrl+2", de: "Wissenschaftlich\tStrg+2", tr: "Bilimsel\tCtrl+2", pl: "Naukowy\tCtrl+2")), (12, t!("Программист\tCtrl+3", "Programmer\tCtrl+3", ja: "プログラマー\tCtrl+3", pt: "Programador\tCtrl+3", zh: "程序员\tCtrl+3", cs: "Programátorská\tCtrl+3", ko: "프로그래머\tCtrl+3", tw: "程式設計師\tCtrl+3", uk: "Програміст\tCtrl+3", ar: "المبرمج\tCtrl+3", es: "Programador\tCtrl+3", fr: "Programmeur\tCtrl+3", de: "Programmierer\tStrg+3", tr: "Programcı\tCtrl+3", pl: "Programisty\tCtrl+3")), (13, t!("Конвертер\tCtrl+4", "Converter\tCtrl+4", ja: "単位変換\tCtrl+4", pt: "Conversor\tCtrl+4", zh: "单位换算\tCtrl+4", cs: "Převodník\tCtrl+4", ko: "변환기\tCtrl+4", tw: "單位轉換器\tCtrl+4", uk: "Конвертер\tCtrl+4", ar: "المحوّل\tCtrl+4", es: "Conversor\tCtrl+4", fr: "Convertisseur\tCtrl+4", de: "Umrechner\tStrg+4", tr: "Dönüştürücü\tCtrl+4", pl: "Konwerter\tCtrl+4"))]),
                 (t!("Журнал", "History", ja: "履歴", pt: "Histórico", zh: "历史记录", tw: "歷程記錄", ko: "기록", uk: "Журнал", cs: "Historie", es: "Historial", fr: "Historique", de: "Verlauf", tr: "Geçmiş", pl: "Historia"), &[
+                    (history::SHOW, t!("Показать или скрыть\tCtrl+H", "Show or hide\tCtrl+H", ja: "表示 / 非表示\tCtrl+H", pt: "Mostrar ou ocultar\tCtrl+H", zh: "显示或隐藏\tCtrl+H", tw: "顯示或隱藏\tCtrl+H", ko: "표시 또는 숨기기\tCtrl+H", uk: "Показати або сховати\tCtrl+H", ar: "إظهار أو إخفاء\tCtrl+H", cs: "Zobrazit nebo skrýt\tCtrl+H", es: "Mostrar u ocultar\tCtrl+H", fr: "Afficher ou masquer\tCtrl+H", de: "Ein- oder ausblenden\tStrg+H", tr: "Göster veya gizle\tCtrl+H", pl: "Pokaż lub ukryj\tCtrl+H")),
                     (history::COPY, t!("Копировать результат", "Copy result", ja: "結果をコピー", pt: "Copiar resultado", zh: "复制结果", tw: "複製結果", ko: "결과 복사", uk: "Копіювати результат", cs: "Kopírovat výsledek", es: "Copiar resultado", fr: "Copier le résultat", de: "Ergebnis kopieren", tr: "Sonucu kopyala", pl: "Kopiuj wynik")),
                     (history::CLEAR, t!("Очистить журнал", "Clear history", ja: "履歴を消去", pt: "Limpar histórico", zh: "清除历史记录", tw: "清除歷程記錄", ko: "기록 지우기", uk: "Очистити журнал", cs: "Vymazat historii", es: "Borrar historial", fr: "Effacer l’historique", de: "Verlauf löschen", tr: "Geçmişi temizle", pl: "Wyczyść historię"))])]);
         }
@@ -236,12 +240,17 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                         send(item(FIELD), EM_SETSEL, at, at as isize);
                     }
                     update();
+                    look::refit(h);
                 }
                 CAT if code == CBN_SELCHANGE => {
                     fill_units();
                     update();
+                    look::refit(h);
                 }
-                FROM | TO if code == CBN_SELCHANGE => update(),
+                FROM | TO if code == CBN_SELCHANGE => {
+                    update();
+                    look::refit(h);
+                }
                 HISTORY if code == LBN_DBLCLK => history::take(),
                 8 if unsafe { GetFocus() } == item(HISTORY) => history::take(),
                 8 => equals(h),
@@ -256,6 +265,10 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                     }
                 }
                 history::CLEAR => history::clear(),
+                history::SHOW => {
+                    look::toggle_history();
+                    set_mode(h, MODE.get());
+                }
                 ANGLE if code == BN_CLICKED => {
                     RADIANS.set(!RADIANS.get());
                     set_text(item(ANGLE), if RADIANS.get() { "RAD" } else { "DEG" });

@@ -44,7 +44,7 @@ pub fn set_text(h: HWND, s: &str) {
 }
 
 pub fn msg_box(owner: HWND, s: &str, flags: u32) -> i32 {
-    unsafe { MessageBoxW(owner, w(s).as_ptr(), w("WinRust").as_ptr(), flags) }
+    unsafe { MessageBoxW(owner, w(s).as_ptr(), w("winrapple").as_ptr(), flags) }
 }
 
 pub fn info(owner: HWND, s: &str) {
@@ -91,14 +91,14 @@ pub fn window(class: &str, title: &str, width: i32, height: i32, proc: Proc, sty
 
 /// (tool, Russian name, English name); the position + 1 is the icon resource id (app.rc).
 const TOOLS: [(&str, &str, &str); 8] = [
-    ("notepad", "Блокнот WinRust", "WinRust Notepad"),
-    ("calc", "Калькулятор WinRust", "WinRust Calculator"),
-    ("regedit", "Редактор реестра WinRust", "WinRust Registry Editor"),
-    ("events", "Просмотр событий WinRust", "WinRust Event Viewer"),
-    ("devices", "Диспетчер устройств WinRust", "WinRust Device Manager"),
-    ("disks", "Управление дисками WinRust", "WinRust Disk Management"),
-    ("player", "Плеер WinRust", "WinRust Player"),
-    ("notify", "Уведомления WinRust", "WinRust Notifications"),
+    ("notepad", "Блокнот winrapple", "winrapple Notepad"),
+    ("calc", "Калькулятор winrapple", "winrapple Calculator"),
+    ("regedit", "Редактор реестра winrapple", "winrapple Registry Editor"),
+    ("events", "Просмотр событий winrapple", "winrapple Event Viewer"),
+    ("devices", "Диспетчер устройств winrapple", "winrapple Device Manager"),
+    ("disks", "Управление дисками winrapple", "winrapple Disk Management"),
+    ("player", "Плеер winrapple", "winrapple Player"),
+    ("notify", "Уведомления winrapple", "winrapple Notifications"),
 ];
 
 /// Sets a text property of a window's property store (PKEY_AppUserModel_* ids: 3 icon, 4 name, 5 app id).

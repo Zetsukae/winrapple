@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn font_family_installed_detects_standard_windows_fonts() {
         assert!(font_family_installed("Segoe UI"));
-        assert!(!font_family_installed("WinRust Nonexistent Test Font 99999"));
+        assert!(!font_family_installed("winrapple Nonexistent Test Font 99999"));
         assert!(!font_family_installed("   "));
     }
 

@@ -46,7 +46,7 @@ pub(super) fn engine(host: Arc<dyn Host>, ctx: Ctx, perms: Perms, reg: Option<Ar
         ok
     });
     let h = host.clone();
-    e.register_fn("say", move |text: &str| h.say("WinRust", text));
+    e.register_fn("say", move |text: &str| h.say("winrapple", text));
     let h = host.clone();
     e.register_fn("say", move |title: &str, text: &str| h.say(title, text));
     let h = host.clone();

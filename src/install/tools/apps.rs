@@ -2,7 +2,7 @@ use super::*;
 use winrust_common::assoc::{PV_APP, PV_EXTS, PV_PROG};
 
 pub(crate) fn st_install() -> Result<(), String> {
-    let r = tool_install("rust-settings.exe", &st_dir(), Some("WinRust Settings")).and_then(|_| tool_install("rs-wallpaper.exe", &st_dir(), None));
+    let r = tool_install("rust-settings.exe", &st_dir(), Some("winrapple Settings")).and_then(|_| tool_install("rs-wallpaper.exe", &st_dir(), None));
     // the update ended a playing video wallpaper: start it again (it exits at once when none is chosen)
     let player = st_dir().join("rs-wallpaper.exe");
     if player.is_file() {
@@ -37,7 +37,7 @@ pub(crate) fn st_uninstall() -> Result<(), String> {
 }
 
 pub(crate) fn ks_install() -> Result<(), String> {
-    tool_install("rust-shortcuts.exe", &ks_dir(), Some("WinRust Shortcuts"))
+    tool_install("rust-shortcuts.exe", &ks_dir(), Some("winrapple Shortcuts"))
 }
 
 pub(crate) fn ks_uninstall() -> Result<(), String> {
@@ -58,7 +58,8 @@ pub(crate) fn files_install() -> Result<(), String> {
         i18n::proc::kill_exe(&dst);
         fs::create_dir_all(files_dir()).map_err(|e| e.to_string())?;
         put(&d.join("rust-explorer.exe"), &dst)?;
-        soft("WinRust Explorer", shortcut(&start_lnk("WinRust Explorer"), &dst, ""));
+        drop_old_lnk("winrapple Explorer");
+        soft("winrapple Explorer", shortcut(&start_lnk("winrapple Explorer"), &dst, ""));
         Ok(())
     })
 }
@@ -69,7 +70,7 @@ pub(crate) fn files_uninstall() -> Result<(), String> {
 
 /// Also moves an old install out of the real WizTree's folder: the shortcut then points at the new place.
 pub(crate) fn wz_install() -> Result<(), String> {
-    tool_install("wiztree.exe", &wz_dir(), Some("WinRust Disk"))?;
+    tool_install("wiztree.exe", &wz_dir(), Some("winrapple Disk"))?;
     soft("wiztree", wz_drop_old());
     Ok(())
 }
@@ -113,6 +114,7 @@ pub(crate) fn pv_uninstall() -> Result<(), String> {
         let _ = reg_del_val(&format!(r"HKLM\SOFTWARE\Classes\.{e}\OpenWithProgids"), PV_PROG);
     }
     let _ = reg_del_val(r"HKLM\SOFTWARE\RegisteredApplications", PV_APP);
+    let _ = reg_del_val(r"HKLM\SOFTWARE\RegisteredApplications", &PV_APP.replace("winrapple", "WinRust"));
     let _ = reg_del_tree(&format!(r"HKLM\SOFTWARE\Classes\{PV_PROG}"));
     let _ = reg_del_tree(r"HKLM\SOFTWARE\WinRust\PhotoView");
     tool_remove("photoview")

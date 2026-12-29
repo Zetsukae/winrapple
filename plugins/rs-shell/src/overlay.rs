@@ -153,7 +153,7 @@ fn overlay_watch(policy: DesktopPolicy, desktop: PathBuf, up: impl Fn() -> bool)
             // every missing entry itself right after the handover.
             if handoff.ready() {
                 let missing = missing_autostart(&expected, &seen_procs);
-                log(&format!("handoff to WinRust desktop (after {} s, not running: {:?})", began.elapsed().as_secs(), missing));
+                log(&format!("handoff to winrapple desktop (after {} s, not running: {:?})", began.elapsed().as_secs(), missing));
                 kill_shell_explorer();
                 killed = true;
                 // Also with no Explorer to end: one that never became the shell ran no Run entry (#2954).

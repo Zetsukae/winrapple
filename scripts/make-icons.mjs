@@ -1,3 +1,5 @@
+// Without Edge: "make-icons.mjs page x.html", open x.html in any browser, save the text it shows as x.txt, then
+// "make-icons.mjs drawn x.txt".
 // Draws the app icons: node scripts/make-icons.mjs (needs Edge, which draws the SVG). Writes
 //  - each program's exe icon (variant C, light, its own colour), and
 //  - assets/icons/<app>/<a|b|c><look>.ico for the window icons that follow the style and the variant
@@ -9,7 +11,7 @@ import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const art = readFileSync(join(root, "scripts/icons/art.js"), "utf8").replace(/^module\.exports.*$/m, "");
+const art = readFileSync(join(root, "scripts/icons/art.js"), "utf8").replace(/^module\.exports.*$/m, "") + readFileSync(join(root, "scripts/icons/tiles.js"), "utf8");
 
 // [id in art.js, exe icon file, .rc file, resource id of the program's icon (0: exe icon only)]
 const tool = (id, n) => [id, `plugins/wintools/icons/${id}.ico`, "plugins/wintools/app.rc", n];
@@ -23,6 +25,7 @@ const APPS = [
   app("reshell", "ReShell/", 0), app("debloat", "plugins/debloat/", 0),
   app("purge", "plugins/purge/", 0), app("rs-du", "plugins/rs-du/", 0), app("rs-shell", "plugins/rs-shell/", 0),
   ["oxid-settings", "plugins/oxid-settings/oxid.ico", "plugins/oxid-settings/app.rc", 0],
+  app("shortcuts", "plugins/rust-shortcuts/", 0), app("lyrics", "plugins/rusty-lyrics/", 0),
 ];
 
 // The looks, in the order of common/src/icons.rs: the styles' palettes (common/src/style.rs). `own`: the style is
@@ -57,7 +60,8 @@ ${art}
   for (const j of ${JSON.stringify(jobs)}) {
     THEMES.x = j.look;
     const pal = palette("x", j.id, j.look.own ? "app" : "theme");
-    const svg = svgTemplate(j.v, j.id, "u", j.id === "app" ? "win" : null).replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => {
+    if (j.v === "C") Object.assign(pal, tilePalette(j.id, j.look.own, pal));
+    const svg = (j.v === "C" ? tile(j.id, "u") : svgTemplate(j.v, j.id, "u", j.id === "app" ? "win" : null)).replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => {
       if (pal[k] === undefined) throw new Error("no colour " + k);
       return pal[k];
     });
@@ -77,10 +81,15 @@ ${art}
 })().catch(e => { document.getElementById("out").textContent = "FAIL " + e; });
 <\/script>`;
 
+const [step, file] = process.argv.slice(2);
+if (step === "page") {
+  writeFileSync(file, page);
+  process.exit();
+}
 const tmp = mkdtempSync(join(tmpdir(), "winrust-icons-"));
 writeFileSync(join(tmp, "page.html"), page);
 const edge = join(process.env["ProgramFiles(x86)"], "Microsoft/Edge/Application/msedge.exe");
-const dom = execFileSync(edge, ["--headless=new", "--disable-gpu", `--user-data-dir=${join(tmp, "profile")}`, "--virtual-time-budget=600000",
+const dom = step === "drawn" ? readFileSync(file, "utf8").replace(/\r/g, "") : execFileSync(edge, ["--headless=new", "--disable-gpu", `--user-data-dir=${join(tmp, "profile")}`, "--virtual-time-budget=600000",
   "--dump-dom", "file:///" + join(tmp, "page.html").replace(/\\/g, "/")], { maxBuffer: 1 << 28, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\r/g, "");
 const body = dom.match(/BEGIN\n([\s\S]*)\nEND/);
 if (!body) throw new Error("Edge drew nothing: " + dom.match(/<pre id="out">[\s\S]{0,300}/)?.[0]);

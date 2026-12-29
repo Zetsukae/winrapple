@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn default_apps_page_escapes_the_registered_name() {
-        assert_eq!(super::default_apps_uri("WinRust Notepad"), "ms-settings:defaultapps?registeredAppMachine=WinRust%20Notepad");
+        assert_eq!(super::default_apps_uri("winrapple Notepad"), "ms-settings:defaultapps?registeredAppMachine=winrapple%20Notepad");
         assert_eq!(super::default_apps_uri("WinRust-1.0_x~"), "ms-settings:defaultapps?registeredAppMachine=WinRust-1.0_x~");
         assert_eq!(super::default_apps_uri("Блокнот"), "ms-settings:defaultapps?registeredAppMachine=%D0%91%D0%BB%D0%BE%D0%BA%D0%BD%D0%BE%D1%82");
         assert_eq!(super::default_apps_uri("A&B=C"), "ms-settings:defaultapps?registeredAppMachine=A%26B%3DC");

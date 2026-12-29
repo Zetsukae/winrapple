@@ -98,7 +98,7 @@ mod tests {
     fn the_elevated_copy_refuses_what_the_page_does_not_list() {
         let run = |a: &[&str]| run_cli(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
         assert_eq!((run(&[]), run(&["off"]), run(&["maybe", "1|x"])), (87, 87, 87));
-        assert_eq!(run(&["off", "1|no such entry of WinRust's tests"]), 2);
+        assert_eq!(run(&["off", "1|no such entry of winrapple's tests"]), 2);
         assert_eq!(run(&["off", r"5|\Microsoft\Windows\Defrag\ScheduledDefrag"]), 2, "a task of Windows");
         assert_eq!(run(&["off", "6|EventLog"]), 2, "a service of Windows");
     }

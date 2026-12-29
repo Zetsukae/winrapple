@@ -55,19 +55,19 @@ pub(crate) fn wt_warning(selected: WtSelection, full_warn: &str) -> String {
         .collect();
     if replaced.is_empty() {
         return t!(
-            "Ничего системного не меняется: добавится только ярлык «Уведомления WinRust» в меню Пуск.",
-            "Nothing in Windows is replaced: only WinRust Notifications is added (Start menu shortcut).",
-            ja: "Windows の機能は置き換わりません: スタート メニューに「WinRust 通知」のショートカットだけが追加されます。",
-            pt: "Nada no Windows é substituído: apenas o atalho 'WinRust Notificações' é adicionado ao menu Iniciar.",
-            zh: "不替换任何 Windows 程序：仅在开始菜单中添加「WinRust 通知」快捷方式。",
-            cs: "Nic ve Windows se nenahrazuje: do nabídky Start přibude jen zástupce «WinRust Oznámení».",
-            es: "No se reemplaza nada en Windows: solo se agrega el acceso directo «WinRust Notificaciones» en el menú Inicio.",
-            de: "Nichts in Windows wird ersetzt: Nur die Verknüpfung «WinRust Benachrichtigungen» wird im Startmenü hinzugefügt.",
-            fr: "Rien n’est remplacé dans Windows : seul le raccourci « WinRust Notifications » est ajouté au menu Démarrer.",
-            tr: "Windows'ta hiçbir şey değiştirilmez: yalnızca Başlat menüsüne «WinRust Bildirimler» kısayolu eklenir.",
-            tw: "不取代任何 Windows 程式：僅在開始功能表中新增「WinRust 通知」捷徑。",
-            ko: "Windows 프로그램은 바뀌지 않습니다. 시작 메뉴에 'WinRust 알림' 바로 가기만 추가됩니다.",
-            uk: "У системі нічого не замінюється: додасться лише ярлик «WinRust Сповіщення» в меню Пуск.", pl: "Nic w Windows nie zostanie zastąpione: dodane zostaną tylko Powiadomienia WinRust (skrót w menu Start)."
+            "Ничего системного не меняется: добавится только ярлык «Уведомления winrapple» в меню Пуск.",
+            "Nothing in Windows is replaced: only winrapple Notifications is added (Start menu shortcut).",
+            ja: "Windows の機能は置き換わりません: スタート メニューに「winrapple 通知」のショートカットだけが追加されます。",
+            pt: "Nada no Windows é substituído: apenas o atalho 'winrapple Notificações' é adicionado ao menu Iniciar.",
+            zh: "不替换任何 Windows 程序：仅在开始菜单中添加「winrapple 通知」快捷方式。",
+            cs: "Nic ve Windows se nenahrazuje: do nabídky Start přibude jen zástupce «winrapple Oznámení».",
+            es: "No se reemplaza nada en Windows: solo se agrega el acceso directo «winrapple Notificaciones» en el menú Inicio.",
+            de: "Nichts in Windows wird ersetzt: Nur die Verknüpfung «winrapple Benachrichtigungen» wird im Startmenü hinzugefügt.",
+            fr: "Rien n’est remplacé dans Windows : seul le raccourci « winrapple Notifications » est ajouté au menu Démarrer.",
+            tr: "Windows'ta hiçbir şey değiştirilmez: yalnızca Başlat menüsüne «winrapple Bildirimler» kısayolu eklenir.",
+            tw: "不取代任何 Windows 程式：僅在開始功能表中新增「winrapple 通知」捷徑。",
+            ko: "Windows 프로그램은 바뀌지 않습니다. 시작 메뉴에 'winrapple 알림' 바로 가기만 추가됩니다.",
+            uk: "У системі нічого не замінюється: додасться лише ярлик «winrapple Сповіщення» в меню Пуск.", pl: "Nic w Windows nie zostanie zastąpione: dodane zostaną tylko Powiadomienia winrapple (skrót w menu Start)."
         )
         .to_string();
     }
@@ -156,7 +156,9 @@ fn wt_sync_links(selected: WtSelection) {
     let quote = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "''"));
     for (i, (ru, en, tool)) in WT_LINKS.into_iter().enumerate() {
         let remove = !selected.has_id(tool);
-        let candidates: Vec<PathBuf> = wintools_links::names(ru, en).into_iter().map(start_lnk).collect();
+        let candidates: Vec<PathBuf> = wintools_links::names(ru, en).into_iter()
+            .flat_map(|n| [start_lnk(n), start_lnk(&n.replace("winrapple", "WinRust"))]) // the second one from before the fork
+            .collect();
         if remove && !candidates.iter().any(|p| p.exists()) {
             continue;
         }
@@ -185,11 +187,17 @@ pub(crate) fn wt_install() -> Result<(), String> {
     wt_install_selected(wt_effective_selection())
 }
 
+/// The entry under the name from before the fork, which pointed at the same place.
+fn drop_old_entry(app: &str) {
+    let _ = reg_del_val(r"HKLM\SOFTWARE\RegisteredApplications", &app.replace("winrapple", "WinRust"));
+}
+
 fn remove_open_with_entry(prog: &str, app: &str, tool: &str, exts: &[&str]) {
     for e in exts {
         let _ = reg_del_val(&format!(r"HKLM\SOFTWARE\Classes\.{e}\OpenWithProgids"), prog);
     }
     let _ = reg_del_val(r"HKLM\SOFTWARE\RegisteredApplications", app);
+    drop_old_entry(app);
     let _ = reg_del_tree(&format!(r"HKLM\SOFTWARE\Classes\{prog}"));
     let _ = reg_del_tree(&format!(r"HKLM\SOFTWARE\WinRust\wintools\{tool}"));
 }
@@ -213,6 +221,7 @@ fn wt_sync_open_with(selected: WtSelection) -> Result<(), String> {
             add(&format!(r"HKLM\{caps}\FileAssociations"), Some(&format!(".{e}")), prog)?;
             add(&format!(r"HKLM\SOFTWARE\Classes\.{e}\OpenWithProgids"), Some(prog), "")?;
         }
+        drop_old_entry(app);
         add(r"HKLM\SOFTWARE\RegisteredApplications", Some(app), &caps)?;
     }
     Ok(())

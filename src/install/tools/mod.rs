@@ -80,6 +80,7 @@ pub(crate) fn tool_install(exe: &str, dir: &Path, lnk: Option<&str>) -> Result<(
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         put(&d.join(exe), &dst)?;
         if let Some(n) = lnk {
+            drop_old_lnk(n);
             soft(&tf!("ярлык «{n}» в меню Пуск не создан, поиск его не увидит", "Start menu shortcut '{n}' was not created, search will not find it", ar: "لم يُنشأ اختصار قائمة ابدأ '{n}'، فلن يجده البحث", ja: "スタート メニューのショートカット '{n}' を作成できませんでした。検索で見つかりません", pt: "O atalho '{n}' do menu Iniciar não foi criado; a pesquisa não o encontrará", zh: "开始菜单快捷方式「{n}」未创建，搜索将找不到它", es: "no se creó el acceso directo «{n}» del menú Inicio; la búsqueda no lo encontrará", de: "Die Startmenü-Verknüpfung „{n}“ wurde nicht erstellt, die Suche findet sie nicht", fr: "le raccourci « {n} » du menu Démarrer n’a pas été créé ; il ne sera pas trouvé par la recherche", tr: "Başlat menüsünde '{n}' kısayolu oluşturulamadı; aramada görünmeyecek", tw: "未建立「開始」功能表捷徑「{n}」，搜尋將找不到它", uk: "ярлик «{n}» у меню «Пуск» не створено, пошук його не побачить", pl: "nie utworzono skrótu „{n}” w menu Start, wyszukiwanie go nie znajdzie"), shortcut(&start_lnk(n), &dst, ""));
         }
         Ok(())
@@ -115,10 +116,10 @@ pub(crate) fn tool_files(name: &str) -> Result<Vec<PathBuf>, String> {
 /// A Start Menu shortcut can outlive its exe. Check the target, especially for generic names like "Photo viewer".
 pub(crate) fn tool_link(name: &str) -> Option<PathBuf> {
     let label = match name {
-        "rust-settings" => "WinRust Settings",
-        "rust-shortcuts" => "WinRust Shortcuts",
-        "rust-explorer-app" => "WinRust Explorer",
-        "wiztree" => "WinRust Disk",
+        "rust-settings" => "winrapple Settings",
+        "rust-shortcuts" => "winrapple Shortcuts",
+        "rust-explorer-app" => "winrapple Explorer",
+        "wiztree" => "winrapple Disk",
         "photoview" => "Photo viewer",
         _ => return None,
     };

@@ -1,5 +1,5 @@
 pub(crate) fn launcher_title() -> &'static str {
-    winrust_common::t!("Поиск WinRust", "WinRust Search", ar: "بحث WinRust", zh: "WinRust 搜索", tw: "WinRust 搜尋", ja: "WinRust 検索", pt: "Pesquisa WinRust", cs: "Vyhledávání WinRust", es: "Búsqueda de WinRust", de: "WinRust-Suche", fr: "Recherche WinRust", tr: "WinRust Arama", ko: "WinRust 검색", uk: "Пошук WinRust", pl: "Wyszukiwanie WinRust")
+    winrust_common::t!("Поиск winrapple", "winrapple Search", ar: "بحث winrapple", zh: "winrapple 搜索", tw: "winrapple 搜尋", ja: "winrapple 検索", pt: "Pesquisa winrapple", cs: "Vyhledávání winrapple", es: "Búsqueda de winrapple", de: "WinRust-Suche", fr: "Recherche winrapple", tr: "winrapple Arama", ko: "winrapple 검색", uk: "Пошук winrapple", pl: "Wyszukiwanie winrapple")
 }
 
 pub(crate) fn size_text(b: u64) -> String {

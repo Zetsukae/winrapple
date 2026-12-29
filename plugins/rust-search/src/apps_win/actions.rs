@@ -25,7 +25,7 @@ pub(super) unsafe fn manifest_done(h: HWND, entry: store::IndexEntry, manifest: 
 
 /// A Yes/No question over the store window; Enter answers No.
 unsafe fn confirm(h: HWND, ask: &str) -> bool {
-    let title = wide(t!("Магазин приложений WinRust", "WinRust app store", ar: "متجر تطبيقات WinRust", ja: "WinRust アプリストア", pt: "Loja de apps da WinRust", zh: "WinRust 应用商店", cs: "Obchod s aplikacemi WinRust", es: "Tienda de apps de WinRust", de: "WinRust App-Store", fr: "Boutique d’applications WinRust", tr: "WinRust uygulama mağazası", tw: "WinRust 應用程式商店", ko: "WinRust 앱 스토어", uk: "Магазин застосунків WinRust", pl: "Sklep z aplikacjami WinRust"));
+    let title = wide(t!("Магазин приложений winrapple", "winrapple app store", ar: "متجر تطبيقات winrapple", ja: "winrapple アプリストア", pt: "Loja de apps da winrapple", zh: "winrapple 应用商店", cs: "Obchod s aplikacemi winrapple", es: "Tienda de apps de winrapple", de: "winrapple App-Store", fr: "Boutique d’applications winrapple", tr: "winrapple uygulama mağazası", tw: "winrapple 應用程式商店", ko: "winrapple 앱 스토어", uk: "Магазин застосунків winrapple", pl: "Sklep z aplikacjami winrapple"));
     MessageBoxW(h, wide(ask).as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
 }
 

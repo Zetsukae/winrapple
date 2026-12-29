@@ -48,14 +48,14 @@ impl WtTool {
     /// Shortcut `(ru, en)` names matching `WT_LINKS` and `common/src/tables.rs`.
     pub const fn ru_en(self) -> (&'static str, &'static str) {
         match self {
-            Self::Notepad => ("Блокнот WinRust", "WinRust Notepad"),
-            Self::Calc => ("Калькулятор WinRust", "WinRust Calculator"),
-            Self::Regedit => ("Редактор реестра WinRust", "WinRust Registry Editor"),
-            Self::Events => ("Просмотр событий WinRust", "WinRust Event Viewer"),
-            Self::Devices => ("Диспетчер устройств WinRust", "WinRust Device Manager"),
-            Self::Disks => ("Управление дисками WinRust", "WinRust Disk Management"),
-            Self::Player => ("Плеер WinRust", "WinRust Player"),
-            Self::Notify => ("Уведомления WinRust", "WinRust Notifications"),
+            Self::Notepad => ("Блокнот winrapple", "winrapple Notepad"),
+            Self::Calc => ("Калькулятор winrapple", "winrapple Calculator"),
+            Self::Regedit => ("Редактор реестра winrapple", "winrapple Registry Editor"),
+            Self::Events => ("Просмотр событий winrapple", "winrapple Event Viewer"),
+            Self::Devices => ("Диспетчер устройств winrapple", "winrapple Device Manager"),
+            Self::Disks => ("Управление дисками winrapple", "winrapple Disk Management"),
+            Self::Player => ("Плеер winrapple", "winrapple Player"),
+            Self::Notify => ("Уведомления winrapple", "winrapple Notifications"),
         }
     }
 
@@ -102,7 +102,7 @@ impl WtTool {
 }
 
 fn strip_brand(name: &str) -> &str {
-    name.strip_prefix("WinRust ").or_else(|| name.strip_suffix(" WinRust")).unwrap_or(name)
+    name.strip_prefix("winrapple ").or_else(|| name.strip_suffix(" winrapple")).unwrap_or(name)
 }
 
 /// Bitmask of enabled apps inside `wintools`. Default is all 8 enabled.
@@ -358,7 +358,7 @@ mod tests {
             for tool in WtTool::ALL {
                 let label = tool.label_in(lang);
                 assert!(!label.is_empty(), "{tool:?} empty in {lang:?}");
-                assert!(!label.contains("WinRust"), "{tool:?} still has brand in {lang:?}: {label}");
+                assert!(!label.contains("winrapple"), "{tool:?} still has brand in {lang:?}: {label}");
             }
             lang = lang.next();
             if lang == Lang::En { break; }

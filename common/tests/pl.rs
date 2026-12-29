@@ -37,7 +37,7 @@ fn isolated_switch() {
         if want == Lang::Pl {
             assert_eq!(tables::extra("Text file", "Text file"), "Plik tekstowy");
             assert_eq!(tables::extra("Media file", "Media file"), "Plik multimedialny");
-            assert_eq!(tables::extra("WinRust Notepad", "WinRust Notepad"), "WinRust Notatnik");
+            assert_eq!(tables::extra("winrapple Notepad", "winrapple Notepad"), "winrapple Notatnik");
             assert_eq!(tables::extra("File search", "File search"), "Wyszukiwanie plików");
         }
     }

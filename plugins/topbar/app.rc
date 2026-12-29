@@ -1,5 +1,26 @@
 1 ICON "app.ico"
 
+// the name Task Manager and "Open with" show for the program
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x4
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "winrapple Bar and Dock"
+      VALUE "ProductName", "winrapple"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
 // window icons by style and variant (scripts/make-icons.mjs): id * 100 + variant * 10 + look
 100 ICON "../../assets/icons/topbar/a0.ico"
 101 ICON "../../assets/icons/topbar/a1.ico"

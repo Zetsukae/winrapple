@@ -471,7 +471,7 @@ mod tests {
         assert!(Script::rows(s.call(&s.search[0], ("b".to_string(),)).unwrap()).is_empty());
         let log = h.log();
         assert!(log.contains(&"copy 2026-11-29 12:34:56".to_string()));
-        assert!(log.contains(&"say WinRust: hi 2 clip".to_string()), "{log:?}");
+        assert!(log.contains(&"say winrapple: hi 2 clip".to_string()), "{log:?}");
         assert!(log.contains(&"win 9 snap left [0, 0, 0, 0]".to_string()));
     }
 
@@ -483,7 +483,7 @@ mod tests {
         for (_, f) in &s.on {
             let _ = s.call(f, ()).unwrap();
         }
-        assert_eq!(h.log(), ["say WinRust: open", "say WinRust: closed"]);
+        assert_eq!(h.log(), ["say winrapple: open", "say winrapple: closed"]);
     }
 
     #[test]

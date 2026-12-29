@@ -249,17 +249,17 @@ pub fn check_latest_unelevated(installed_ver: &str) -> Result<Option<String>, St
     let latest = latest_stable_version()?;
     if parse_ver(installed_ver.trim()).is_none() {
         return Err(t!(
-            "Версия установленного WinRust не найдена.",
-            "Installed WinRust version not found.", ar: "لم يتم العثور على إصدار WinRust المثبت.",
-            ja: "インストール済み WinRust のバージョンが見つかりません。",
-            pt: "Versão instalada do WinRust não encontrada.",
-            zh: "未找到已安装的 WinRust 版本。",
-            es: "No se encontró la versión instalada de WinRust.",
-            de: "Installierte WinRust-Version nicht gefunden.",
-            fr: "Version installée de WinRust introuvable.",
-            tr: "Kurulu WinRust sürümü bulunamadı.",
-            tw: "找不到已安裝的 WinRust 版本。",
-            ko: "설치된 WinRust 버전을 찾을 수 없습니다.", uk: "Версію встановленого WinRust не знайдено.", pl: "Nie znaleziono zainstalowanej wersji WinRust."
+            "Версия установленного winrapple не найдена.",
+            "Installed winrapple version not found.", ar: "لم يتم العثور على إصدار winrapple المثبت.",
+            ja: "インストール済み winrapple のバージョンが見つかりません。",
+            pt: "Versão instalada do winrapple não encontrada.",
+            zh: "未找到已安装的 winrapple 版本。",
+            es: "No se encontró la versión instalada de winrapple.",
+            de: "Installierte winrapple-Version nicht gefunden.",
+            fr: "Version installée de winrapple introuvable.",
+            tr: "Kurulu winrapple sürümü bulunamadı.",
+            tw: "找不到已安裝的 winrapple 版本。",
+            ko: "설치된 winrapple 버전을 찾을 수 없습니다.", uk: "Версію встановленого winrapple не знайдено.", pl: "Nie znaleziono zainstalowanej wersji winrapple."
         ).into());
     }
     let wait = super::dev_wait_baseline();

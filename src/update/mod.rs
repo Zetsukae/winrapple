@@ -21,7 +21,7 @@ use manifest::{marker_outdated, sha256_hex, ver};
 const KEY: &str = include_str!("../../update-key.pub");
 pub(crate) const BASE: &str = i18n::install::RELEASE_BASE;
 const TASK: &str = "WinRust-update";
-const UPDATER_LNK: &str = "WinRust Updater";
+const UPDATER_LNK: &str = "winrapple Updater";
 
 mod apply;
 mod channel_logic;

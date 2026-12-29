@@ -54,7 +54,7 @@ pub(super) fn paint_centre(h: HWND, dc: HDC, r: RECT) {
         let mid = (px(HEAD) + r.bottom) / 2;
         draw::glyph(dc, "\u{EA8F}", RECT { top: mid - px(90), bottom: mid - px(20), ..r }, mix(p.dim, p.bg, 0.3), 32);
         draw::text(dc, t!("Уведомлений нет", "No notifications", ar: "لا توجد إشعارات", zh: "没有通知", tw: "沒有通知", uk: "Сповіщень немає", es: "Sin notificaciones", fr: "Aucune notification", de: "Keine Benachrichtigungen", tr: "Bildirim yok", pl: "Brak powiadomień"), RECT { top: mid - px(10), bottom: mid + px(18), ..r }, p.text, &Font::new("Segoe UI", 13, 600), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        let sub = t!("Здесь появятся уведомления WinRust", "WinRust notifications will appear here", ar: "ستظهر إشعارات WinRust هنا", zh: "WinRust 的通知将显示在此处", tw: "WinRust 通知將會顯示在這裡", uk: "Тут з'являться сповіщення WinRust", es: "Las notificaciones de WinRust aparecerán aquí", fr: "Les notifications de WinRust s’afficheront ici", de: "WinRust-Benachrichtigungen erscheinen hier", tr: "WinRust bildirimleri burada görünecek", pl: "Tu pojawią się powiadomienia WinRust");
+        let sub = t!("Здесь появятся уведомления winrapple", "winrapple notifications will appear here", ar: "ستظهر إشعارات winrapple هنا", zh: "winrapple 的通知将显示在此处", tw: "winrapple 通知將會顯示在這裡", uk: "Тут з'являться сповіщення winrapple", es: "Las notificaciones de winrapple aparecerán aquí", fr: "Les notifications de winrapple s’afficheront ici", de: "winrapple-Benachrichtigungen erscheinen hier", tr: "winrapple bildirimleri burada görünecek", pl: "Tu pojawią się powiadomienia winrapple");
         draw::text(dc, sub, RECT { top: mid + px(20), bottom: mid + px(44), ..r }, p.dim, &ui, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 }

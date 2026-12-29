@@ -16,7 +16,7 @@ impl Glass {
                 ui.space(8.0);
             }
             ui.heading("winrapple");
-            ui.secondary(t!("Liquid Glass для WinRust", "Liquid Glass for WinRust", ar: "Liquid Glass لـ WinRust", zh: "WinRust 液态玻璃停靠栏", es: "Vidrio líquido para WinRust", tw: "適用於 WinRust 的液態玻璃", uk: "Liquid Glass для WinRust", de: "Liquid Glass für WinRust", pl: "Liquid Glass dla WinRust"));
+            ui.secondary(t!("Liquid Glass для winrapple", "Liquid Glass for winrapple", ar: "Liquid Glass لـ winrapple", zh: "winrapple 液态玻璃停靠栏", es: "Vidrio líquido para winrapple", tw: "適用於 winrapple 的液態玻璃", uk: "Liquid Glass для winrapple", de: "Liquid Glass für winrapple", pl: "Liquid Glass dla winrapple"));
             ui.space(14.0);
             nav_list(ui, &mut self.page, &[(Icon::Drop, t!("Оформление", "Appearance", ar: "المظهر", zh: "主题", es: "Apariencia", tw: "外觀", uk: "Оформлення", de: "Aussehen", pl: "Wygląd")), (Icon::Grid, t!("Док", "Dock", ar: "شريط الإرساء", zh: "停靠栏", es: "Dock", tw: "Dock", uk: "Док", de: "Dock", pl: "Dok")), (Icon::Home, t!("Пуск и часы", "Start & Clock", ar: "ابدأ والساعة", zh: "开始菜单与时钟", es: "Inicio y reloj", tw: "開始與時鐘", uk: "Пуск і годинник", de: "Start und Uhr", pl: "Start i zegar"))]);
             ui.space(10.0);
@@ -110,9 +110,9 @@ impl Glass {
                         if font == 3 {
                             let name = st::custom_ui_font().unwrap_or_default();
                             if name.is_empty() {
-                                ui.caption(t!("Выберите шрифт в настройках WinRust (Персонализация → Оформление).", "Choose a custom font in WinRust Settings (Personalization → Appearance).", zh: "请在 WinRust 设置的“个性化 → 外观”中选择自定义字体。", es: "Elija una fuente personalizada en Configuración de WinRust (Personalización → Apariencia).", tw: "請在 WinRust 設定（個人化 → 外觀）中選擇自訂字型。", uk: "Виберіть шрифт у налаштуваннях WinRust (Персоналізація → Оформлення).", ar: "اختر خطًا مخصصًا في إعدادات WinRust (التخصيص → المظهر).", de: "Eigene Schriftart in den WinRust-Einstellungen wählen (Personalisierung → Aussehen).", pl: "Wybierz własną czcionkę w Ustawieniach WinRust (Personalizacja → Wygląd)."));
+                                ui.caption(t!("Выберите шрифт в настройках winrapple (Персонализация → Оформление).", "Choose a custom font in winrapple Settings (Personalization → Appearance).", zh: "请在 winrapple 设置的“个性化 → 外观”中选择自定义字体。", es: "Elija una fuente personalizada en Configuración de winrapple (Personalización → Apariencia).", tw: "請在 winrapple 設定（個人化 → 外觀）中選擇自訂字型。", uk: "Виберіть шрифт у налаштуваннях winrapple (Персоналізація → Оформлення).", ar: "اختر خطًا مخصصًا في إعدادات winrapple (التخصيص → المظهر).", de: "Eigene Schriftart in den winrapple-Einstellungen wählen (Personalisierung → Aussehen).", pl: "Wybierz własną czcionkę w Ustawieniach winrapple (Personalizacja → Wygląd)."));
                             } else {
-                                let note = format!("{}: {name}", t!("Выбрано в настройках WinRust", "Selected in WinRust Settings", ar: "محدّد في إعدادات WinRust", zh: "已在 WinRust 设置中选择", es: "Seleccionada en Configuración de WinRust", tw: "已於 WinRust 設定中選取", uk: "Вибрано в налаштуваннях WinRust", de: "In den WinRust-Einstellungen gewählt", pl: "Wybrana w Ustawieniach WinRust"));
+                                let note = format!("{}: {name}", t!("Выбрано в настройках winrapple", "Selected in winrapple Settings", ar: "محدّد في إعدادات winrapple", zh: "已在 winrapple 设置中选择", es: "Seleccionada en Configuración de winrapple", tw: "已於 winrapple 設定中選取", uk: "Вибрано в налаштуваннях winrapple", de: "In den winrapple-Einstellungen gewählt", pl: "Wybrana w Ustawieniach winrapple"));
                                 ui.caption(&note);
                             }
                         } else {
@@ -233,7 +233,7 @@ impl Glass {
                         SettingsRow::new(t!("Магазин модов", "Mod store", ar: "متجر الإضافات", zh: "模组商店", es: "Tienda de mods", tw: "模組商店", uk: "Магазин модів", de: "Mod-Store", pl: "Sklep z modami")).icon(Icon::Download, Color::PURPLE).show(ui, |ui| {
                             ui.add(Toggle::new(&mut cfg.store));
                         });
-                        ui.caption(t!("Строка магазина модов WinRust вверху меню Пуск. Требует поиск WinRust.", "A row for WinRust's mod store at the top of Start. It needs WinRust's search.", ar: "صف لمتجر إضافات WinRust أعلى ابدأ. يحتاج إلى بحث WinRust.", zh: "在开始菜单顶部显示一行 WinRust 模组商店入口。需要安装 WinRust 搜索。", es: "Una fila para la tienda de mods de WinRust en la parte superior de Inicio. Necesita la búsqueda de WinRust.", tw: "在「開始」頂端顯示 WinRust 模組商店列。需搭配 WinRust 搜尋使用。", uk: "Рядок крамниці модів WinRust угорі меню «Пуск». Потребує пошуку WinRust.", de: "Eine Zeile für den Mod-Store von WinRust oben in Start. Er benötigt die WinRust-Suche.", pl: "Wiersz sklepu z modami WinRust na górze menu Start. Wymaga wyszukiwarki WinRust."));
+                        ui.caption(t!("Строка магазина модов winrapple вверху меню Пуск. Требует поиск winrapple.", "A row for winrapple's mod store at the top of Start. It needs winrapple's search.", ar: "صف لمتجر إضافات winrapple أعلى ابدأ. يحتاج إلى بحث winrapple.", zh: "在开始菜单顶部显示一行 winrapple 模组商店入口。需要安装 winrapple 搜索。", es: "Una fila para la tienda de mods de winrapple en la parte superior de Inicio. Necesita la búsqueda de winrapple.", tw: "在「開始」頂端顯示 winrapple 模組商店列。需搭配 winrapple 搜尋使用。", uk: "Рядок крамниці модів winrapple угорі меню «Пуск». Потребує пошуку winrapple.", de: "Eine Zeile für den Mod-Store von winrapple oben in Start. Er benötigt die winrapple-Suche.", pl: "Wiersz sklepu z modami winrapple na górze menu Start. Wymaga wyszukiwarki winrapple."));
                     });
                     section(ui, t!("Боковой список", "Side list", ar: "القائمة الجانبية", zh: "侧边栏", es: "Lista lateral", tw: "側邊清單", uk: "Бічний список", de: "Seitenliste", pl: "Lista boczna"), |ui| {
                         ui.spacing = 4.0;

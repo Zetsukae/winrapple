@@ -194,7 +194,7 @@ pub(crate) fn winrust_update_rows() -> Vec<Row> {
         super::winrust_dev_install::developer_section_rows(&dev_st, pending, installed_row)
     } else {
         let mut r = vec![
-            head("WinRust"),
+            head("winrapple"),
             installed_row,
             Row::Info(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", de: "Status", fr: "État", tr: "Durum", tw: "狀態", ko: "상태", uk: "Стан", pl: "Stan").into(), status),
         ];
@@ -213,7 +213,7 @@ pub(crate) fn winrust_update_rows() -> Vec<Row> {
         ));
         if !st.busy && !super::winrust_channel_io::channel_op_busy() {
             r.push(Row::Item(
-                t!("Проверить обновления WinRust", "Check for WinRust updates", ar: "التحقق من تحديثات WinRust", ja: "WinRust の更新を確認", pt: "Procurar atualizações do WinRust", zh: "检查 WinRust 更新", es: "Buscar actualizaciones de WinRust", de: "Nach WinRust-Updates suchen", fr: "Rechercher des mises à jour de WinRust", tr: "WinRust güncellemelerini denetle", tw: "檢查 WinRust 更新", ko: "WinRust 업데이트 확인", uk: "Перевірити оновлення WinRust", pl: "Sprawdź aktualizacje WinRust").into(),
+                t!("Проверить обновления winrapple", "Check for winrapple updates", ar: "التحقق من تحديثات winrapple", ja: "winrapple の更新を確認", pt: "Procurar atualizações do winrapple", zh: "检查 winrapple 更新", es: "Buscar actualizaciones de winrapple", de: "Nach winrapple-Updates suchen", fr: "Rechercher des mises à jour de winrapple", tr: "winrapple güncellemelerini denetle", tw: "檢查 winrapple 更新", ko: "winrapple 업데이트 확인", uk: "Перевірити оновлення winrapple", pl: "Sprawdź aktualizacje winrapple").into(),
                 String::new(),
                 Cmd::WinRustUpdate,
             ));

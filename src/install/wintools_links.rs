@@ -2,14 +2,14 @@ use winrust_common::{Lang, tables};
 
 /// (Russian name, English name, tool); the position + 1 is the icon in wintools.exe.
 pub(crate) const WT_LINKS: [(&str, &str, &str); 8] = [
-    ("Блокнот WinRust", "WinRust Notepad", "notepad"),
-    ("Калькулятор WinRust", "WinRust Calculator", "calc"),
-    ("Редактор реестра WinRust", "WinRust Registry Editor", "regedit"),
-    ("Просмотр событий WinRust", "WinRust Event Viewer", "events"),
-    ("Диспетчер устройств WinRust", "WinRust Device Manager", "devices"),
-    ("Управление дисками WinRust", "WinRust Disk Management", "disks"),
-    ("Плеер WinRust", "WinRust Player", "player"),
-    ("Уведомления WinRust", "WinRust Notifications", "notify"),
+    ("Блокнот winrapple", "winrapple Notepad", "notepad"),
+    ("Калькулятор winrapple", "winrapple Calculator", "calc"),
+    ("Редактор реестра winrapple", "winrapple Registry Editor", "regedit"),
+    ("Просмотр событий winrapple", "winrapple Event Viewer", "events"),
+    ("Диспетчер устройств winrapple", "winrapple Device Manager", "devices"),
+    ("Управление дисками winrapple", "winrapple Disk Management", "disks"),
+    ("Плеер winrapple", "winrapple Player", "player"),
+    ("Уведомления winrapple", "winrapple Notifications", "notify"),
 ];
 
 pub(crate) fn names(ru: &'static str, en: &'static str) -> Vec<&'static str> {
@@ -41,7 +41,7 @@ mod tests {
                 let fallback = if lang == Lang::Ru { ru } else { en };
                 let name = tables::text(lang, en).unwrap_or(fallback);
                 assert!(candidates.contains(&name), "{tool}: {lang:?} {name}");
-                assert!(name.contains("WinRust") && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']));
+                assert!(name.contains("winrapple") && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']));
                 if !matches!(lang, Lang::Ru | Lang::En) {
                     assert!(tables::text(lang, en).is_some(), "{tool}: {lang:?} missing");
                 }

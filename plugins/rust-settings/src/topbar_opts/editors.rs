@@ -47,7 +47,7 @@ pub(super) fn bar_monitor_index(stored: &str, devices: &[String]) -> usize {
 pub(super) fn bar_monitor_text(i: usize, devices: &[String]) -> Option<&String> {
     devices.get(i.checked_sub(1)?)
 }
-const SHOT_TEMPLATE: &str = "# WinRust screenshots.\r\n# folder = D:\\Screenshots\r\nname = Screenshot %Y-%m-%d %H-%M-%S\r\n";
+const SHOT_TEMPLATE: &str = "# winrapple screenshots.\r\n# folder = D:\\Screenshots\r\nname = Screenshot %Y-%m-%d %H-%M-%S\r\n";
 const HIDE_TRAY_TEMPLATE: &str = "# Tray icons to hide, one per line: exe name (steam.exe) or 32-hex-digit GUID.\r\n# Restart topbar to apply.\r\n";
 
 pub(super) fn with_kv_line(text: &str, key: &str, val: &str) -> String {

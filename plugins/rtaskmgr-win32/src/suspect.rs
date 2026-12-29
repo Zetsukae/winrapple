@@ -447,7 +447,7 @@ mod tests {
             ("rs.exe", r"C:\Program Files\rs-search\rs.exe"),
         ] {
             let r = assess(&facts(name, exe, Some("explorer.exe"), true, Sig::Unsigned));
-            assert!(r.is_empty(), "expected clean for installed WinRust binary {exe}: {r:?}");
+            assert!(r.is_empty(), "expected clean for installed winrapple binary {exe}: {r:?}");
         }
         // Broken signature or deleted file on a WinRust path still flags.
         assert_eq!(sev(&assess(&facts("topbar.exe", r"C:\Program Files\topbar\topbar.exe", None, true, Sig::Invalid))), 2);

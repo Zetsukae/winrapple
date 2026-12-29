@@ -6,6 +6,7 @@ use windows_sys::Win32::Graphics::Gdi::*;
 /// Command ids of the History menu.
 pub(super) const COPY: usize = 14;
 pub(super) const CLEAR: usize = 15;
+pub(super) const SHOW: usize = 16;
 
 /// Puts "2+2 = 4" on top. The list scrolls sideways only as far as its longest line needs.
 pub(super) fn add(line: &str, result: &str) {

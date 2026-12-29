@@ -72,7 +72,7 @@ pub(crate) fn run_winrust_apply(version: String) {
         *g = Some(WrCheck {
             busy: true,
             is_error: false,
-            prog_label: Some(tf!("Обновление WinRust до {version}…", "Updating WinRust to {version}…", ar: "جارٍ تحديث WinRust إلى {version}…", ja: "WinRust を {version} に更新中…", pt: "Atualizando o WinRust para {version}…", zh: "正在将 WinRust 更新到 {version}…", es: "Actualizando WinRust a {version}…", de: "WinRust wird auf {version} aktualisiert…", fr: "Mise à jour de WinRust vers {version}…", tr: "WinRust {version} sürümüne güncelleniyor…", tw: "正在將 WinRust 更新至 {version}…", ko: "WinRust를 {version}(으)로 업데이트 중…", uk: "Оновлення WinRust до {version}…", pl: "Aktualizowanie WinRust do {version}…")),
+            prog_label: Some(tf!("Обновление winrapple до {version}…", "Updating winrapple to {version}…", ar: "جارٍ تحديث winrapple إلى {version}…", ja: "winrapple を {version} に更新中…", pt: "Atualizando o winrapple para {version}…", zh: "正在将 winrapple 更新到 {version}…", es: "Actualizando winrapple a {version}…", de: "winrapple wird auf {version} aktualisiert…", fr: "Mise à jour de winrapple vers {version}…", tr: "winrapple {version} sürümüne güncelleniyor…", tw: "正在將 winrapple 更新至 {version}…", ko: "winrapple을 {version}(으)로 업데이트 중…", uk: "Оновлення winrapple до {version}…", pl: "Aktualizowanie winrapple do {version}…")),
             prog_pct: 5,
             latest: Some(version.clone()),
             note: tf!("Обновление до {version}…", "Updating to {version}…", ar: "جارٍ التحديث إلى {version}…", ja: "{version} に更新中…", pt: "Atualizando para {version}…", zh: "正在更新到 {version}…", es: "Actualizando a {version}…", de: "Wird auf {version} aktualisiert…", fr: "Mise à jour vers {version}…", tr: "{version} sürümüne güncelleniyor…", tw: "正在更新至 {version}…", ko: "{version}(으)로 업데이트 중…", uk: "Оновлення до {version}…", pl: "Aktualizowanie do {version}…"),
@@ -95,7 +95,7 @@ pub(crate) fn run_winrust_apply(version: String) {
             }
             if let Some(c) = g.as_mut() {
                 c.prog_pct = pct;
-                c.prog_label = Some(tf!("Обновление WinRust до {v_anim}…", "Updating WinRust to {v_anim}…", ar: "جارٍ تحديث WinRust إلى {v_anim}…", ja: "WinRust を {v_anim} に更新中…", pt: "Atualizando o WinRust para {v_anim}…", zh: "正在将 WinRust 更新到 {v_anim}…", es: "Actualizando WinRust a {v_anim}…", de: "WinRust wird auf {v_anim} aktualisiert…", fr: "Mise à jour de WinRust vers {v_anim}…", tr: "WinRust {v_anim} sürümüne güncelleniyor…", tw: "正在將 WinRust 更新至 {v_anim}…", ko: "WinRust를 {v_anim}(으)로 업데이트 중…", uk: "Оновлення WinRust до {v_anim}…", pl: "Aktualizowanie WinRust do {v_anim}…"));
+                c.prog_label = Some(tf!("Обновление winrapple до {v_anim}…", "Updating winrapple to {v_anim}…", ar: "جارٍ تحديث winrapple إلى {v_anim}…", ja: "winrapple を {v_anim} に更新中…", pt: "Atualizando o winrapple para {v_anim}…", zh: "正在将 winrapple 更新到 {v_anim}…", es: "Actualizando winrapple a {v_anim}…", de: "winrapple wird auf {v_anim} aktualisiert…", fr: "Mise à jour de winrapple vers {v_anim}…", tr: "winrapple {v_anim} sürümüne güncelleniyor…", tw: "正在將 winrapple 更新至 {v_anim}…", ko: "winrapple을 {v_anim}(으)로 업데이트 중…", uk: "Оновлення winrapple до {v_anim}…", pl: "Aktualizowanie winrapple do {v_anim}…"));
             }
             drop(g);
             ping();
@@ -139,17 +139,17 @@ pub(crate) fn run_winrust_apply(version: String) {
             winrust_common::install::friendly_update_error(&log_note)
         } else if used_legacy && !winrust_common::install::autoupdate_enabled() {
             t!(
-                "Включите автообновление, чтобы обновиться с этой старой версии WinRust.",
-                "Enable Auto-update to apply this update from the older installed WinRust release.", ar: "فعّل التحديث التلقائي لتطبيق هذا التحديث من إصدار WinRust المثبّت الأقدم.",
-                ja: "旧バージョンの WinRust から更新するには自動更新を有効にしてください。",
+                "Включите автообновление, чтобы обновиться с этой старой версии winrapple.",
+                "Enable Auto-update to apply this update from the older installed winrapple release.", ar: "فعّل التحديث التلقائي لتطبيق هذا التحديث من إصدار winrapple المثبّت الأقدم.",
+                ja: "旧バージョンの winrapple から更新するには自動更新を有効にしてください。",
                 pt: "Ative a atualização automática para atualizar a partir desta versão antiga.",
-                zh: "请启用自动更新以从此旧版 WinRust 完成更新。",
-                es: "Activa la actualización automática para actualizar desde esta versión anterior de WinRust.",
-                de: "Aktivieren Sie Auto-Update, um von dieser älteren WinRust-Version zu aktualisieren.",
-                fr: "Activez la mise à jour automatique pour mettre à jour depuis cette ancienne version de WinRust.",
-                tr: "Bu eski WinRust sürümünden güncellemek için Otomatik güncellemeyi etkinleştirin.",
-                tw: "請啟用自動更新以從此舊版 WinRust 完成更新。",
-                ko: "이전 WinRust 버전에서 업데이트하려면 자동 업데이트를 켜세요.", uk: "Увімкніть автооновлення, щоб оновитися з цієї старішої версії WinRust.", pl: "Włącz automatyczne aktualizacje, aby zainstalować tę aktualizację ze starszego wydania WinRust."
+                zh: "请启用自动更新以从此旧版 winrapple 完成更新。",
+                es: "Activa la actualización automática para actualizar desde esta versión anterior de winrapple.",
+                de: "Aktivieren Sie Auto-Update, um von dieser älteren winrapple-Version zu aktualisieren.",
+                fr: "Activez la mise à jour automatique pour mettre à jour depuis cette ancienne version de winrapple.",
+                tr: "Bu eski winrapple sürümünden güncellemek için Otomatik güncellemeyi etkinleştirin.",
+                tw: "請啟用自動更新以從此舊版 winrapple 完成更新。",
+                ko: "이전 winrapple 버전에서 업데이트하려면 자동 업데이트를 켜세요.", uk: "Увімкніть автооновлення, щоб оновитися з цієї старішої версії winrapple.", pl: "Włącz automatyczne aktualizacje, aby zainstalować tę aktualizację ze starszego wydania winrapple."
             ).into()
         } else {
             t!("Ошибка обновления. Попробуйте снова позже.", "Update failed. Please try again later.", ar: "فشل التحديث. حاول مرة أخرى لاحقًا.", ja: "更新に失敗しました。しばらくしてから再試行してください。", pt: "Falha na atualização. Tente novamente mais tarde.", zh: "更新失败，请稍后重试。", es: "Error al actualizar. Inténtalo más tarde.", de: "Update fehlgeschlagen. Bitte später erneut versuchen.", fr: "Échec de la mise à jour. Réessayez plus tard.", tr: "Güncelleme başarısız. Lütfen daha sonra tekrar deneyin.", tw: "更新失敗，請稍後再試。", ko: "업데이트에 실패했습니다. 잠시 후 다시 시도하세요.", uk: "Помилка оновлення. Спробуйте пізніше.", pl: "Aktualizacja nie powiodła się. Spróbuj ponownie później.").into()
@@ -283,13 +283,13 @@ pub(crate) fn run_winrust(args: &'static str) {
     std::thread::spawn(move || {
         let code = run_elevated_hidden(&exe, args);
         let notice = match code {
-            Err(_) => Some(t!("Команда не запущена или отменена.", "The command was canceled or could not start.", ar: "أُلغي الأمر أو تعذّر بدؤه.", tw: "已取消操作或無法啟動 WinRust。", uk: "Команду не запущено або скасовано.", es: "El comando se canceló o no pudo iniciarse.", fr: "La commande a été annulée ou n’a pas pu démarrer.", de: "Der Befehl wurde abgebrochen oder konnte nicht gestartet werden.", tr: "Komut iptal edildi veya başlatılamadı.", pl: "Polecenie anulowano lub nie udało się go uruchomić.")),
+            Err(_) => Some(t!("Команда не запущена или отменена.", "The command was canceled or could not start.", ar: "أُلغي الأمر أو تعذّر بدؤه.", tw: "已取消操作或無法啟動 winrapple。", uk: "Команду не запущено або скасовано.", es: "El comando se canceló o no pudo iniciarse.", fr: "La commande a été annulée ou n’a pas pu démarrer.", de: "Der Befehl wurde abgebrochen oder konnte nicht gestartet werden.", tr: "Komut iptal edildi veya başlatılamadı.", pl: "Polecenie anulowano lub nie udało się go uruchomić.")),
             Ok(0) => None,
             Ok(_) if toggle => Some(t!("Не удалось изменить все параметры обновления. Проверьте задачу WinRust-update.", "The update preference or scheduled task could not be changed. Check WinRust-update.", ar: "تعذّر تغيير تفضيل التحديث أو المهمة المجدولة. تحقق من WinRust-update.", tw: "更新設定或排程工作未能變更，請檢查 WinRust-update 排程。", uk: "Не вдалося змінити всі параметри оновлення. Перевірте завдання WinRust-update.", es: "No se pudo cambiar la preferencia de actualización ni la tarea programada. Comprueba WinRust-update.", fr: "Le réglage des mises à jour ou la tâche planifiée n’a pas pu être modifié. Vérifiez WinRust-update.", de: "Die Update-Einstellung oder die geplante Aufgabe konnte nicht geändert werden. Prüfen Sie WinRust-update.", tr: "Güncelleme tercihi veya zamanlanmış görev değiştirilemedi. WinRust-update görevini denetle.", pl: "Nie udało się zmienić ustawienia aktualizacji lub zaplanowanego zadania. Sprawdź WinRust-update.")),
             Ok(_) => None,
         };
         if let Some(msg) = notice {
-            unsafe { MessageBoxW(std::ptr::null_mut(), wide(msg).as_ptr(), wide("WinRust").as_ptr(), MB_ICONWARNING) };
+            unsafe { MessageBoxW(std::ptr::null_mut(), wide(msg).as_ptr(), wide("winrapple").as_ptr(), MB_ICONWARNING) };
         }
         ping();
     });
