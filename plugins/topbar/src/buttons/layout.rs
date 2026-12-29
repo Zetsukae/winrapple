@@ -22,12 +22,15 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let bell = if mac::bell_w() > 0 { mac::bell_w() + g } else { 0 }; // the bell stands between them and the clock
         let power = (clock.0 - g - bell - sc(32) * power_keys().len() as i32, clock.0 - g - bell);
         let sys = (power.0 - sys_w(), power.0);
-        let wid = (sys.0 - g - widgets::width() - argus::width(), sys.0 - g);
+        let more = widgets::width() + argus::width();
+        // nothing before the status group: no air for it either
+        let g = if more + tray_count() as i32 > 0 { g } else { 0 };
+        let wid = (sys.0 - g - more, sys.0 - g);
         let apps = (wid.0 - sc(24) * tray_count() as i32, wid.0);
         let start_w = mac::start_w();
         let n = primary_n() as i32;
         let a0 = mac::apps_x0();
-        let room = (apps.0 - mac::divider_room() - a0).max(0);
+        let room = (apps.0 - mac::split_room() - a0).max(0);
         let bw = fit::dock_cell(n - 1, room, mac::cell(), sc(16));
         let btn_x = (0..n).map(|i| if i == 0 { pad } else { a0 + (i - 1) * bw }).collect();
         let btn_w = (0..n).map(|i| if i == 0 { start_w } else { bw }).collect();
@@ -158,7 +161,7 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
             return BELL;
         }
         let a0 = mac::apps_x0();
-        let apps_end = (a0 + (n - 1) * l.bw).min(l.apps.0 - mac::divider_room());
+        let apps_end = (a0 + (n - 1) * l.bw).min(l.apps.0 - mac::split_room());
         if n > 1 && l.bw > 0 && x >= a0 && x < apps_end {
             return 1 + (x - a0) / l.bw;
         }

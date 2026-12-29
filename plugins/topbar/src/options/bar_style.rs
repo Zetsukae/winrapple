@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn glass_opt_syncs_search_taskview_and_store() {
-        let mut cfg = i18n::style::GLASS_DEFAULT;
+        let mut cfg = i18n::style::GlassCfg { search: 2, ..i18n::style::GLASS_DEFAULT };
         assert!(apply_glass_opt(&mut cfg, Opt::NoSearch, 1, false, false));
         assert_eq!(cfg.search, 0);
         assert!(!apply_glass_opt(&mut cfg, Opt::NoSearch, 1, false, false));

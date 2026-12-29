@@ -247,7 +247,7 @@ pub(crate) unsafe fn export_all(out_arg: &str) {
         let msg = ToastCard::new(ToastSource::App { notif_id: 1, aumid: "Discord!App".into() }, "Discord".into(), "Alex in #winrust".into(), "Side emergence aligns cleanly with the dock.".into(), "22:18".into(), DEFAULT_TIMEOUT_MS);
         vec![(shot, None, true, hot, press), (msg, discord_ic, false, None, None)]
     };
-    let short_bar = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [600, 1016, 1320, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 26.0 };
+    let short_bar = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [600, 1016, 1320, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 26.0, card_r: 14.0 };
     let short_left = AnchorInput { side: NotifySide::Left, ..short_bar };
     let long_bar = AnchorInput { bar: [160, 1016, 1760, 1068], ..short_bar };
     let std_bar = AnchorInput { bar: [0, 1032, 1920, 1080], mode: PresentMode::Standard, dock_r: 0.0, ..short_bar };
@@ -269,10 +269,10 @@ pub(crate) unsafe fn export_all(out_arg: &str) {
         write_raw(&dir.join(format!("theme-{tkey}.raw")), &theme_of(tkey), short_bar, &showcase(), 3, thumb);
     }
     for (lbl, sc, bl, br) in [("100", 1.0f32, 600, 1320), ("125", 1.25, 620, 1260), ("150", 1.5, 660, 1200)] {
-        let inp = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [bl, 1016, br, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: sc, square: false, dock_r: 26.0 };
+        let inp = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [bl, 1016, br, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: sc, square: false, dock_r: 26.0, card_r: 14.0 };
         write_raw(&dir.join(format!("dpi-{lbl}.raw")), &theme_of("win11-light"), inp, &mk_pair(None, None), 2, thumb);
     }
-    let inp_720 = AnchorInput { mon: [0, 0, 1280, 720], work: [0, 0, 1280, 648], bar: [340, 652, 940, 708], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.5, square: false, dock_r: 28.0 };
+    let inp_720 = AnchorInput { mon: [0, 0, 1280, 720], work: [0, 0, 1280, 648], bar: [340, 652, 940, 708], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.5, square: false, dock_r: 28.0, card_r: 14.0 };
     let sh = showcase();
     let screen = GetDC(null_mut());
     let fonts = CardFonts::new(1.5);
@@ -281,7 +281,7 @@ pub(crate) unsafe fn export_all(out_arg: &str) {
     ReleaseDC(null_mut(), screen);
     let keep720 = fit_visible_count(inp_720.work, &hs720, 1.5, false);
     write_raw(&dir.join("fit-720p-150dpi.raw"), &theme_of("lagoon"), inp_720, &sh[..keep720], sh.len() - keep720, thumb);
-    let narrow_inp = AnchorInput { mon: [0, 0, 268, 420], work: [0, 0, 268, 380], bar: [0, 380, 268, 420], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Standard, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 0.0 };
+    let narrow_inp = AnchorInput { mon: [0, 0, 268, 420], work: [0, 0, 268, 380], bar: [0, 380, 268, 420], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Standard, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 0.0, card_r: 14.0 };
     let wrap_card = ToastCard::new(ToastSource::ScreenshotSaved { path: PathBuf::from("shot.png"), size: "1.4 MB".into(), video: false }, "Screenshot".into(), "Screenshot saved".into(), "1920 × 1080 · 1.4 MB".into(), "22:18".into(), SHOT_TIMEOUT_MS);
     write_raw(&dir.join("wrapped-buttons.raw"), &theme_of("win11-light"), narrow_inp, &[(wrap_card, None, true, None, None)], 0, thumb);
 

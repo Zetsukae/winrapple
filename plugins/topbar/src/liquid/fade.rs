@@ -12,6 +12,8 @@ pub(super) struct Key {
     pub(super) w: i32,
     pub(super) h: i32,
     pub(super) radius: i32,
+    /// Where the glass is interrupted, from and to; (0, 0): nowhere.
+    pub(super) gap: (i32, i32),
     pub(super) mat: u8,
     pub(super) tint: u8,
     pub(super) clarity: u8,
@@ -31,10 +33,10 @@ pub(super) struct Cache {
     /// A frame of this window is on screen (so a new copy has to leave the window out).
     pub(super) shown: bool,
     /// The finished surface: what it was made from, its pixels (premultiplied BGRA, corners cut) and, per row,
-    /// where the fully solid pixels start and end.
+    /// where the fully solid pixels of its one or two pieces start and end.
     pub(super) key: Key,
     pub(super) baked: Vec<u32>,
-    pub(super) spans: Vec<(i32, i32)>,
+    pub(super) spans: Vec<Solid>,
     /// A new copy on its way from a thread of its own (see `look_again`), and its rectangle.
     pub(super) look: Option<(Area, Receiver<Vec<u32>>)>,
     /// A render the GPU has not answered yet, what it is of and since when.

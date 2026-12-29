@@ -245,7 +245,7 @@ pub(super) unsafe fn export_standard_stills(sdir: &std::path::Path, discord_ic: 
     let t0 = Instant::now();
     for (name, edge, side, at_s) in cases {
         let (work, bar) = if edge == BarEdge::Top { ([0, 48, 1920, 1080], [0, 0, 1920, 48]) } else { ([0, 0, 1920, 1032], [0, 1032, 1920, 1080]) };
-        let inp = AnchorInput { mon: [0, 0, 1920, 1080], work, bar, bar_visible: true, edge, mode: PresentMode::Standard, side, scale: 1.0, square: false, dock_r: 0.0 };
+        let inp = AnchorInput { mon: [0, 0, 1920, 1080], work, bar, bar_visible: true, edge, mode: PresentMode::Standard, side, scale: 1.0, square: false, dock_r: 0.0, card_r: 14.0 };
         let lay = stack_rects(&inp, &hs, 0);
         let now = t0 + Duration::from_secs_f32(at_s);
         let items: Vec<RenderCard<'_>> = [(&shot, None, true), (&msg, discord_ic, false)].iter().enumerate().map(|(i, &(c, ic, ht))| {

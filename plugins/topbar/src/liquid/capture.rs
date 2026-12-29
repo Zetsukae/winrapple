@@ -158,6 +158,11 @@ pub(super) unsafe fn grab_for(hwnd: HWND, shown: bool, r: Area) -> Vec<u32> {
     px
 }
 
+/// The screen at `r` (left, top, right, bottom) without `hwnd`, for glass that is not made here (see notify_ui/frost.rs).
+pub(crate) unsafe fn behind(hwnd: HWND, shown: bool, r: [i32; 4]) -> Vec<u32> {
+    grab_for(hwnd, shown, Area { left: r[0], top: r[1], right: r[2], bottom: r[3] })
+}
+
 /// Copies the screen behind a window that is on screen: the window is left out of screen copies
 /// (WDA_EXCLUDEFROMCAPTURE) for just this copy, so screenshots and screen sharing still show it.
 unsafe fn grab_behind(hwnd: HWND, r: Area) -> Vec<u32> {
@@ -261,9 +266,22 @@ pub(super) fn lift(c: u32) -> u32 {
 }
 
 /// Cuts the rounded corners into an opaque picture: soft edges, alpha premultiplied. Returns the solid span of each row.
-pub(super) fn cut(px: &mut [u32], w: i32, h: i32, radius: i32) -> Vec<(i32, i32)> {
+pub(super) fn cut(px: &mut [u32], w: i32, h: i32, radius: i32, gap: (i32, i32)) -> Vec<Solid> {
+    if gap.1 <= gap.0 {
+        return cut_piece(px, w, (0, w), h, radius).into_iter().map(|s| [s, (w, w)]).collect();
+    }
+    for row in px.chunks_exact_mut(w as usize) {
+        row[gap.0 as usize..gap.1 as usize].fill(0);
+    }
+    let first = cut_piece(px, w, (0, gap.0), h, radius);
+    first.into_iter().zip(cut_piece(px, w, (gap.1, w), h, radius)).map(|(a, b)| [a, b]).collect()
+}
+
+/// `cut` for the piece between the columns `x0` and `x1` of a frame `stride` px wide.
+fn cut_piece(px: &mut [u32], stride: i32, (x0, x1): (i32, i32), h: i32, radius: i32) -> Vec<(i32, i32)> {
+    let w = x1 - x0;
     let r = radius.clamp(0, w.min(h) / 2);
-    let mut spans = vec![(0, w); h as usize];
+    let mut spans = vec![(x0, x1); h as usize];
     if r == 0 {
         return spans;
     }
@@ -281,13 +299,13 @@ pub(super) fn cut(px: &mut [u32], w: i32, h: i32, radius: i32) -> Vec<(i32, i32)
                 first = first.min(x);
                 continue;
             }
-            for i in [(y * w + x) as usize, (y * w + w - 1 - x) as usize] {
+            for i in [(y * stride + x0 + x) as usize, (y * stride + x1 - 1 - x) as usize] {
                 let p = px[i];
                 let k = |c: u32| ((c & 255) as f32 * a) as u32;
                 px[i] = ((a * 255.0) as u32) << 24 | k(p >> 16) << 16 | k(p >> 8) << 8 | k(p);
             }
         }
-        spans[y as usize] = (first, w - first);
+        spans[y as usize] = (x0 + first, x1 - first);
     }
     spans
 }

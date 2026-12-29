@@ -62,7 +62,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
             let ic = ICONS.with_borrow_mut(|m| *m.entry(app.1.clone()).or_insert_with(|| lnk_icon_at(&app.1, sz.max(sc(48)).max(icon_px()))));
             let ix = (rc.left + rc.right - sz) / 2;
             if !ic.is_null() {
-                crate::mac::draw_icon(dc, ic, ix as f32, (rc.top + sc(10)) as f32, sz as f32, 0.0);
+                crate::mac::draw_app(dc, ic, ix as f32, (rc.top + sc(10)) as f32, sz as f32, sz as f32, 0.0);
             }
             SelectObject(dc, f_small);
             text(dc, &app.0, RECT { left: rc.left + sc(4), top: rc.top + sc(58), right: rc.right - sc(4), bottom: rc.bottom - sc(4) }, pal().text, DT_CENTER | DT_END_ELLIPSIS);
@@ -144,7 +144,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
                 })
             });
             if !ic.is_null() {
-                crate::mac::draw_icon(dc, ic, icon.left as f32, icon.top as f32, sc(24) as f32, 0.0);
+                crate::mac::draw_app(dc, ic, icon.left as f32, icon.top as f32, sc(24) as f32, sc(24) as f32, 0.0);
             }
         }
         // at the right: what Enter does, or that the app is new; the name has the rest of the row

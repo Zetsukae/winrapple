@@ -9,6 +9,10 @@ use super::place::{AnchorInput, PresentMode, card_width, fit_active_with_leaving
 use super::wnd::Host;
 use std::time::Instant;
 
+unsafe fn measure_any(dc: HDC, fonts: &CardFonts, c: &ToastCard, w: i32, scale: f32) -> CardMeasure {
+    if mac() { super::apple::measure(dc, fonts, c, w, scale) } else { measure_card(dc, fonts, c, w, scale) }
+}
+
 unsafe fn measure_card_cached(h: &mut Host, c: &ToastCard, w: i32, scale: f32) -> CardMeasure {
     let key = measure_key(c, w, scale);
     if let Some((k, m)) = h.measures.get(&c.uid) && *k == key {
@@ -17,7 +21,7 @@ unsafe fn measure_card_cached(h: &mut Host, c: &ToastCard, w: i32, scale: f32) -
     let screen = GetDC(null_mut());
     let m = if !screen.is_null() {
         let fonts = CardFonts::new(scale);
-        let out = measure_card(screen, &fonts, c, w, scale);
+        let out = measure_any(screen, &fonts, c, w, scale);
         ReleaseDC(null_mut(), screen);
         out
     } else {
@@ -42,7 +46,7 @@ pub(super) unsafe fn ensure_measures(h: &mut Host, work_w: i32, scale: f32) {
         for uid in need_uids {
             if let Some(c) = h.queue.visible.iter().find(|x| x.uid == uid) {
                 let key = measure_key(c, w, scale);
-                let m = measure_card(screen, &fonts, c, w, scale);
+                let m = measure_any(screen, &fonts, c, w, scale);
                 h.measures.insert(uid, (key, m));
             }
         }

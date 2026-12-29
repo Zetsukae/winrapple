@@ -68,10 +68,12 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `mac/corner.rs` | macOS dock hot-corner window and window overlap helpers. |
 | `mac/draw.rs` | macOS dock paint pass. |
 | `mac/icons.rs` | macOS dock GDI+ icon bitmap cache and drawing. |
+| `mac/plate.rs` | One rounded tile for every app icon (pure pixels, tested). |
 | `mac/labels.rs` | macOS dock app names, hover labels, and clock text. |
-| `mac/mod.rs` | macOS dock sizing, status layout, bell, width animation, and submodule re-exports. |
+| `mac/mod.rs` | macOS dock sizing, the split into two docks, status layout, bell, width animation, and submodule re-exports. |
 | `mac/shapes.rs` | macOS dock rounded primitives and vector glyphs. |
 | `mac/system.rs` | macOS dock welcome page, user avatar, DIB helper, and update-aware power actions. |
+| `notify_ui/apple.rs`, `notify_ui/frost.rs` | The pop-up cards of the Apple look (layout, painting, hits) and the blurred screen behind them. `notify_ui/card_shot.rs` makes a picture of them. |
 | `notif.rs` | The notifications under the calendar (#126): Windows keeps them, UserNotificationListener reads and dismisses |
 | `options.rs` | the settings files and use counters. |
 | `paint/` | drawing the bar (`mod.rs`, `bar.rs`, `icons.rs`, `logo.rs`, `side_clock.rs`, `surface.rs`, `vertical.rs`, `paint_tests.rs`). |

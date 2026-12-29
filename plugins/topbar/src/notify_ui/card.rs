@@ -69,7 +69,7 @@ pub(crate) struct CardFonts {
 
 impl CardFonts {
     pub(crate) unsafe fn new(scale: f32) -> Self {
-        let face = wide(winrust_common::style::sans_face());
+        let face = wide(if mac() { ui_face() } else { winrust_common::style::sans_face() });
         let mk = |px: i32, wt: i32| CreateFontW(-(px as f32 * scale).round().max(8.0) as i32, 0, 0, 0, wt, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
         Self { meta: mk(12, 500), title: mk(14, 600), body: mk(13, 400), btn: mk(12, 600) }
     }
@@ -112,7 +112,7 @@ unsafe fn cap_center_dy(dc: HDC) -> i32 {
 }
 
 /// Fixes alpha on legacy non-alpha 24-bit icons drawn via `DrawIconEx` onto a transparent DIB.
-unsafe fn ensure_icon_alpha(dib: &mut Dib, r: RECT) {
+pub(super) unsafe fn ensure_icon_alpha(dib: &mut Dib, r: RECT) {
     let (w, h) = (dib.w, dib.h);
     let px = dib.slice_mut();
     let (x0, y0, x1, y1) = (r.left.max(0), r.top.max(0), r.right.min(w), r.bottom.min(h));
@@ -126,7 +126,7 @@ unsafe fn ensure_icon_alpha(dib: &mut Dib, r: RECT) {
 }
 
 /// Restores rounded-rect alpha over a GDI `StretchBlt` thumbnail region so corners stay AA and interior 100% opaque.
-unsafe fn stamp_rrect_alpha(dib: &mut Dib, r: RECT, radius: f32) {
+pub(super) unsafe fn stamp_rrect_alpha(dib: &mut Dib, r: RECT, radius: f32) {
     let (w, h, px) = (dib.w, dib.h, dib.slice_mut());
     let (x0, y0, x1, y1) = (r.left.max(0), r.top.max(0), r.right.min(w), r.bottom.min(h));
     let (hw, hh) = ((r.right - r.left) as f32 * 0.5, (r.bottom - r.top) as f32 * 0.5);
@@ -147,6 +147,10 @@ unsafe fn stamp_rrect_alpha(dib: &mut Dib, r: RECT, radius: f32) {
 }
 
 pub(super) unsafe fn draw_card_content(dib: &mut Dib, item: &RenderCard<'_>, theme: &CardTheme, fonts: &CardFonts, scale: f32) -> bool {
+    if item.measure.apple.is_some() {
+        super::apple::draw(dib, item, theme, fonts, scale);
+        return true;
+    }
     let tw = (item.target[2] - item.target[0]).max(2);
     let th = (item.target[3] - item.target[1]).max(2);
     let card = item.card;

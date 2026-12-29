@@ -34,6 +34,15 @@ pub(crate) struct AnchorInput {
     pub(crate) scale: f32,
     pub(crate) square: bool,
     pub(crate) dock_r: f32,
+    /// Corner radius of a card, logical px.
+    pub(crate) card_r: f32,
+}
+
+impl AnchorInput {
+    /// The Apple look: cards come in from the side at the top of the screen, wherever the dock is.
+    pub(crate) fn at_top_corner(self, card_r: f32) -> Self {
+        Self { mode: PresentMode::Standard, edge: BarEdge::Top, card_r, ..self }
+    }
 }
 
 /// Continuous rounded transition anchor between a horizontal dock endpoint and an emerging card.
@@ -199,7 +208,7 @@ pub(crate) fn stack_rects(input: &AnchorInput, heights: &[i32], overflow: usize)
     let w = card_width(work[2] - work[0], scale);
     let chip_h = if overflow > 0 { s(CHIP_H, scale) } else { 0 };
     let chip_gap = s(CHIP_GAP, scale);
-    let target_r = if input.square { 0.0 } else { 14.0 * scale };
+    let target_r = if input.square { 0.0 } else { input.card_r * scale };
     let plan = plan_layout(input, w, margin, gap);
 
     let mut cards = Vec::with_capacity(heights.len());

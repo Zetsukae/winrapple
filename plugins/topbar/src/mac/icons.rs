@@ -6,6 +6,7 @@ const PIXEL_FORMAT_32BPP_ARGB: i32 = 0x0026_200A;
 
 thread_local! {
     static TRAY: RefCell<HashMap<isize, (usize, Vec<u8>)>> = RefCell::new(HashMap::new()); // the same for tray icons
+    static TILES: RefCell<HashMap<isize, (usize, Vec<u8>)>> = RefCell::new(HashMap::new()); // app icons as tiles, keyed by handle and size
     static BMPS: RefCell<HashMap<isize, (usize, Vec<u8>)>> = RefCell::new(HashMap::new()); // HICON -> GDI+ bitmap and its pixels
 }
 
@@ -95,6 +96,7 @@ unsafe fn forget_icons_in(m: &mut HashMap<isize, (usize, Vec<u8>)>) {
 /// Drops the cached bitmaps (the icons were loaded again: their handles may be reused).
 pub(crate) unsafe fn forget_icons() {
     BMPS.with_borrow_mut(|m| forget_icons_in(m));
+    TILES.with_borrow_mut(|m| forget_icons_in(m));
 }
 
 /// A GDI+ canvas over `dc`, smoothing on.
@@ -152,6 +154,44 @@ pub(crate) unsafe fn draw_icon(dc: HDC, ic: HICON, x: f32, y: f32, s: f32, dark:
         return;
     }
     DrawIconEx(dc, x as i32, y as i32, ic, s as i32, s as i32, 0, null_mut(), DI_NORMAL);
+}
+
+/// An app icon as a tile `n` px wide (see plate.rs), straight-alpha BGRA.
+pub(crate) unsafe fn app_tile(ic: HICON, n: i32) -> Option<Vec<u8>> {
+    if ic.is_null() || n < 1 {
+        return None;
+    }
+    let (b, px) = load_bitmap(ic)?;
+    let (mut w, mut h) = (0u32, 0u32);
+    windows_sys::Win32::Graphics::GdiPlus::GdipGetImageWidth(b as *mut GpImage, &mut w);
+    windows_sys::Win32::Graphics::GdiPlus::GdipGetImageHeight(b as *mut GpImage, &mut h);
+    GdipDisposeImage(b as *mut GpImage);
+    super::plate::tile(&super::plate::Px { px: &px, w: w as i32, h: h as i32 }, n)
+}
+
+/// Draws the app icon `ic` as a tile at (x, y) `s` px wide. The tile is made once, `rest` px wide: the size it has
+/// most of the time. `dark` as in `draw_icon`.
+pub(crate) unsafe fn draw_app(dc: HDC, ic: HICON, x: f32, y: f32, s: f32, rest: f32, dark: f32) {
+    let n = rest.round() as i32;
+    let key = (ic as isize) << 12 | n as isize & 0xFFF;
+    let b = TILES.with_borrow_mut(|m| {
+        if let Some(b) = m.get(&key) {
+            return b.0;
+        }
+        let Some(mut px) = app_tile(ic, n) else { return 0 };
+        let mut b: *mut GpBitmap = null_mut();
+        if GdipCreateBitmapFromScan0(n, n, n * 4, PIXEL_FORMAT_32BPP_ARGB, px.as_mut_ptr(), &mut b) != 0 {
+            return 0;
+        }
+        if m.len() > 400 {
+            forget_icons_in(m);
+        }
+        m.insert(key, (b as usize, px));
+        b as usize
+    });
+    if !draw_bitmap(dc, b as *mut GpBitmap, x, y, s, dark) {
+        draw_icon(dc, ic, x, y, s, dark);
+    }
 }
 
 /// Draws a tray icon like `draw_icon_temp`, its bitmap kept between frames: a hover repaints the whole dock at the

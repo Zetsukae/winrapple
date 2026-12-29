@@ -14,7 +14,7 @@ pub(crate) unsafe fn repaint_strip(hwnd: HWND, bits: *mut u32, w: i32, strip: RE
         let Some(e) = c.get_mut(&id) else { return false };
         let len = (w * h) as usize;
         if (e.stale && e.key.gpu) || e.fade.is_some() || (e.key.w, e.key.h) != (w, h) || e.baked.len() != len || e.last.len() != len
-            || e.spans.iter().any(|&(a, b)| strip.left < a || strip.right > b) {
+            || e.spans.iter().any(|s| s.iter().all(|&(a, b)| strip.left < a || strip.right > b)) {
             return false;
         }
         let rows = || (0..h).map(|y| (y * w + strip.left) as usize..(y * w + strip.right) as usize);

@@ -148,7 +148,7 @@ unsafe fn paint_panel(hw: HWND, k: Kind, canvas: &mut crate::surface::Surface, c
     let _pb = crate::liquid::Span::new("  p-base");
     if glass {
         crate::liquid::home((hw == FH.get()).then(|| FIN.get())); // its glass is made for its final place, not for each step there
-        crate::liquid::base(hw, bits, cr.right, cr.bottom, glass_radius(k), crate::liquid::Mat::Panel, false);
+        crate::liquid::base(hw, bits, cr.right, cr.bottom, glass_radius(k), None, crate::liquid::Mat::Panel, false);
         crate::liquid::home(None);
     } else {
         let d = rr(winrust_common::style::MENU_CORNER_D);

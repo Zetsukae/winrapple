@@ -51,6 +51,8 @@ pub(crate) struct CardMeasure {
     pub(crate) btn_x: i32,
     pub(crate) btn_rows: i32,
     pub(crate) btn_widths: Vec<(CardAction, i32)>,
+    /// The card of the Apple look (see apple.rs), with the words at the right of its title.
+    pub(crate) apple: Option<String>,
 }
 
 /// Shared horizontal action-row margin aligned flush with `PAD_X` across all notification providers.
@@ -265,7 +267,7 @@ pub(crate) unsafe fn measure_card(dc: HDC, fonts: &CardFonts, card: &ToastCard, 
         CardMetrics { meta_h, title_h, body_h, thumb_h: s(THUMB_H, scale), btn_rows, is_screenshot: is_shot },
         scale,
     );
-    CardMeasure { width, height, meta_h, title_h, body_h, time_w, btn_x, btn_rows, btn_widths }
+    CardMeasure { width, height, meta_h, title_h, body_h, time_w, btn_x, btn_rows, btn_widths, apple: None }
 }
 
 pub(crate) fn fallback_measure(card: &ToastCard, width: i32, scale: f32) -> CardMeasure {
@@ -279,7 +281,7 @@ pub(crate) fn fallback_measure(card: &ToastCard, width: i32, scale: f32) -> Card
     let text_w = if is_shot { width - pad_x * 2 - s(THUMB_W, scale) - s(ICON_GAP, scale) } else { width - pad_x * 2 - s(BADGE_SIZE, scale) - s(ICON_GAP, scale) };
     let title_h = (est_wrap_lines(&card.title, text_w.max(s(80, scale)), 14, scale, 2) * s(19, scale) + s(2, scale)).max(s(20, scale));
     let body_h = if card.body.is_empty() { 0 } else { est_wrap_lines(&card.body, text_w.max(s(80, scale)), 13, scale, if card.expanded { 10 } else { 3 }) * s(18, scale) + s(2, scale) };
-    CardMeasure { width, height, meta_h: s(16, scale), title_h, body_h, time_w: est_text_w(&card.time, 12, scale), btn_x, btn_rows, btn_widths }
+    CardMeasure { width, height, meta_h: s(16, scale), title_h, body_h, time_w: est_text_w(&card.time, 12, scale), btn_x, btn_rows, btn_widths, apple: None }
 }
 
 pub(crate) fn measure_key(card: &ToastCard, width: i32, scale: f32) -> u64 {

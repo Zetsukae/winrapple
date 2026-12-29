@@ -36,7 +36,8 @@ impl Glass {
         let pill = self.search == 2;
         let tv = if self.cfg.taskview { 40.0 } else { 0.0 };
         let w = 12.0 + cell + search + tv + 29.0 + cell * n as f32 + 12.0;
-        let dock = Rect::from_center_size(vec2(area.center().x, area.max.y - h / 2.0 - 22.0), vec2(w, h));
+        let (gap, side) = (10.0, 128.0); // the second dock: network, notifications, the time
+        let dock = Rect::from_center_size(vec2(area.center().x - (gap + side) / 2.0, area.max.y - h / 2.0 - 22.0), vec2(w, h));
         let radius = (h / 2.0) * (0.12 + 0.88 * self.round);
         ctx.theme.glass_tint = self.tint;
         let dark = self.dark();
@@ -74,6 +75,14 @@ impl Glass {
                 if dots && i < 3 {
                     p.fill(Rect::from_center_size(vec2(cx, dock.max.y - 3.0), vec2(4.0, 4.0)), Corner::Capsule, ink.alpha(if i == 1 { 0.95 } else { 0.6 }));
                 }
+            }
+        });
+        let second = rect(dock.max.x + gap, dock.min.y, side, h);
+        Panel::new("preview-second", second).corner(Corner::Radius(radius)).material(self.dock_material()).padding(0.0).show(ctx, |ui| {
+            let mut p = ui.painter();
+            let mid = second.center().y;
+            for (i, icon) in [Icon::Wifi, Icon::Bell, Icon::Calendar].into_iter().enumerate() {
+                p.icon(vec2(second.min.x + 28.0 + 36.0 * i as f32, mid), 15.0, icon, ink.alpha(0.9));
             }
         });
         ctx.theme.dark = true;

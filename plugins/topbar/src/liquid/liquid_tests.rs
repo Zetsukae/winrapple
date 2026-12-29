@@ -166,7 +166,7 @@ fn closed_windows_leave_no_pictures() {
     let mut px = vec![0u32; 8 * 4];
     for id in [0x7771usize, 0x7772, 0x7773] {
         // no such windows; a label needs no GPU
-        unsafe { base(id as HWND, px.as_mut_ptr(), 8, 4, 0, Mat::Label, false) };
+        unsafe { base(id as HWND, px.as_mut_ptr(), 8, 4, 0, None, Mat::Label, false) };
     }
     assert_eq!(CACHE.with_borrow(|c| c.keys().copied().collect::<Vec<_>>()), [0x7773]);
     stop();
@@ -278,7 +278,7 @@ fn oxid_teardown_releases_gpu_cache_and_tilt_and_reenters_cleanly() {
     PAUSED.store(999_999, Relaxed);
     let mut px = vec![0xFF11_2233u32; 8 * 4];
     let id = 0x7788usize as HWND;
-    unsafe { base(id, px.as_mut_ptr(), 8, 4, 0, Mat::Label, false) };
+    unsafe { base(id, px.as_mut_ptr(), 8, 4, 0, None, Mat::Label, false) };
     TILT.with_borrow_mut(|m| m.insert(id as isize, Tilt { k: 0.5, frame: vec![0xFF44_5566; 32], w: 8, h: 4 }));
 
     // Disabling liquid glass while staying in glass style drops only the GPU worker, keeping surface caches.
@@ -303,7 +303,7 @@ fn oxid_teardown_releases_gpu_cache_and_tilt_and_reenters_cleanly() {
     assert!(TILT.with_borrow(|m| m.is_empty()), "stop must free the tilt frame buffer");
 
     // Re-entering Oxid cleanly rebuilds surface cache without panicking.
-    unsafe { base(id, px.as_mut_ptr(), 8, 4, 0, Mat::Label, false) };
+    unsafe { base(id, px.as_mut_ptr(), 8, 4, 0, None, Mat::Label, false) };
     assert!(CACHE.with_borrow(|c| c.contains_key(&(id as isize))));
     stop();
     assert!(CACHE.with_borrow(|c| c.is_empty()));
@@ -338,4 +338,43 @@ fn light_glass_is_never_dark() {
         last = up >> 8 & 255;
     }
     assert_eq!(capture::lift(0xFFF2_F3F6), 0xFFF2_F3F6);
+}
+
+/// The real glass of a dock over the picture `wall`, for `mac::shot`: None without a GPU.
+pub(crate) fn sample(w: i32, h: i32, radius: i32, gap: (i32, i32), light: bool, wall: impl Fn(i32, i32) -> [u8; 3]) -> Option<Vec<u32>> {
+    warm();
+    for _ in 0..300 {
+        if ready() { break; }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let m = 40;
+    let (lw, lh) = (w + 2 * m, h + 2 * m);
+    let bg = (0..lh).flat_map(|y| (0..lw).map(move |x| (x - m, y - m))).flat_map(|(x, y)| { let [r, g, b] = wall(x, y); [r, g, b, 255] }).collect();
+    let piece = |a: i32, b: i32| [(m + a) as f32, m as f32, (b - a) as f32, h as f32, radius as f32];
+    let shapes = if gap.1 > gap.0 { [piece(0, gap.0), piece(gap.1, w)] } else { [piece(0, w), [0.0; 5]] };
+    let cfg = winrust_common::style::GLASS_DEFAULT;
+    let (reply, got) = sync_channel(1);
+    let job = super::gpu::Job { hwnd: 0, w: lw as u32, h: lh as u32, ppp: crate::SCALE.get(), bg, shapes, mat: Mat::Bar, tint: cfg.tint as f32 / 100.0, clarity: cfg.clarity as f32 / 100.0, light };
+    super::gpu::TX.lock().unwrap().as_ref()?.send((job, reply)).ok()?;
+    let px = got.recv_timeout(Duration::from_secs(10)).ok().filter(|p| p.len() == (lw * lh * 4) as usize)?;
+    let mut out: Vec<u32> = (0..h).flat_map(|y| (0..w).map(move |x| (((y + m) * lw + x + m) * 4) as usize)).map(|o| 0xFF00_0000 | (px[o] as u32) << 16 | (px[o + 1] as u32) << 8 | px[o + 2] as u32).collect();
+    super::capture::cut(&mut out, w, h, radius, gap);
+    Some(out)
+}
+
+#[test]
+fn a_split_surface_is_two_round_pieces_with_nothing_between() {
+    let (w, h, gap) = (200, 40, (120, 132));
+    let mut px = vec![0xFFAA_BBCCu32; (w * h) as usize];
+    let rows = super::capture::cut(&mut px, w, h, 12, gap);
+    let at = |x: i32, y: i32| px[(y * w + x) as usize];
+    assert!((gap.0..gap.1).all(|x| (0..h).all(|y| at(x, y) == 0)));
+    for x in [0, gap.0 - 1, gap.1, w - 1] {
+        assert_eq!(at(x, 0), 0, "the corner at {x} is round");
+        assert_eq!(at(x, h / 2), 0xFFAA_BBCC);
+    }
+    assert_eq!(rows[20], [(0, 120), (132, 200)]);
+    assert!(rows[0][0].0 > 0 && rows[0][0].1 < 120 && rows[0][1].0 > 132 && rows[0][1].1 < 200);
+    let mut one = vec![0xFFAA_BBCCu32; (w * h) as usize];
+    assert_eq!(super::capture::cut(&mut one, w, h, 12, (0, 0))[20], [(0, 200), (200, 200)]);
 }

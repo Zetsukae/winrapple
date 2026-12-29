@@ -64,7 +64,7 @@ pub(super) unsafe fn render(key: isize, m: [i32; 4], hwnd: HWND, apps: &[(HICON,
 
     // 1. the dock's glass, made for where the notch rests
     liquid::home(Some((m[0] + (m[2] - m[0] - wi) / 2, m[3] - vis)));
-    liquid::base(hwnd, bits, wi, hi, rad, liquid::Mat::Bar, true);
+    liquid::base(hwnd, bits, wi, hi, rad, None, liquid::Mat::Bar, true);
     liquid::home(None);
 
     // 2. what stands on it
@@ -74,7 +74,7 @@ pub(super) unsafe fn render(key: isize, m: [i32; 4], hwnd: HWND, apps: &[(HICON,
         let mut x = sc(PAD);
         for (ic, front) in apps {
             if !ic.is_null() {
-                mac::draw_icon(dc, *ic, x as f32, sc(TOP) as f32, sc(ICON) as f32, 0.0);
+                mac::draw_app(dc, *ic, x as f32, sc(TOP) as f32, sc(ICON) as f32, sc(ICON) as f32, 0.0);
             }
             if *front {
                 let d = sc(5) as f32 / 2.0;

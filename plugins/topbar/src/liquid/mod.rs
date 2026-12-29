@@ -39,6 +39,9 @@ pub(crate) enum Mat {
 }
 
 
+/// The solid pixels of a row, from and to, in each of the two pieces a surface may have; an empty one at the row's end.
+type Solid = [(i32, i32); 2];
+
 mod capture;
 mod fade;
 mod gpu;
@@ -48,6 +51,8 @@ mod tilt_fill;
 mod veil;
 #[cfg(test)]
 mod liquid_tests;
+#[cfg(test)]
+pub(crate) use liquid_tests::sample;
 
 /// Optional output path for saving the rendered surface frame (`--picture`).
 pub(crate) static PICTURE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
@@ -67,7 +72,7 @@ pub(super) fn wanted() -> bool {
     winrust_common::style::lend(None, enabled) || crate::style().glass() && unsafe { crate::second::any_liquid() }
 }
 
-pub(crate) use capture::{aside, forget, home, note, refresh};
+pub(crate) use capture::{aside, behind, forget, home, note, refresh};
 pub(crate) use gpu::{ready, stop, sync_gpu, warm};
 pub(crate) use strip::repaint_strip;
 pub(crate) use surface::{base, finish, present};

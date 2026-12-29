@@ -117,7 +117,7 @@ unsafe fn glass_bar(hwnd: HWND, content: impl FnOnce(HDC, RECT, [HFONT; 4])) {
         std::slice::from_raw_parts_mut(bits, (w * h) as usize).fill(0);
         let _frame = liquid::frame(dc, bits, w, h);
         liquid::home(super::dock_anim::home_pos(hwnd));
-        liquid::base(hwnd, bits, w, h, mac::radius(h), liquid::Mat::Bar, true);
+        liquid::base(hwnd, bits, w, h, mac::radius(h), mac::split(w), liquid::Mat::Bar, true);
         liquid::home(None);
         SetBkMode(dc, TRANSPARENT as i32);
         let fonts = bar_fonts();

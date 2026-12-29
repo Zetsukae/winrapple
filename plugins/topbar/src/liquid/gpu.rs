@@ -7,8 +7,8 @@ pub(super) struct Job {
     pub(super) h: u32,
     pub(super) ppp: f32,
     pub(super) bg: Vec<u8>,
-    /// The glass, in pixels of the frame: x, y, width, height, corner radius.
-    pub(super) shape: [f32; 5],
+    /// The pieces of glass, in pixels of the frame: x, y, width, height, corner radius. A width of 0: none.
+    pub(super) shapes: [[f32; 5]; 2],
     pub(super) mat: Mat,
     pub(super) tint: f32,
     pub(super) clarity: f32,
@@ -69,7 +69,7 @@ pub(crate) fn warm() {
         HAD_GPU.store(true, Relaxed);
         reset.1 = true;
         hl.set_full_redraw(true);
-        let mut scene = Scene { img: None, next: None, shape: [0.0; 5], mat: Mat::Panel, tint: 0.3, clarity: 0.4, light: true };
+        let mut scene = Scene { img: None, next: None, shapes: [[0.0; 5]; 2], mat: Mat::Panel, tint: 0.3, clarity: 0.4, light: true };
         // one frame first: shaders and pipelines are built before the first surface needs them
         hl.step(&mut scene, 1.0 / 60.0, &[]);
         if hl.is_lost() {
@@ -119,7 +119,7 @@ pub(crate) fn warm() {
             }
             hl.resize(job.w, job.h, job.ppp);
             scene.next = Some((job.w, job.h, job.bg));
-            scene.shape = job.shape;
+            scene.shapes = job.shapes;
             scene.mat = job.mat;
             scene.tint = job.tint;
             scene.clarity = job.clarity;
@@ -236,7 +236,7 @@ pub(super) fn miss_action(miss: GpuMiss, prev_fails: u32, worker_ready: bool, vi
 struct Scene {
     img: Option<ImageId>,
     next: Option<(u32, u32, Vec<u8>)>,
-    shape: [f32; 5],
+    shapes: [[f32; 5]; 2],
     mat: Mat,
     tint: f32,
     clarity: f32,
@@ -262,10 +262,6 @@ impl App for Scene {
             ctx.background().image(s, 0.0, id, whole, Color::WHITE);
         }
         let ppp = ctx.pixels_per_point;
-        let [x, y, w, h, r] = self.shape;
-        if w <= 0.0 || h <= 0.0 {
-            return;
-        }
         // rust-glass's own materials, as its author tuned them: the bar is its REGULAR glass, moving towards its
         // CLEAR glass as the clarity setting rises; panels are its THICK glass. Only what would be drawn outside
         // the shape is switched off (the window is exactly the shape: a shadow or a spill would be cut off square).
@@ -294,7 +290,11 @@ impl App for Scene {
         };
         m.shadow = 0.0;
         m.light_spill = 0.0;
-        Panel::new("surface", rect(x / ppp, y / ppp, w / ppp, h / ppp)).corner(Corner::Radius(r / ppp)).material(m).padding(0.0).show(ctx, |_| {});
+        for (name, [x, y, w, h, r]) in ["surface", "second"].into_iter().zip(self.shapes) {
+            if w > 0.0 && h > 0.0 {
+                Panel::new(name, rect(x / ppp, y / ppp, w / ppp, h / ppp)).corner(Corner::Radius(r / ppp)).material(m).padding(0.0).show(ctx, |_| {});
+            }
+        }
     }
 }
 

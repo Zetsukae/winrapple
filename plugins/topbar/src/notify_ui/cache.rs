@@ -14,6 +14,7 @@ pub(super) struct CardCacheKey {
     hot: Option<CardAction>,
     pressed: Option<CardAction>,
     expanded: bool,
+    hovered: bool,
     copied: bool,
     has_bmp: bool,
     video: bool,
@@ -51,7 +52,7 @@ impl CardCacheKey {
         let (copied, has_bmp, video) = source_flags(&c.source);
         Self {
             uid: c.uid, tw, th, scale_k: (scale.max(0.5) * 100.0).round() as i32,
-            hot: item.hot, pressed: item.pressed, expanded: c.expanded, copied, has_bmp, video,
+            hot: item.hot, pressed: item.pressed, expanded: c.expanded, hovered: c.hovered, copied, has_bmp, video,
             thumb: item.thumb.map_or(0, |h| h as usize), icon: item.app_icon.map_or(0, |h| h as usize),
             bg: theme.bg, line: theme.line, hover: theme.hover, accent: theme.accent, on_accent: theme.on_accent,
             text: theme.text, dim: theme.dim, square: theme.square, light: theme.light, opacity: theme.opacity, glows: theme.glows,
@@ -65,7 +66,7 @@ impl CardCacheKey {
         let (copied, has_bmp, video) = source_flags(&c.source);
         self.uid == c.uid && self.tw == tw && self.th == th && self.scale_k == (scale.max(0.5) * 100.0).round() as i32
             && self.hot == item.hot && self.pressed == item.pressed && self.expanded == c.expanded
-            && self.copied == copied && self.has_bmp == has_bmp && self.video == video
+            && self.hovered == c.hovered && self.copied == copied && self.has_bmp == has_bmp && self.video == video
             && self.thumb == item.thumb.map_or(0, |h| h as usize) && self.icon == item.app_icon.map_or(0, |h| h as usize)
             && self.bg == theme.bg && self.line == theme.line && self.hover == theme.hover && self.accent == theme.accent
             && self.on_accent == theme.on_accent && self.text == theme.text && self.dim == theme.dim

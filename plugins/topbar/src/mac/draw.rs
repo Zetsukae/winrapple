@@ -58,13 +58,13 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     // the apps: the one under the pointer grows a little, a dot stands under each running one
     let a0 = apps_x0();
-    let apps_limit = (l.apps.0 - divider_room()).max(a0);
+    let apps_limit = (l.apps.0 - split_room()).max(a0);
     let app_rest = if l.bw >= cell() {
         rest
     } else {
         let air = (sc(12) as f32 * l.bw as f32 / cell().max(1) as f32).round().clamp(sc(4) as f32, sc(12) as f32);
         rest.min((l.bw as f32 - air).max(sc(10) as f32))
-    };
+    } * 0.93; // a tile fills its whole square: a little air around it
     let saved = SaveDC(dc);
     IntersectClipRect(dc, a0, 0, apps_limit, h);
     BTNS.with_borrow(|btns| {
@@ -89,7 +89,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let ic = if ic.is_null() { b.wins.first().map_or(ic, |&w| icon_of(w)) } else { ic };
             let ic = second::icon_for(b, ic);
             if !ic.is_null() {
-                draw_icon(dc, ic, (cx - s / 2.0).round(), ((h as f32 - s) / 2.0 - sc(1) as f32 - lift).round(), s, tp);
+                draw_app(dc, ic, (cx - s / 2.0).round(), ((h as f32 - s) / 2.0 - sc(1) as f32 - lift).round(), s, app_rest, tp);
                 progress::paint(dc, (cx - s / 2.0).round() as i32, ((h as f32 - s) / 2.0 - sc(1) as f32 - lift).round() as i32, s as i32, &b.wins, true);
             }
             if !b.wins.is_empty() && i18n::style::glass_cfg().dots {
@@ -101,8 +101,6 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         }
     });
     RestoreDC(dc, saved);
-    let apps_right = if n > 1 { (a0 + (n - 1) * l.bw).min(apps_limit) } else { a0 - divider_room() };
-    if crate::opt(crate::Opt::NoTrayLine) == 0 { divider(dc, apps_right + divider_room() / 2, h); }
 
     drop(_a);
     let _r = liquid::Span::new("    right");

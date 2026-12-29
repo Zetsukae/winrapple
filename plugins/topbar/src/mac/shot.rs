@@ -1,6 +1,6 @@
 //! A picture of the dock with sample apps, painted into a file: nothing of the bar starts and the taskbar stays.
 //!   WINRUST_APPEARANCE=light|dark DOCK_SHOT=out.bmp DOCK_ICONS=a.exe;b.exe cargo test -p topbar dock_picture -- --ignored
-//! The glass is only hinted at (a flat tint over a gradient); the real one bends the screen behind it.
+//! The glass is the real one over a drawn wallpaper; without a GPU it is only hinted at (a flat tint).
 use super::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::PrivateExtractIconsW;
 
@@ -19,7 +19,7 @@ fn dock_picture() {
         inp.GdiplusVersion = 1;
         assert_eq!(crate::GdiplusStartup(&mut tok, &inp, null_mut()), 0);
         crate::SCALE.set(2.0);
-        let size = icon_load_px();
+        let size = 256.min(2 * icon_load_px());
         let icon = |path: &str| {
             let (mut name, mut ic, mut id) = ([0u16; 260], null_mut(), 0u32);
             for (to, c) in name.iter_mut().take(259).zip(path.encode_utf16()) { *to = c; }
@@ -44,14 +44,25 @@ fn dock_picture() {
         let old = SelectObject(dc, bmp);
         let px = std::slice::from_raw_parts_mut(bits, (w * h) as usize);
         let light = style().light();
+        let (left, right) = split(w).unwrap_or((w, w));
+        let wall = |x: i32, y: i32| [(60 + 90 * x / w).clamp(0, 255), 110 + 40 * y / h, (200 - 50 * x / w).clamp(0, 255)].map(|v| (v + if (x + y * 2) / 60 % 2 == 0 { 0 } else { 18 }).clamp(0, 255) as u8);
+        let glass = liquid::sample(w, h, radius(h), split(w).unwrap_or_default(), light, wall);
         // two frames with a wait between them: icons that pop in have to be done
         for _ in 0..12 {
             for (i, p) in px.iter_mut().enumerate() {
                 let (x, y) = (i as i32 % w, i as i32 / w);
-                let wall = [60 + 90 * x / w, 110 + 40 * y / h, 200 - 50 * x / w];
-                let k = if !inside(x, y, w, h, radius(h)) { 0 } else if light { 62 } else { 66 };
-                let glass = if light { 250 } else { 30 };
-                *p = wall.iter().fold(0xFF, |a, c| a << 8 | ((c * (100 - k) + glass * k) / 100) as u32);
+                let back = wall(x, y).map(i32::from);
+                let over = |c: [i32; 3], k: i32| back.iter().zip(c).fold(0xFF, |a, (&w, c)| a << 8 | ((w * (255 - k) + c * k) / 255) as u32);
+                *p = match &glass {
+                    // premultiplied: the wallpaper shows through what is cut away
+                    Some(g) => {
+                        let (g, a) = (g[i], (g[i] >> 24) as i32);
+                        let c = [g >> 16, g >> 8, g].map(|v| (v & 255) as i32);
+                        back.iter().zip(c).fold(0xFF, |s, (&w, c)| s << 8 | (c + w * (255 - a) / 255).min(255) as u32)
+                    }
+                    None if !inside(x, y, left, h, radius(h)) && !inside(x - right, y, w - right, h, radius(h)) => over([0; 3], 0),
+                    None => over([if light { 250 } else { 30 }; 3], 160),
+                };
             }
             let _frame = liquid::frame(dc, bits, w, h);
             SetBkMode(dc, TRANSPARENT as i32);
@@ -66,5 +77,26 @@ fn dock_picture() {
         SelectObject(dc, old);
         DeleteObject(bmp);
         DeleteDC(dc);
+    }
+}
+
+#[test]
+fn the_two_docks_stand_apart_and_hold_their_own_things() {
+    if !mac_dock() {
+        return;
+    }
+    let btn = || Btn { pin: None, wins: vec![], icon: null_mut(), mon: 0, title: String::new() };
+    unsafe {
+        for n in [1, 2, 6, 40] {
+            BTNS.set((0..n).map(|_| btn()).collect());
+            PRIMARY_N.set(n);
+            let w = fitted_w(1920);
+            let (l, (left, right)) = (layout(w), split(w).expect("two docks"));
+            assert_eq!(right - left, split_gap(), "{n} buttons");
+            assert_eq!(l.apps.0 - right, pad());
+            let last = n as i32 - 1;
+            assert!(l.btn_pos(last) + l.btn_width(last) <= left - pad() + 1, "{n} buttons");
+            assert!(w <= 1920 && right < w);
+        }
     }
 }

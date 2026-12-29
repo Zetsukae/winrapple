@@ -107,7 +107,7 @@ pub(super) unsafe fn export_v5_4(dir_s: &str) {
     let _ = std::fs::create_dir_all(dir);
     let discord_ic = make_app_icon((0x58, 0x65, 0xF2), (255, 255, 255));
     let thumb = make_thumb();
-    let inp = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1080], bar: [446, 1016, 1474, 1072], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 28.0 };
+    let inp = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1080], bar: [446, 1016, 1474, 1072], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 28.0, card_r: 14.0 };
     let pair = || vec![
         (ToastCard::new(ToastSource::App { notif_id: 1, aumid: "Discord!App".into() }, "Discord".into(), "Alex in #winrust".into(), "Lagoon 40% opacity synced directly to bar.".into(), "22:18".into(), DEFAULT_TIMEOUT_MS), discord_ic, None),
         (ToastCard::new(ToastSource::ScreenshotAuto { capture_id: 2, copied: true, w: 1920, h: 1080, has_bmp: true }, "Screenshot".into(), "Screenshot copied".into(), "1920 × 1080 · Click to edit".into(), "22:18".into(), SHOT_TIMEOUT_MS), None, thumb),

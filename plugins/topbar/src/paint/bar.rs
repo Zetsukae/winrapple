@@ -30,7 +30,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         let _b = liquid::Span::new("  bar-base");
         // the glass is made for where the bar stands, also while it slides in or out
         liquid::home(mac_dock().then(|| (bar_x_w().0, bar_top())));
-        liquid::base(hwnd, bits, cr.right, h, mac::radius(h), liquid::Mat::Bar, true);
+        liquid::base(hwnd, bits, cr.right, h, mac::radius(h), if mac_dock() { mac::split(cr.right) } else { None }, liquid::Mat::Bar, true);
         liquid::home(None);
     } else {
         // the background (gradient, facets, hairlines) is the same every frame: drawn once per size / style, then copied

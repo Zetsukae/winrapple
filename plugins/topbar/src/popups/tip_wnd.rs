@@ -69,7 +69,7 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
             return 0;
         }
         let old = SelectObject(dc, bmp);
-        liquid::base(hwnd, bits, r.right, r.bottom, sc(9), liquid::Mat::Label, false);
+        liquid::base(hwnd, bits, r.right, r.bottom, sc(9), None, liquid::Mat::Label, false);
         if shot::notice_on() {
             paint_notice_bar(dc, r);
         } else {

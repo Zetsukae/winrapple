@@ -248,7 +248,7 @@ pub(super) unsafe fn paint_vol_osd(hwnd: HWND, wdc: HDC, r: RECT, kind: OsdKind)
         }
         let old = SelectObject(dc, bmp);
         let _frame = liquid::frame(dc, bits, r.right, r.bottom);
-        liquid::base(hwnd, bits, r.right, r.bottom, sc(16), liquid::Mat::Panel, false);
+        liquid::base(hwnd, bits, r.right, r.bottom, sc(16), None, liquid::Mat::Panel, false);
         paint_vol_osd_content(dc, r.right, r.bottom, kind);
         drop(_frame);
         liquid::present(hwnd, dc, bits, r.right, r.bottom);

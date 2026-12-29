@@ -121,7 +121,8 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
     if screen.is_null() { return None; }
     let tc = ThemeColors::from_theme(theme, scale);
     let mix = winrust_common::style::mix;
-    let res = SCRATCH.with_borrow_mut(|sc| {
+    let res = super::frost::with(|frost| SCRATCH.with_borrow_mut(|sc| {
+        let frost = frost.filter(|_| theme.glass);
         let out = RenderScratch::prep_out(&mut sc.out, bw, bh);
         let fonts = RenderScratch::ensure_fonts(&mut sc.fonts, scale);
         for item in items.iter().rev() {
@@ -141,7 +142,7 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
             let (lx, ly) = (sf.x - bounds[0] as f32, sf.y - bounds[1] as f32);
             let (mx0, my0, mx1, my1) = ((lx.floor() as i32 - pad).max(0), (ly.floor() as i32 - pad).max(0), ((lx + sf.w).ceil() as i32 + pad).min(bw), ((ly + sf.h).ceil() as i32 + pad).min(bh));
             let (mw, mh) = ((mx1 - mx0).max(1), (my1 - my0).max(1));
-            let cut_sh = tc.card_a < 235.0;
+            let cut_sh = tc.card_a < 235.0 || frost.is_some();
             draw_shadow_rrect(out, bw, bh, mx0, my0, mw, mh, lx - mx0 as f32 + sf.w * 0.5, ly - my0 as f32 + sf.h * 0.5 + tc.sh_dy, sf.w * 0.5, sf.h * 0.5, r_corner, tc.sh_reach, tc.inv_reach, tc.inv_tight, tc.sh_strength * op, cut_sh, tc.sh_dy);
             let (Some(mask_dib), Some(inner_dib)) = (RenderScratch::ensure_dib(&mut sc.mask_dib, screen, mw, mh), RenderScratch::ensure_dib(&mut sc.inner_dib, screen, mw, mh)) else { continue };
             let (rx, ry, d) = (lx - mx0 as f32, ly - my0 as f32, (r_corner * 2.0).max(0.5));
@@ -150,12 +151,12 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
             let (mask_px, inner_px) = (mask_dib.slice(), inner_dib.slice());
             let cr = content_rect_for_frame(sf, item.anchor, item.target);
             let (cox, coy, ca) = (cr[0] - bounds[0] - mx0, cr[1] - bounds[1] - my0, (item.frame.content_alpha.clamp(0.0, 1.0) * op * 255.0).round() as u32);
-            let (a_surf, focus_c, inv_sf_w, inv_sf_h) = ((tc.card_a * op).round().clamp(0.0, 255.0) as u32, rgb_of(theme.accent), 1.0 / sf.w.max(1.0), 1.0 / sf.h.max(1.0));
+            let (a_surf, focus_c, inv_sf_w, inv_sf_h) = ((if frost.is_some() { 255.0 } else { tc.card_a } * op).round().clamp(0.0, 255.0) as u32, rgb_of(theme.accent), 1.0 / sf.w.max(1.0), 1.0 / sf.h.max(1.0));
             let (x0, y0, x1, y1) = (mx0.max(0), my0.max(0), (mx0 + mw).min(bw), (my0 + mh).min(bh));
             for y in y0..y1 {
                 let sy = y - my0;
                 let v_norm = ((sy as f32 - ry) * inv_sf_h).clamp(0.0, 1.0);
-                let border_c = if item.focused { focus_c } else { lerp_rgb(tc.rim_top, tc.rim_bot, v_norm) };
+                let border_c = if item.focused { focus_c } else if frost.is_some() && !theme.light { lerp_rgb(0x7C7C84, 0x4C4C54, v_norm) } else { lerp_rgb(tc.rim_top, tc.rim_bot, v_norm) };
                 let (bc_r, bc_g, bc_b) = ((border_c >> 16) & 255, (border_c >> 8) & 255, border_c & 255);
                 let (cy, mrow, drow) = (sy - coy, (sy * mw) as usize, (y * bw) as usize);
                 let cy_ok = cy >= 0 && cy < th;
@@ -167,7 +168,11 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
                     let inn = ((inner_px[idx] >> 8) & 255) as i32;
                     let mut surf_rgb = match tc.glows {
                         Some(gl) => eval_glow_rgb(tc.bg_rgb, gl, ((sx as f32 - rx) * inv_sf_w).clamp(0.0, 1.0), v_norm, sf.w, sf.h),
-                        None => tc.bg_rgb,
+                        None => match frost {
+                            // the blurred screen under a veil of the card's colour
+                            Some(f) => { let c = f.at(bounds[0] + x, bounds[1] + y); let v = |k: u32| lerp_ch((c >> k) & 255, (tc.bg_rgb >> k) & 255, if theme.light { 178 } else { 166 }); v(16) << 16 | v(8) << 8 | v(0) }
+                            None => tc.bg_rgb,
+                        },
                     };
                     let rim_k = (m as i32 - inn).clamp(0, 255);
                     if rim_k > 0 {
@@ -187,6 +192,9 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
                     let di = drow + x as usize;
                     out[di] = over_pixel(out[di], px);
                 }
+            }
+            if item.measure.apple.is_some() && item.card.hovered && !item.card.leaving {
+                super::apple::draw_close(out, bw, bh, (bounds[0], bounds[1]), cr, theme, item.hot == Some(CardAction::Dismiss), scale);
             }
         }
         if let Some((chip_r, clear_r, count, clear_hot)) = chip {
@@ -233,7 +241,7 @@ pub(crate) unsafe fn with_stack_rgba<R>(theme: &CardTheme, scale: f32, items: &[
             }
         }
         consume(out, bw, bh)
-    });
+    }));
     ReleaseDC(null_mut(), screen);
     Some(res)
 }

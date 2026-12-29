@@ -32,7 +32,7 @@ fn anchor_side(mode: PresentMode, edge: BarEdge, side: NotifySide, scale: f32, b
         BarEdge::Left => ([60, 0, 1920, 1080], [0, 0, 56, 1080]),
         BarEdge::Right => ([0, 0, 1860, 1080], [1864, 0, 1920, 1080]),
     };
-    AnchorInput { mon, work, bar, bar_visible, edge, mode, side, scale, square: false, dock_r: 28.0 * scale }
+    AnchorInput { mon, work, bar, bar_visible, edge, mode, side, scale, square: false, dock_r: 28.0 * scale, card_r: 14.0 }
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn standard_mode_honors_left_and_right_across_edges_multimon_and_dpi() {
         let mon = [-2560, -200, 0, 1240];
         let work = [-2560, -200, 0, 1240 - s(48, scale)];
         for side in [NotifySide::Left, NotifySide::Right] {
-            let inp = AnchorInput { mon, work, bar: [-2560, work[3], 0, 1240], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Standard, side, scale, square: false, dock_r: 0.0 };
+            let inp = AnchorInput { mon, work, bar: [-2560, work[3], 0, 1240], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Standard, side, scale, square: false, dock_r: 0.0, card_r: 14.0 };
             let lay = stack_rects(&inp, &[s(96, scale)], 0);
             assert!(lay.bounds[0] >= mon[0] && lay.bounds[2] <= mon[2], "stays on negative-origin monitor at {scale}");
             assert!(lay.bounds[1] >= mon[1] && lay.bounds[3] <= mon[3]);
@@ -186,8 +186,7 @@ fn long_dock_falls_back_above_endpoint_and_stays_inside_monitor() {
         side: NotifySide::Right,
         scale: 1.5, // mixed-DPI secondary monitor
         square: false,
-        dock_r: 28.0,
-    };
+        dock_r: 28.0, card_r: 14.0 };
     let lay = stack_rects(&long_dock, &[168], 0);
     let c = lay.cards[0];
     assert!(c.fallback_stacked);
@@ -673,7 +672,7 @@ fn leaving_cards_reserve_stack_height_to_prevent_overlap_during_promotion() {
     // Once the leaving card finishes exiting, active (140 px) + pending (150 px) + gap (10 px) = 300 px <= 382 px fit cleanly.
     let after_exit = [(140, false), (150, false)];
     assert_eq!(fit_active_with_leaving(work, &after_exit, 1.0, false), 2);
-    let inp = AnchorInput { mon: [0, 0, 1280, 450], work, bar: [340, 410, 940, 446], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 18.0 };
+    let inp = AnchorInput { mon: [0, 0, 1280, 450], work, bar: [340, 410, 940, 446], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 18.0, card_r: 14.0 };
     let lay = stack_rects(&inp, &[140, 150], 0);
     assert!(lay.cards[1].target[3] <= lay.cards[0].target[1], "zero overlap after promotion");
 }

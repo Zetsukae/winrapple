@@ -171,7 +171,7 @@ pub(crate) unsafe fn export_v5(out_arg: &str) {
     gin.GdiplusVersion = 1;
     let _ = GdiplusStartup(&mut tok, &gin, null_mut());
     let (discord_ic, mail_ic, thumb) = (make_app_icon((88, 101, 242), (255, 255, 255)), make_app_icon((14, 165, 233), (255, 255, 255)), make_thumb());
-    let right_bar = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [600, 1016, 1320, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 26.0 };
+    let right_bar = AnchorInput { mon: [0, 0, 1920, 1080], work: [0, 0, 1920, 1032], bar: [600, 1016, 1320, 1068], bar_visible: true, edge: BarEdge::Bottom, mode: PresentMode::Floating, side: NotifySide::Right, scale: 1.0, square: false, dock_r: 26.0, card_r: 14.0 };
     let left_bar = AnchorInput { side: NotifySide::Left, ..right_bar };
     let right_bounds = [1260, 420, 1740, 1080];
     let left_bounds = [180, 420, 660, 1080];

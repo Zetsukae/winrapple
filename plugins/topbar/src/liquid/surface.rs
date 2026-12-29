@@ -7,9 +7,10 @@ use super::gpu::{FAILS, GpuMiss, Job, PAUSED, READY, STATE, TX, invalidate_if_vi
 use super::tilt_fill::{TILT, show_tilted};
 
 /// Fills the frame of a surface (`bits`: `w` x `h` BGRA pixels) with its glass: the whole client area is one shape
-/// with corners of `radius` px. `live`: the surface stays on screen (the dock, its notch), so its screen copy is taken
+/// with corners of `radius` px, or two with nothing between the columns of `gap`. `live`: the surface stays on screen (the dock, its notch), so its screen copy is taken
 /// again after `refresh`. The dock's copy spans the screen's width: its width changes.
-pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i32, mat: Mat, live: bool) {
+pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i32, gap: Option<(i32, i32)>, mat: Mat, live: bool) {
+    let gap = gap.filter(|g| 0 < g.0 && g.0 < g.1 && g.1 < w).unwrap_or_default();
     if bits.is_null() || w <= 0 || h <= 0 {
         return;
     }
@@ -62,7 +63,7 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
     CACHE.with_borrow_mut(|c| {
         let e = c.entry(id).or_default();
         e.live = live;
-        let key = Key { serial: if use_gpu { e.serial } else { 0 }, x: scene.left, y: scene.top, w, h, radius, mat: mat as u8, tint: cfg.tint, clarity: cfg.clarity, light, gpu: use_gpu };
+        let key = Key { serial: if use_gpu { e.serial } else { 0 }, x: scene.left, y: scene.top, w, h, radius, gap, mat: mat as u8, tint: cfg.tint, clarity: cfg.clarity, light, gpu: use_gpu };
         if e.key != key || e.baked.len() != frame.len() {
             let t0 = std::time::Instant::now();
             let (sw, sh) = (w + 2 * m, h + 2 * m);
@@ -115,7 +116,9 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
                 }
                 let k = 1.0 / f as f32;
                 let (reply, got) = sync_channel(1);
-                let job = Job { hwnd: id, w: lw as u32, h: lh as u32, ppp: crate::SCALE.get().max(0.5) * k, bg, shape: [m as f32 * k, m as f32 * k, w as f32 * k, h as f32 * k, radius as f32 * k], mat, tint: cfg.tint as f32 / 100.0, clarity: cfg.clarity as f32 / 100.0, light };
+                let piece = |a: i32, b: i32| [(m + a) as f32 * k, m as f32 * k, (b - a) as f32 * k, h as f32 * k, radius as f32 * k];
+                let shapes = if gap.1 > 0 { [piece(0, gap.0), piece(gap.1, w)] } else { [piece(0, w), [0.0; 5]] };
+                let job = Job { hwnd: id, w: lw as u32, h: lh as u32, ppp: crate::SCALE.get().max(0.5) * k, bg, shapes, mat, tint: cfg.tint as f32 / 100.0, clarity: cfg.clarity as f32 / 100.0, light };
                 asked = match TX.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                     Some(t) => match t.try_send((job, reply)) {
                         Ok(()) => Some((key, got, t0)),
@@ -185,7 +188,7 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
                     }
                 }
             }
-            e.spans = cut(&mut baked, w, h, radius);
+            e.spans = cut(&mut baked, w, h, radius, gap);
             // on screen with glass of this size: the frame goes over to the new glass (see `fade_frame`)
             let old = std::mem::replace(&mut e.baked, baked);
             if e.shown && e.was.is_empty() && old.len() == e.last.len() && old.len() == frame.len() {
@@ -214,13 +217,14 @@ pub(crate) unsafe fn finish(hwnd: HWND, bits: *mut u32, w: i32, h: i32) {
         let e = c.entry(hwnd as isize).or_default();
         if e.baked.len() == frame.len() && e.spans.len() == h as usize {
             for y in 0..h as usize {
-                let (a, b) = e.spans[y];
+                let [(a, b), (c, d)] = e.spans[y].map(|(a, b)| (a as usize, b as usize));
                 let row = &mut frame[y * w as usize..(y + 1) * w as usize];
                 let cut = &e.baked[y * w as usize..(y + 1) * w as usize];
-                row[..a as usize].copy_from_slice(&cut[..a as usize]);
-                row[b as usize..].copy_from_slice(&cut[b as usize..]);
-                for p in &mut row[a as usize..b as usize] {
-                    *p |= 0xFF00_0000;
+                for r in [0..a, b..c, d..w as usize] {
+                    row[r.clone()].copy_from_slice(&cut[r]);
+                }
+                for r in [a..b, c..d] {
+                    row[r].iter_mut().for_each(|p| *p |= 0xFF00_0000);
                 }
             }
         } else {

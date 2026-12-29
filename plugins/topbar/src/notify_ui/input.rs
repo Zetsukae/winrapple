@@ -5,7 +5,7 @@ use super::anim::ShapeFrame;
 use super::measure::{btn_origin_x, card_button_rects, est_btn_widths};
 use super::model::{CardAction, ToastSource, actions_for};
 use super::place::content_rect_for_frame;
-use super::wnd::{COUNT_TIMER, FRAME_TIMER, HOST, tick_and_render};
+use super::wnd::{COUNT_TIMER, FRAME_TIMER, FROST_TIMER, HOST, tick_and_render};
 use std::time::Instant;
 
 /// Minimum content alpha before pointer clicks may activate a card or its buttons.
@@ -101,7 +101,13 @@ unsafe fn hit_test(sx: i32, sy: i32) -> (Option<u64>, Option<(u64, CardAction)>,
                 Some((_, m)) => (m.btn_x, &m.btn_widths),
                 None => { fallback = est_btn_widths(c, &actions_for(c), scale); (btn_origin_x(c.source.is_screenshot(), scale), &fallback) }
             };
-            if let Some(btn) = hit_test_card(frame, c.leaving, slot.anchor, slot.target, sx, sy, bx, bw, scale) {
+            let apple = h.measures.get(&c.uid).map(|(_, m)| m).filter(|m| m.apple.is_some());
+            let on = match apple {
+                Some(m) if !c.leaving && frame.content_alpha >= ACTIONABLE_ALPHA => super::apple::hit(c, m, content_rect_for_frame(frame.shape, slot.anchor, slot.target), sx, sy, scale),
+                Some(_) => None,
+                None => hit_test_card(frame, c.leaving, slot.anchor, slot.target, sx, sy, bx, bw, scale),
+            };
+            if let Some(btn) = on {
                 return (Some(c.uid), btn.map(|a| (c.uid, a)), false);
             }
         }
@@ -180,7 +186,13 @@ unsafe fn actionable_card_at(sx: i32, sy: i32) -> Option<(u64, Option<CardAction
                 Some((_, m)) => (m.btn_x, &m.btn_widths),
                 None => { fallback = est_btn_widths(c, &actions_for(c), scale); (btn_origin_x(c.source.is_screenshot(), scale), &fallback) }
             };
-            if let Some(btn) = hit_test_card(frame, c.leaving, slot.anchor, slot.target, sx, sy, bx, bw, scale) {
+            let apple = h.measures.get(&c.uid).map(|(_, m)| m).filter(|m| m.apple.is_some());
+            let on = match apple {
+                Some(m) if !c.leaving && frame.content_alpha >= ACTIONABLE_ALPHA => super::apple::hit(c, m, content_rect_for_frame(frame.shape, slot.anchor, slot.target), sx, sy, scale),
+                Some(_) => None,
+                None => hit_test_card(frame, c.leaving, slot.anchor, slot.target, sx, sy, bx, bw, scale),
+            };
+            if let Some(btn) = on {
                 return Some((c.uid, btn));
             }
         }
@@ -266,6 +278,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             0
         }
         WM_TIMER if wp == FRAME_TIMER => { tick_and_render(hwnd); 0 }
+        WM_TIMER if wp == FROST_TIMER => { super::wnd::frost_again(hwnd); 0 }
         WM_TIMER if wp == COUNT_TIMER => {
             tick_and_render(hwnd);
             0

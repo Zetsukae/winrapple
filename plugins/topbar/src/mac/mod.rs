@@ -1,6 +1,6 @@
-// The macOS style: one slim bar of Liquid Glass (liquid.rs) as wide as what is on it. Left to right: Start, a search
-// button, the apps (a small dot under each running one), the tray and status
-// icons, and the time and date on one line. No rim, no shadow: an app's icon grows a little under the pointer, the
+// The macOS style: two slim docks of Liquid Glass (liquid.rs) side by side, as wide as what is on them: Start (and search,
+// when it is switched on) with the apps, a small dot under each running one; then the tray and status icons with the time
+// and date on one line. Both are one window with nothing between them (`split`). No rim, no shadow: an app's icon grows a little under the pointer, the
 // other pieces light a tile. App icons are scaled smoothly from hi-res sources by GDI+.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
@@ -15,6 +15,7 @@ mod corner;
 mod draw;
 mod icons;
 mod labels;
+mod plate;
 mod shapes;
 #[cfg(test)]
 mod shot;
@@ -26,7 +27,7 @@ pub(crate) use corner::{corner_hide, corner_place, covered, fit_app, floats};
 #[cfg(test)]
 pub(crate) use corner::corner_wanted;
 pub(crate) use draw::paint;
-pub(crate) use icons::{canvas, draw_icon, draw_icon_temp, draw_tray_icon, forget_icons, forget_tray_icons};
+pub(crate) use icons::{app_tile, canvas, draw_app, draw_icon, draw_icon_temp, draw_tray_icon, forget_icons, forget_tray_icons};
 pub(crate) use labels::{app_name, clock_line, label, real_name};
 pub(crate) use shapes::{field, fill_round, hair, wash};
 pub(crate) use system::{dib, draw_avatar, power_with_update, radius, update_waits, user_name, welcome};
@@ -202,7 +203,7 @@ pub(crate) fn cell() -> i32 {
 
 /// The size app icons are loaded at.
 pub(crate) fn icon_load_px() -> i32 {
-    icon_rest().round() as i32 // drawn at this size: no scaling
+    (icon_rest() * 2.0).round() as i32 // twice what is drawn: its tile (plate.rs) is made from it
 }
 
 /// Start's cell: none on another monitor's dock that leaves Start out.
@@ -211,6 +212,31 @@ pub(crate) fn start_w() -> i32 { if second::hides().start { 0 } else { cell() } 
 /// The air a divider stands in.
 pub(crate) fn divider_room() -> i32 {
     sc(29)
+}
+
+/// The empty screen between the two docks.
+fn split_gap() -> i32 {
+    sc(10)
+}
+
+/// From the last app to the first thing of the right dock: the end of one dock, the gap and the start of the other.
+pub(crate) fn split_room() -> i32 {
+    2 * pad() + split_gap()
+}
+
+/// Where the first dock ends and the second begins, px from the window's left edge. None while one of them would be empty.
+pub(crate) unsafe fn split(w: i32) -> Option<(i32, i32)> {
+    let l = layout(w);
+    let right = l.apps.0 - pad();
+    // narrowed cells leave a few px over: they stay glass
+    let left = if l.bw < cell() { right - split_gap() } else { (apps_right(&l) + pad()).min(right - split_gap()) };
+    (left > 2 * pad() && w - right > 2 * pad()).then_some((left, right))
+}
+
+/// Where the last app ends, or what stands before the apps when there are none.
+fn apps_right(l: &Layout) -> i32 {
+    let (n, a0) = (primary_n() as i32, apps_x0());
+    if n > 1 { (a0 + (n - 1) * l.bw).min((l.apps.0 - split_room()).max(a0)) } else { apps_end(n) }
 }
 
 /// The air between the pieces of the right group (tray, status, clock).
@@ -264,7 +290,7 @@ thread_local! {
 
 /// Where the apps end (`n`: buttons on the bar, Start included).
 fn apps_end(n: i32) -> i32 {
-    if n > 1 { apps_x0() + (n - 1) * cell() } else { apps_x0() - divider_room() }
+    if n > 1 { apps_x0() + (n - 1) * cell() } else { let (tx, tw) = taskview(); tx + tw }
 }
 
 /// The width the bar wants: everything on it, and no more.
@@ -275,7 +301,7 @@ unsafe fn target_w() -> i32 {
 /// The same on a monitor `room` px wide, for the buttons in effect.
 pub(crate) unsafe fn fitted_w(room: i32) -> i32 {
     let (big, l) = (100_000, layout(100_000));
-    let w = apps_end(primary_n() as i32) + divider_room() + (big - l.apps.0);
+    let w = apps_end(primary_n() as i32) + split_room() + (big - l.apps.0);
     w.min(room - sc(16))
 }
 

@@ -12,12 +12,14 @@ use super::*;
 pub(crate) mod anim;
 mod api;
 pub(crate) mod app_icon;
+mod apple;
 mod cache;
 mod card;
 pub(crate) mod draw;
 pub(crate) mod icons;
 pub(crate) mod liquid;
 mod liquid_draw;
+mod frost;
 mod input;
 pub(crate) mod measure;
 pub(crate) mod model;
@@ -36,6 +38,8 @@ mod preview_v5;
 mod preview_bench;
 #[cfg(feature = "notify-preview")]
 mod preview_v5_4;
+#[cfg(test)]
+mod card_shot;
 mod wnd;
 mod wnd_sync;
 

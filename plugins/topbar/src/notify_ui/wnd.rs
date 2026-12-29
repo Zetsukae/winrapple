@@ -15,6 +15,7 @@ use std::time::Instant;
 
 pub(super) const FRAME_TIMER: usize = 1; // DwmFlush-paced one-shot while springs/fades move
 pub(super) const COUNT_TIMER: usize = 2; // Event-driven one-shot expiry timer (0 repaints while idle)
+pub(super) const FROST_TIMER: usize = 3; // the blurred screen behind the cards is copied again (Apple look)
 const CLASS: &str = "topbar_notify";
 
 pub(super) struct PresentDib {
@@ -130,7 +131,21 @@ unsafe fn current_anchor() -> AnchorInput {
     let bh = (br.bottom - br.top).max(0);
     let square = style().square();
     let dock_r = if square { 0.0 } else if mac_dock() { mac::radius(bh) as f32 } else if i18n::win11() { (8.0 * scale).min(bh as f32 * 0.5) } else { bh as f32 * 0.5 };
-    AnchorInput { mon, work, bar: [br.left, br.top, br.right, br.bottom], bar_visible, edge, mode, side: notify_side_from_opt(opt(Opt::NotifySide)), scale, square, dock_r }
+    let input = AnchorInput { mon, work, bar: [br.left, br.top, br.right, br.bottom], bar_visible, edge, mode, side: notify_side_from_opt(opt(Opt::NotifySide)), scale, square, dock_r, card_r: 14.0 };
+    if mac() { input.at_top_corner(super::apple::ROUND) } else { input }
+}
+
+/// The strip of the screen the cards can stand on.
+fn frost_area(a: &AnchorInput) -> [i32; 4] {
+    let w = card_width(a.work[2] - a.work[0], a.scale) + super::place::s(40, a.scale);
+    let (x0, x1) = if a.side == super::place::NotifySide::Right { (a.work[2] - w, a.work[2]) } else { (a.work[0], a.work[0] + w) };
+    [x0.max(a.work[0]), a.work[1], x1.min(a.work[2]), a.work[3].min(a.work[1] + super::place::s(640, a.scale))]
+}
+
+pub(super) unsafe fn frost_again(hwnd: HWND) {
+    if HOST.with_borrow(|h| h.shown) && mac() {
+        super::frost::again(hwnd, frost_area(&current_anchor()));
+    }
 }
 
 pub(super) unsafe fn free_card(card: ToastCard) {
@@ -243,10 +258,16 @@ pub(super) unsafe fn tick_and_render(hwnd: HWND) {
     if empty {
         KillTimer(hwnd, FRAME_TIMER);
         KillTimer(hwnd, COUNT_TIMER);
+        KillTimer(hwnd, FROST_TIMER);
         ShowWindow(hwnd, SW_HIDE);
+        super::frost::set(None);
         return HOST.with_borrow_mut(|h| { h.shown = false; h.present = None; });
     }
     let theme = CardTheme::live();
+    if mac() && !HOST.with_borrow(|h| h.shown) {
+        super::frost::begin(hwnd, frost_area(&anchor));
+        SetTimer(hwnd, FROST_TIMER, super::frost::EVERY_MS, None);
+    }
     if let Some((br, pose)) = cap_only {
         let cb = LiquidGeom::cap_only_bounds(br, pose, anchor.scale, anchor.mon);
         with_cap_recoil(&theme, anchor.scale, br, pose, cb, |px, w, h| present_rgba(hwnd, px, w, h, cb[0], cb[1]));
