@@ -49,7 +49,11 @@ fn theme_for(p: &Pal, card: u32, square: bool) -> Theme {
 }
 
 pub(crate) fn theme() -> Theme {
-    theme_for(winrust_common::style::pal(), winrust_common::style::card(), winrust_common::style::style().square())
+    let mut t = theme_for(winrust_common::style::pal(), winrust_common::style::card(), winrust_common::style::style().square());
+    if winrust_common::style::apple() && winrust_common::motion::held() {
+        t.hover = winrust_common::motion::pressed(t.hover, 1.0); // what is under the pointer is held
+    }
+    t
 }
 
 pub(super) unsafe fn shape(dc: HDC, r: RECT, color: u32, d: i32) {
@@ -90,7 +94,9 @@ pub(super) unsafe fn text(dc: HDC, font: isize, s: &str, r: RECT, color: u32, fl
     SetTextColor(dc, color);
     SetBkMode(dc, TRANSPARENT as i32);
     let mut rr = r;
-    DrawTextW(dc, wide(s).as_ptr(), -1, &mut rr, flags | DT_NOPREFIX);
+    if !winrust_common::dwrite::draw_semibold(dc, s, r, color, flags | DT_NOPREFIX) {
+        DrawTextW(dc, wide(s).as_ptr(), -1, &mut rr, flags | DT_NOPREFIX);
+    }
     SelectObject(dc, old);
 }
 

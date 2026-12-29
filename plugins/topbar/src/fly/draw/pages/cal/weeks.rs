@@ -68,7 +68,7 @@ pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32
             }
             if (date.0, date.1) != (y, m) {
                 // a day of the month before or after; the one just left fades to grey
-                let ink = if today { p.bg } else if (date.0, date.1) == go.was { mix(grey, p.text, 1.0 - go.lit) } else { grey };
+                let ink = if today { winrust_common::style::on_accent() } else if (date.0, date.1) == go.was { mix(grey, p.text, 1.0 - go.lit) } else { grey };
                 label(dc, &date.2.to_string(), cell, area, ink);
                 continue;
             }
@@ -77,7 +77,7 @@ pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32
             // the user's own name for the day, else its lunar day
             let small = mark.map(|x| x.label.clone()).filter(|l| !l.is_empty()).or_else(|| lunar_ui.and_then(|tw| lunar_day(y, m, d, tw)));
             let off_day = mark.is_some_and(|x| x.off);
-            let ink = if today { p.bg } else { mix(grey, if off_day { red } else { p.text }, go.lit) };
+            let ink = if today { winrust_common::style::on_accent() } else { mix(grey, if off_day { red } else { p.text }, go.lit) };
             if whole && mark.is_some() && !off_day {
                 // a working day: a short bar above the number
                 let (cx, t) = ((cell.left + cell.right) / 2, cell.top + sc(mz(2)));
@@ -100,7 +100,7 @@ pub(super) unsafe fn paint(dc: HDC, cy: i32, g: &dyn Fn(Act, RECT, u32, u32, i32
                     ((cell.left + cell.right) / 2, cell.bottom - sc(mz(5)))
                 };
                 let dot = sc(mz(2));
-                fill(dc, RECT { left: cx - dot, top: cy_dot - dot, right: cx + dot, bottom: cy_dot + dot }, if today { p.bg } else { p.accent }, 2 * dot);
+                fill(dc, RECT { left: cx - dot, top: cy_dot - dot, right: cx + dot, bottom: cy_dot + dot }, if today { winrust_common::style::on_accent() } else { p.accent }, 2 * dot);
             }
         }
     }

@@ -1,12 +1,16 @@
 //! Rounder windows for the Apple style. Windows has one radius (8 px) and gives a window with a region its old frame, so here
 //! the region cuts the corners, `caption` paints the title bar and `edge` adds the smooth rim, the shadow and the resize grip.
-//! Maximized, snapped and full-screen windows, the other styles, high contrast and Windows 10 keep Windows' own frame.
+//! Maximized and snapped windows keep the title bar and get square corners. Full-screen windows, the other styles, high contrast
+//! and Windows 10 keep Windows' own frame.
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{Foundation::*, Graphics::{Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DwmSetWindowAttribute}, Gdi::*}, System::Threading::GetCurrentThreadId, UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*}};
 
+mod buttons;
 mod caption;
 mod edge;
+
+pub use buttons::{Sign, button_rect, buttons_width, paint_button};
 
 /// The radius of a window's corners, logical px.
 const RADIUS: i32 = 18;
@@ -69,7 +73,6 @@ fn wanted(h: HWND, s: &State) -> bool {
     (s.always || (super::apple() && !super::style().square()))
         && style & WS_CAPTION == WS_CAPTION
         && style & WS_CHILD == 0
-        && unsafe { IsZoomed(h) == 0 && IsWindowArranged(h) == 0 }
         && !super::high_contrast()
 }
 
@@ -77,9 +80,9 @@ fn wanted(h: HWND, s: &State) -> bool {
 #[derive(Clone, Copy)]
 struct Place {
     win: RECT,
-    /// Relative to `win`.
+    /// Relative to `win`. A maximized window hangs over the screen on all sides.
     seen: RECT,
-    /// The title bar's height; 0 when the program draws its own.
+    /// Where the title bar ends; 0 when the program draws its own.
     caption: i32,
     dpi: i32,
 }
@@ -90,7 +93,8 @@ fn place(h: HWND) -> Place {
         GetWindowRect(h, &mut win);
         GetClientRect(h, &mut client);
         ClientToScreen(h, &mut at);
-        let side = (at.x - win.left - 1).max(0);
+        let zoomed = IsZoomed(h) != 0;
+        let side = (at.x - win.left - i32::from(!zoomed)).max(0);
         let (w, hgt) = (win.right - win.left, win.bottom - win.top);
         let mut top = at.y - win.top;
         let mut bar: MENUBARINFO = std::mem::zeroed();
@@ -102,7 +106,7 @@ fn place(h: HWND) -> Place {
             0 => 96,
             d => d as i32,
         };
-        Place { win, seen: RECT { left: side, top: 0, right: w - side, bottom: hgt - side }, caption: if top > side { top } else { 0 }, dpi }
+        Place { win, seen: RECT { left: side, top: if zoomed { side } else { 0 }, right: w - side, bottom: hgt - side }, caption: if top > side { top } else { 0 }, dpi }
     }
 }
 
@@ -122,7 +126,8 @@ fn refresh(h: HWND, colours: bool) {
     if wanted(h, &s) {
         windows_corners(h, false);
         let p = place(h);
-        let r = RADIUS * p.dpi / 96;
+        let zoomed = unsafe { IsZoomed(h) } != 0;
+        let r = if zoomed || unsafe { IsWindowArranged(h) } != 0 { 0 } else { RADIUS * p.dpi / 96 };
         let cut = (p.win.right - p.win.left, p.win.bottom - p.win.top, r);
         let mut have: RECT = unsafe { std::mem::zeroed() };
         if !s.on || s.cut != cut || unsafe { GetWindowRgnBox(h, &mut have) } == 0 {
@@ -130,7 +135,11 @@ fn refresh(h: HWND, colours: bool) {
             unsafe { SetWindowRgn(h, edge::region(&p.seen, r), 1) }; // the window owns the region from here on
         }
         let mut e = s.edge;
-        e.update(h, &p, r, s.bg, s.active, colours);
+        if zoomed {
+            std::mem::take(&mut e).destroy(); // nothing of the screen is left around it
+        } else {
+            e.update(h, &p, r, s.bg, s.active, colours);
+        }
         change(h, |s| s.edge = e);
         if colours {
             caption::paint(h);
@@ -201,6 +210,12 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                     return 0;
                 }
                 _ => {}
+            }
+            let command = if msg == WM_SYSCOMMAND { wp as u32 & 0xFFF0 } else { 0 };
+            if matches!(command, SC_MAXIMIZE | SC_RESTORE) {
+                let mut r = 0;
+                crate::winanim::zoom(h, command == SC_MAXIMIZE, || r = old(wp, lp));
+                return r;
             }
             if let Some(r) = caption::mouse(h, msg, wp, lp) {
                 return r;

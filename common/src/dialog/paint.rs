@@ -150,7 +150,13 @@ unsafe fn draw_txt(dc: HDC, text: &str, r: RectPx, dpi: i32, size: i32, weight: 
         SetBkMode(dc, TRANSPARENT as i32);
         SetTextColor(dc, color as COLORREF);
         let mut rc = to_rect(r);
-        DrawTextW(dc, wide(text).as_ptr(), -1, &mut rc, flags | DT_NOPREFIX);
+        #[cfg(feature = "dwrite")]
+        let drawn = crate::dwrite::draw_semibold(dc, text, rc, color, flags | DT_NOPREFIX);
+        #[cfg(not(feature = "dwrite"))]
+        let drawn = false;
+        if !drawn {
+            DrawTextW(dc, wide(text).as_ptr(), -1, &mut rc, flags | DT_NOPREFIX);
+        }
         SelectObject(dc, old);
         DeleteObject(f);
     }

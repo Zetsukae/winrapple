@@ -112,15 +112,17 @@ unsafe fn switch_to(w: HWND, fast: bool) {
     let mut pid = 0u32;
     GetWindowThreadProcessId(w, &mut pid);
     if pid == windows_sys::Win32::System::Threading::GetCurrentProcessId() {
-        return bring_ex(w, fast, 0); // our own windows take the foreground on the bar's thread (fg::force)
+        return bring_ex(w, fast, 0, None); // our own windows take the foreground on the bar's thread (fg::force)
     }
     // One worker thread per click instead of one shared serial queue: previously a single slow window
     // (IsHungAppWindow taking seconds, or a synchronous ShowWindow waiting on D3D restore) blocked every
     // click behind it, so clicking Helium after another busy window appeared to ignore the click.
     let req_gen = SWITCH_GEN.fetch_add(1, Relaxed) + 1;
     let raw = w as usize;
-    if std::thread::Builder::new().name("switch".into()).spawn(move || unsafe { bring_ex(raw as HWND, fast, req_gen) }).is_err() {
-        bring_ex(w, fast, 0);
+    let bar = BAR.load(Relaxed) as HWND;
+    let icon = (!fast && !bar.is_null() && IsIconic(w) != 0 && i18n::style::apple()).then(|| button_on_screen(w, bar));
+    if std::thread::Builder::new().name("switch".into()).spawn(move || unsafe { bring_ex(raw as HWND, fast, req_gen, icon) }).is_err() {
+        bring_ex(w, fast, 0, None);
     }
 }
 
@@ -139,7 +141,8 @@ pub(crate) unsafe fn restore_card(w: HWND) {
     ShowWindowAsync(w, if was_max { SW_SHOWMAXIMIZED } else { SW_RESTORE });
 }
 
-unsafe fn bring_ex(w: HWND, fast: bool, epoch: u64) {
+/// `icon`: the button a minimized window comes out of, when that is shown.
+unsafe fn bring_ex(w: HWND, fast: bool, epoch: u64, icon: Option<RECT>) {
     let latest = || epoch == 0 || SWITCH_GEN.load(Relaxed) == epoch;
     // queued on the switch thread, the window may have closed or been minimized again before its turn came
     if IsWindow(w) == 0 || !latest() {
@@ -166,7 +169,21 @@ unsafe fn bring_ex(w: HWND, fast: bool, epoch: u64) {
     if !latest() {
         return;
     }
-    if was_max && placed {
+    let come_back = || unsafe { come_back(w, fast, was_max && placed, wp, latest) };
+    if was_iconic {
+        // no second look at `latest` in between: two buttons pressed in a row bring both windows, one after the other
+        let shown = icon.is_some_and(|i| winrust_common::winanim::restore(w, i, BAR.load(Relaxed) as HWND, come_back));
+        if !shown {
+            come_back();
+        }
+    } else if GetForegroundWindow() != w && latest() {
+        ensure_foreground(w, latest);
+    }
+}
+
+/// Restores the minimized `w` and brings it to the front.
+unsafe fn come_back(w: HWND, fast: bool, to_max: bool, mut wp: WINDOWPLACEMENT, latest: impl Fn() -> bool) {
+    if to_max {
         let _no_transitions = winrust_common::fg::NoTransitions::new(w);
         if wp.rcNormalPosition.right > wp.rcNormalPosition.left && wp.rcNormalPosition.bottom > wp.rcNormalPosition.top {
             let mut mi: MONITORINFO = zeroed();
@@ -183,15 +200,13 @@ unsafe fn bring_ex(w: HWND, fast: bool, epoch: u64) {
         if GetForegroundWindow() != w && latest() {
             ensure_foreground(w, latest);
         }
-    } else if was_iconic {
+    } else {
         if fast {
             force_fg_restore_async(w);
         } else {
             force_fg_restore(w);
         }
         nudge_repaint(w);
-    } else if GetForegroundWindow() != w && latest() {
-        ensure_foreground(w, latest);
     }
 }
 

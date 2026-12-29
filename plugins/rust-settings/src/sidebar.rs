@@ -244,6 +244,7 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
                     glass::selection(g, row(i), t, rd(if t.mac { 14 } else { 16 }));
                 } else {
                     glass::fill_rounded_on(g, row(i), t.fg, 0.07 * hot(Nav::Item(i)), rd(if t.mac { 14 } else { 16 }));
+                    if hot(Nav::Item(i)) > 0.0 { glass::shade_held(g, row(i), t, rd(14)); }
                 }
                 if t.mac {
                     let (r, half) = (row(i), p(11));

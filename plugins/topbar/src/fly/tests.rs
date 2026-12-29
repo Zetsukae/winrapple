@@ -365,16 +365,7 @@ mod fly_tests {
     }
 
     #[test]
-    fn oxid_flyout_never_uses_deferred_ghost_fade_out() {
-        use super::should_fade_out;
-        assert!(!should_fade_out(true, true));
-        assert!(!should_fade_out(true, false));
-        assert!(should_fade_out(false, true));
-        assert!(!should_fade_out(false, false));
-    }
-
-    #[test]
-    fn oxid_close_destroys_window_immediately_without_ghost() {
+    fn closing_without_a_fade_destroys_the_window_at_once() {
         use super::*;
         unsafe {
             let class = crate::wide("STATIC");
@@ -383,15 +374,15 @@ mod fly_tests {
             assert!(!hw.is_null() && IsWindow(hw) != 0);
             FH.set(hw);
             FLY.set(Some(Kind::Start));
-            close_with(true, true);
-            assert_eq!(IsWindow(hw), 0, "Oxid Start window must be destroyed immediately on close()");
-            assert!(GHOST.get().0.is_null(), "Oxid close() must not leave a DwmFlush-dependent GHOST window");
-            // Even if a stale GHOST exists when FH is already null, close() clears it in Oxid mode.
+            close_with(false);
+            assert_eq!(IsWindow(hw), 0, "the window must be gone at once");
+            assert!(GHOST.get().0.is_null(), "no ghost may stay");
+            // Even if a stale GHOST exists when FH is already null, closing clears it.
             let stale = make();
             assert!(!stale.is_null() && IsWindow(stale) != 0);
             GHOST.set((stale, 1, (0, 0)));
-            close_with(true, true);
-            assert_eq!(IsWindow(stale), 0, "stale GHOST must be destroyed on close() in Oxid mode");
+            close_with(false);
+            assert_eq!(IsWindow(stale), 0, "a stale ghost must be destroyed");
             assert!(GHOST.get().0.is_null());
             close_now();
         }

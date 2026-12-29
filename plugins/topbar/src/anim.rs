@@ -98,7 +98,7 @@ pub(super) unsafe fn hv(key: i32, on: bool) -> f32 {
         let e = m.entry(key).or_insert((0.0, now));
         let dt = now.saturating_sub(e.1).min(50) as f32; // a long pause must not make the first frame jump
         e.1 = now;
-        let (up, down) = if mac() { (85.0, 150.0) } else { (130.0, 180.0) };
+        let (up, down) = if mac() { (winrust_common::motion::HOVER_IN_MS, winrust_common::motion::HOVER_OUT_MS) } else { (130.0, 180.0) };
         e.0 = if e.0 < target { (e.0 + dt / up).min(target) } else { (e.0 - dt / down).max(target) };
         e.0
     });
@@ -108,7 +108,7 @@ pub(super) unsafe fn hv(key: i32, on: bool) -> f32 {
     ease(v)
 }
 
-/// Rounded highlight that fades in and out; `from` is the colour it sits on. A click also flashes it in the accent colour.
+/// Rounded highlight that fades in and out; `from` is the colour it sits on. It is darker while held; the other styles flash it in the accent colour.
 pub(super) unsafe fn glow(dc: HDC, key: i32, on: bool, r: RECT, from: u32, to: u32, rad: i32) {
     // The notification area is a single selection. Never retain a trail across cells.
     let tray = (TAPP..TAPP + 100).contains(&key);
@@ -118,7 +118,8 @@ pub(super) unsafe fn glow(dc: HDC, key: i32, on: bool, r: RECT, from: u32, to: u
     let t = if tray || menu { on as u8 as f32 } else { hv(key, on) };
     let p = if tray && !on { 0.0 } else { press_t(key) };
     if t > 0.01 || p > 0.0 {
-        fill(dc, r, mix(mix(from, to, t), pal().accent, 0.5 * p), rad);
+        let lit = mix(from, to, t);
+        fill(dc, r, if mac() { winrust_common::motion::pressed(lit, p) } else { mix(lit, pal().accent, 0.5 * p) }, rad);
     }
 }
 
@@ -130,6 +131,20 @@ pub(super) unsafe fn press(key: i32) {
 /// 1.0 right after the click, easing to 0 over 320 ms (keeps the painter running meanwhile). No flash with Windows'
 /// animation effects off.
 pub(super) unsafe fn press_t(key: i32) -> f32 {
+    if mac() {
+        let (k, t0) = PRESS.get();
+        if k != key {
+            return 0.0;
+        }
+        let p = if winrust_common::motion::held() {
+            PRESS.set((k, now_ms()));
+            1.0
+        } else {
+            winrust_common::motion::release(now_ms().saturating_sub(t0) as f32)
+        };
+        if p > 0.0 { BUSY.set(true); }
+        return p;
+    }
     if !winrust_common::motion::enabled() {
         return 0.0;
     }

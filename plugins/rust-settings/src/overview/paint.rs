@@ -111,6 +111,7 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                             glass::field(g, cell, t, rd(13), 1.0);
                         } else {
                             glass::fill_rounded_on(g, cell, t.fg, 0.07 * lit, rd(13));
+                            if lit > 0.0 { glass::shade_held(g, cell, t, rd(13)); }
                         }
                         let s = format!("{hz} Hz");
                         if cur { ink.bold(13.5, &s, r, t.fg, DT_CENTER) } else { ink.body(13.5, &s, r, mix(t.dim, t.fg, 0.4), DT_CENTER) }
@@ -122,6 +123,7 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                     }
                     Part::Res => {
                         glass::fill_rounded_on(g, r, t.fg, 0.07 * lit, rd(16));
+                        if lit > 0.0 { glass::shade_held(g, r, t, rd(16)); }
                         let text = d.cur.map_or("?".into(), |c| {
                             let best = d.best == Some((c.w, c.h));
                             format!("{} × {}{}", c.w, c.h, if best { t!(" (рекомендуется)", " (Recommended)", ar: " (موصى به)", ja: " (推奨)", pt: " (recomendada)", zh: "（推荐）", cs: " (doporučeno)", es: " (recomendada)", de: " (empfohlen)", fr: " (recommandée)", tr: " (önerilen)", tw: "（建議）", ko: " (권장)", uk: " (рекомендовано)", pl: " (zalecane)") } else { "" })
@@ -224,7 +226,15 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                                 ink.body(12.0, &sub, sr, t.dim, DT_LEFT);
                             }
                         } else {
-                            ink.body(13.5, &a.pages[page].title, tr, t.fg, DT_LEFT);
+                            let title = &a.pages[page].title;
+                            // a long name takes two lines instead of ending in dots
+                            match title.rsplit_once(' ').filter(|_| text_width(mem, a.fonts[0], title) > tr.right - tr.left) {
+                                Some((first, rest)) => {
+                                    ink.body(12.5, first, RECT { top: r.top + p(7), bottom: r.top + p(25), ..tr }, t.fg, DT_LEFT);
+                                    ink.body(12.5, rest, RECT { top: r.top + p(23), bottom: r.top + p(41), ..tr }, t.fg, DT_LEFT);
+                                }
+                                None => ink.body(13.5, title, tr, t.fg, DT_LEFT),
+                            }
                         }
                     }
                     Part::DismissNew => {

@@ -12,7 +12,7 @@ pub fn init(hi: HINSTANCE) {
 }
 
 /// Starts the fade-out of the open flyout (it stays as a ghost window until the fade ends).
-pub fn close() { close_with(crate::mac(), winrust_common::motion::enabled()); }
+pub fn close() { close_with(winrust_common::motion::enabled()); }
 
 fn detach_active() -> HWND {
     unsafe { unfocused_unwatch() };
@@ -33,10 +33,9 @@ fn detach_active() -> HWND {
     h
 }
 
-pub(super) fn close_with(glass: bool, motion_enabled: bool) {
+pub(super) fn close_with(fade: bool) {
     let h = detach_active();
     if FLY.get().is_none() { unsafe { crate::notify_ui::flush_pending(); } }
-    let fade = should_fade_out(glass, motion_enabled);
     if h.is_null() {
         if !fade { unsafe { kill_ghost() }; }
         return;
@@ -56,19 +55,13 @@ pub(super) fn close_with(glass: bool, motion_enabled: bool) {
         repaint_bar(); // the search pill drops the typed text
         kill_ghost();
         if fade {
-            GHOST.set((h, now_ms(), FIN.get()));
-            KillTimer(h, 1); KillTimer(h, 2); KillTimer(h, 6); KillTimer(h, RECLAIM_TIMER);
-            winrust_common::frames::next(h, 3);
+            glide::go(h);
         } else {
             crate::liquid::forget(h);
-            DestroyWindow(h); // glass (Oxid) and reduced-motion flyouts have no fade-out
+            DestroyWindow(h);
         }
     }
 }
-
-/// Glass (Oxid) flyouts never fade in or out, so closing destroys them immediately instead of
-/// keeping a ghost window alive until a `DwmFlush`-paced timer arrives.
-pub(super) fn should_fade_out(glass: bool, motion_enabled: bool) -> bool { !glass && motion_enabled }
 
 /// Detaches the current flyout for seamless replacement without destroying it yet, keeping foreground ownership on this thread.
 pub(super) fn detach_for_replace() -> HWND {
@@ -88,7 +81,7 @@ pub(super) fn detach_for_replace() -> HWND {
 
 /// Closes without the fade (another flyout replaces it, an app is launched from Start, or a fullscreen app needs the screen).
 pub fn close_now() {
-    close_with(true, false);
+    close_with(false);
 }
 
 const GHOST_MAX_AGE_MS: u64 = 500;
@@ -104,71 +97,6 @@ pub(crate) unsafe fn sweep_ghost() {
 pub(super) unsafe fn kill_ghost() {
     let (g, _, _) = GHOST.replace((null_mut(), 0, (0, 0)));
     if !g.is_null() { crate::liquid::forget(g); DestroyWindow(g); }
-}
-
-pub(super) fn opening_opacity(now: u64) -> f32 {
-    if !winrust_common::motion::enabled() {
-        return 1.0; // there at once with Windows' animation effects off
-    }
-    let t = (now.saturating_sub(T0.get()) as f32 / 220.0).min(1.0);
-    1.0 - (1.0 - t).powi(3)
-}
-
-/// One frame of a flyout fade: opening rises up from the bar while fading in, closing fades out while sinking back down.
-pub(super) unsafe fn anim_step(hw: HWND) {
-    let now = now_ms();
-    let (g, gt0, gpos) = GHOST.get();
-    let glass = (hw == FH.get() && FLY.get().is_some_and(fly_glass)) || (GetWindowLongPtrW(hw, GWL_EXSTYLE) & WS_EX_LAYERED as isize) == 0;
-    if glass {
-        if hw == g {
-            kill_ghost();
-        } else {
-            if hw == FH.get() {
-                let (x, y) = FIN.get();
-                SetWindowPos(hw, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-            }
-            KillTimer(hw, 3);
-        }
-        return;
-    }
-    if !winrust_common::motion::enabled() {
-        // Windows' animation effects off: no fade or rise, a flyout is at its place opaque at once
-        if hw == g {
-            kill_ghost();
-        } else if hw == FH.get() {
-            let (x, y) = FIN.get();
-            SetLayeredWindowAttributes(hw, 0, crate::paint::atmosphere::fade(1.0), LWA_ALPHA);
-            SetWindowPos(hw, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-            KillTimer(hw, 3);
-        } else {
-            KillTimer(hw, 3);
-        }
-        return;
-    }
-    if hw == g {
-        let t = (now.saturating_sub(gt0) as f32 / 150.0).min(1.0);
-        let q = t * t;
-        SetLayeredWindowAttributes(hw, 0, crate::paint::atmosphere::fade(1.0 - q), LWA_ALPHA);
-        SetWindowPos(hw, null_mut(), gpos.0, gpos.1 + (q * sc(10) as f32) as i32, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        if t >= 1.0 {
-            kill_ghost();
-        } else {
-            winrust_common::frames::next(hw, 3);
-        }
-    } else if hw == FH.get() {
-        let p = opening_opacity(now);
-        SetLayeredWindowAttributes(hw, 0, crate::paint::atmosphere::fade(p), LWA_ALPHA);
-        let (x, y) = FIN.get();
-        SetWindowPos(hw, null_mut(), x, y + ((1.0 - p) * sc(14) as f32) as i32, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        if now.saturating_sub(T0.get()) >= 220 {
-            if is_open(Kind::Cal) { hover_calendar(hw); }
-            KillTimer(hw, 3);
-        } else {
-            winrust_common::frames::next(hw, 3);
-        }
-    } else {
-        KillTimer(hw, 3);
-    }
 }
 
 pub(super) fn should_suppress_toggle_click(
@@ -211,8 +139,7 @@ pub(crate) fn move_over_pill(x: i32) {
             let x = x.min(mon[2] - sc(size(Kind::Start).0) - sc(8)).max(mon[0] + sc(8));
             let y = FIN.get().1;
             FIN.set((x, y));
-            let rise = if fly_glass(Kind::Start) || !winrust_common::motion::enabled() { 0 } else { sc(14) };
-            SetWindowPos(FH.get(), null_mut(), x, y + rise, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            SetWindowPos(FH.get(), null_mut(), x, y + glide::rise(fly_glass(Kind::Start)), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         });
     }
 }

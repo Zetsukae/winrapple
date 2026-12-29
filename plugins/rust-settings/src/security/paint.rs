@@ -92,7 +92,10 @@ pub(crate) unsafe fn paint_home(dc: HDC, a: &App, t: &Theme, cw: i32, ch: i32, s
             SelectObject(dc, title_font as _);
             SetBkMode(dc, TRANSPARENT as _);
             SetTextColor(dc, t.fg);
-            DrawTextW(dc, wide(&title).as_ptr(), -1, &mut tr, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
+            let flags = DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS;
+            if !winrust_common::dwrite::draw_semibold(dc, &title, tr, t.fg, flags) {
+                DrawTextW(dc, wide(&title).as_ptr(), -1, &mut tr, flags);
+            }
 
             // Subtitle (aligned baseline across row, wrapped cleanly)
             let mut sr = RECT { left: r.left + p(16), top: r.top + p(115), right: r.right - p(28), bottom: r.bottom - p(16) };

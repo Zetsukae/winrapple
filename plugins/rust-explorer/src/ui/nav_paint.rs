@@ -50,7 +50,10 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             let r = rc(sc(8), y, right, y + hgt);
             let (th, ta) = (hv(5000 + i as i32, hot == i as i32), hv(6000 + i as i32, here == Some(i)));
             let p = press_t(5000 + i as i32);
-            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
+            // the Apple style has one look for what is chosen: the accent colour, white on it
+            let (chosen, white) = if finder { (pal().accent, finder::selection(true).1) } else { (pal().active, pal().text) };
+            let on = |c: u32| if finder { mix(c, white, ta) } else { c };
+            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, pressed(mix(mix(pal().bg, pal().hover, th), chosen, ta), 0.3, p), sc(10)); }
             if ta > 0.01 && !finder { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
             let label = labels::color(&it.path);
             let inset = if it.glyph == FAVORITE_GLYPH { sc(12) } else { 0 }; // below "Favorites"
@@ -67,7 +70,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 ImageList_Draw(himl as _, icon, dc, line.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
             } else {
                 SelectObject(dc, f_glyph);
-                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| if finder { pal().accent } else { mix(pal().dim, pal().accent, ta) });
+                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| if finder { on(pal().accent) } else { mix(pal().dim, pal().accent, ta) });
                 text(dc, it.glyph, rc(line.left + sc(10), line.top, line.left + sc(40), line.bottom), ink, DT_CENTER);
             }
             SelectObject(dc, f_txt);
@@ -75,17 +78,17 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             if own.is_none() && icon >= 0 && is_pin(i) {
                 // its icon no longer says that it is pinned: a small pin at the end does, as in Explorer
                 SelectObject(dc, f_pin);
-                text(dc, "\u{E840}", rc(end - sc(16), line.top, end, line.bottom), pal().dim, DT_CENTER);
+                text(dc, "\u{E840}", rc(end - sc(16), line.top, end, line.bottom), on(pal().dim), DT_CENTER);
                 SelectObject(dc, f_txt);
                 end -= sc(18);
             }
             if let Some(c) = label.filter(|_| inset == 0) { spot(dc, end - sc(8), (line.top + line.bottom) / 2, c); end -= sc(18); }
-            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), if finder { pal().text } else { mix(pal().dim, pal().text, ta.max(th)) }, DT_LEFT);
+            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), if finder { on(pal().text) } else { mix(pal().dim, pal().text, ta.max(th)) }, DT_LEFT);
             if let Some(drive) = it.cap {
                 let bar = rc(r.left + sc(48), y + sc(spacing.nav_bar), r.right - sc(14), y + sc(spacing.nav_bar + 4));
-                usage_bar(dc, bar, pal().bg, drive);
+                usage_bar(dc, bar, if finder { mix(pal().bg, chosen, ta) } else { pal().bg }, drive);
                 SelectObject(dc, f_small);
-                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), pal().dim, DT_LEFT);
+                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), on(pal().dim), DT_LEFT);
             }
             if let Some(ref sec) = drag_sec {
                 if sec.contains(&i) && gap == Some(i - sec.start) { gap_line(dc, y); }

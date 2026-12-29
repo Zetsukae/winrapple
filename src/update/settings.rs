@@ -143,6 +143,7 @@ pub(crate) fn sync_updater_presence(source_exe: &Path) {
     let upd_exe = i18n::install::updater_exe();
     let lnk = start_lnk(UPDATER_LNK);
     if PLUGINS.iter().any(|p| (p.installed)()) {
+        sync_font();
         sync_dev_dl_helper();
     }
     if i18n::install::settings_installed() {
@@ -170,6 +171,21 @@ pub(crate) fn sync_updater_presence(source_exe: &Path) {
         soft(UPDATER_LNK, shortcut(&lnk, &target, "--updater"));
     }
     notify_ui::refresh_toast_if_registered();
+}
+
+/// Carried once in this exe: the installer's own window shows it too.
+pub(crate) static INTER: &[u8] = include_bytes!("../../assets/inter/InterVariable.ttf");
+
+/// The Apple style's font (assets/inter, SIL Open Font License) with its licence, in our own folder: every program loads it from there.
+fn sync_font() {
+    let licence: &[u8] = include_bytes!("../../assets/inter/LICENSE.txt");
+    let _ = fs::create_dir_all(home());
+    for (dst, bytes) in [(i18n::style::inter::installed_file(), INTER), (home().join("Inter-LICENSE.txt"), licence)] {
+        // running programs hold the font: it is written only when it changed
+        if !fs::read(&dst).is_ok_and(|b| b == bytes) {
+            soft("Inter", fs::write(&dst, bytes).map_err(|e| format!("{}: {e}", dst.display())));
+        }
+    }
 }
 
 /// Ensures the dedicated `asInvoker` `winrust-dev-dl.exe` helper sits in `%ProgramFiles%\WinRust`.

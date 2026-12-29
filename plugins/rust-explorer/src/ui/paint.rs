@@ -72,22 +72,24 @@ unsafe fn fill_flat(dc: HDC, r: RECT, c: u32, rad: i32) {
 }
 
 pub(crate) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
+    let flags = flags | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS;
+    if winrust_common::dwrite::draw_semibold(dc, s, r, c, flags) { return; }
     SetTextColor(dc, c);
     thread_local! { static WIDE: RefCell<Vec<u16>> = RefCell::new(Vec::with_capacity(128)); }
     WIDE.with_borrow_mut(|buf| {
         buf.clear();
         buf.extend(s.encode_utf16());
-        DrawTextW(dc, buf.as_ptr(), buf.len() as i32, &mut r, flags | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        DrawTextW(dc, buf.as_ptr(), buf.len() as i32, &mut r, flags);
     });
 }
 
 /// The colour of an error: a red that reads on a light and on a dark window.
 pub(crate) fn error_red() -> u32 { mix(winrust_common::style::rgb(224, 48, 48), pal().text, 0.25) }
 
-/// A rounded highlight that eases in on hover and flashes in the accent colour on click; `base` is what it sits on.
+/// A rounded highlight that eases in on hover and is darker while held; `base` is what it sits on.
 pub(crate) unsafe fn glow(dc: HDC, key: i32, r: RECT, base: u32, to: u32, rad: i32, on: bool) {
     let (t, p) = (hv(key, on), press_t(key));
-    if t > 0.01 || p > 0.0 { fill(dc, r, mix(mix(base, to, t), pal().accent, 0.45 * p), rad); }
+    if t > 0.01 || p > 0.0 { fill(dc, r, pressed(mix(base, to, t), 0.45, p), rad); }
 }
 
 /// A folder's colour label, 8 px round.
@@ -122,7 +124,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         let on = i == active;
         let (th, ta) = (hv(TAB + i as i32, hot == TAB + i as i32 || hot == CLOSE + i as i32), hv(TAB_ACTIVE + i as i32, on));
         let p = press_t(TAB + i as i32);
-        let base = mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.35 * p);
+        let base = pressed(mix(mix(pal().bg, pal().hover, th), pal().active, ta), 0.35, p);
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
         fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, sc(8));
@@ -210,7 +212,8 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     // address pill: accent outline while it is being edited
     let focused = !edit.is_null() && GetFocus() == edit;
     let f = hv(2000, focused);
-    fill(dc, l.pill, mix(pal().line, pal().accent, f), sc(18));
+    // the Apple style: a soft field without a line, and a blue ring while something is typed
+    fill(dc, l.pill, mix(if finder::on() { pill() } else { pal().line }, pal().accent, f), sc(18));
     fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), sc(17));
     SelectObject(dc, f_glyph);
     let searching = SEARCHING.with_borrow(|s| s.clone());

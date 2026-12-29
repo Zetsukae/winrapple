@@ -106,6 +106,8 @@ pub(super) unsafe fn draw_sidebar(mem: HDC, a: &App, t: &Theme, on_accent: u32, 
                 text(mem, f_sm, ns, RECT { left: right_lim - nw, top: r.top, right: right_lim, bottom: r.bottom }, if solid { WHITE } else { t.dim }, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
                 right_lim -= nw + p(6);
             }
+            // the program's file name in brackets is for the list, where there is room
+            let label = if apple() { label.split(" (").next().unwrap_or(label) } else { label };
             text(mem, f_body, label, RECT { left: tile.right + p(10), top: r.top, right: right_lim, bottom: r.bottom }, if solid { WHITE } else if active || apple() { t.fg } else { t.dim }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
 

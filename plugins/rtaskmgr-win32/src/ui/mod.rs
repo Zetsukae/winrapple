@@ -74,7 +74,21 @@ pub fn theme_fixed_note() -> &'static str {
 
 /// What the window wears.
 pub fn current_theme(dark: bool) -> Theme {
-    if theme_fixed() { win98_theme() } else if winrust_common::style::apple() { apple_theme(dark) } else { theme(dark) }
+    if theme_fixed() {
+        win98_theme()
+    } else if winrust_common::style::apple() {
+        apple_theme(dark)
+    } else {
+        theme(dark)
+    }
+}
+
+/// The theme for this frame: what is under the pointer is darker while the button is held.
+pub fn frame_theme(mut t: Theme) -> Theme {
+    if winrust_common::style::apple() && winrust_common::motion::held() {
+        t.hover = t.hover.lerp(Rgb(0, 0, 0), if t.dark { 0.24 } else { 0.12 });
+    }
+    t
 }
 
 /// Activity Monitor: plain rows, and a blue breath only behind what really works.

@@ -10,6 +10,9 @@ pub(in crate::fly) enum EmptyWifi {
     RadioOff,
 }
 
+/// How far the track of a switch that is off goes from the card to the text colour: light glass can be nearly as grey as it.
+pub(super) fn switch_off() -> f32 { if winrust_common::style::mac_light() { 0.36 } else { 0.18 } }
+
 pub(in crate::fly) fn empty_wifi_kind(ready: bool, denied: bool, on: bool) -> EmptyWifi {
     if !ready {
         EmptyWifi::Loading
@@ -76,7 +79,7 @@ pub(in crate::fly::draw) unsafe fn paint_wifi(dc: HDC, k: Kind, w: i32, f_txt: H
         let sw = r(hdr.switch[0], hdr.switch[1], hdr.switch[2], hdr.switch[3]);
         let ts = ease(hv(1_500_000, on));
         let swh = sw.bottom - sw.top;
-        fill(dc, sw, mix(mix(card, pal().text, 0.18), pal().accent, ts), swh);
+        fill(dc, sw, mix(mix(card, pal().text, switch_off()), pal().accent, ts), swh);
         let kr = swh / 2 - sc(2);
         let kx = sw.left + swh / 2 + ((sw.right - sw.left - swh) as f32 * ts) as i32;
         let ky = (sw.top + sw.bottom) / 2;

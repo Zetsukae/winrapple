@@ -16,6 +16,7 @@ mod dwm;
 mod font_probe;
 mod fonts;
 mod glass;
+pub mod inter;
 mod menus;
 mod own;
 mod palette;
@@ -38,7 +39,7 @@ pub use bar::{
     try_set_icon_size, try_set_side, try_set_start_left,
 };
 pub use corners::{CORNERS, Corners, corners, try_set_corners};
-pub use rounded::round_window;
+pub use rounded::{Sign, button_rect, buttons_width, paint_button, round_window};
 pub use dwm::{apple_caption, dark_title_bar_attr, set_dark_title_bar};
 pub use font_probe::icon_face_for;
 pub use fonts::{

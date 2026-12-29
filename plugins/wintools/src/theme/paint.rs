@@ -62,13 +62,18 @@ fn apple_key(c: &NMCUSTOMDRAW, kind: usize, caption: &str, pressed: bool, level:
         KIND_KEY_FN => (mix(p.bg, p.text, if light { 0.17 } else { 0.32 }), p.text),
         _ => (if light { style::rgb(255, 255, 255) } else { mix(p.bg, p.text, 0.17) }, p.text),
     };
-    let back = mix(back, if light { p.text } else { style::rgb(255, 255, 255) }, if pressed { 0.25 } else { level * 0.1 });
+    let back = held(mix(back, if light { p.text } else { style::rgb(255, 255, 255) }, level * 0.1), pressed);
     fill(c.hdc, &c.rc, p.bg);
     draw::smooth(c.hdc, &c.rc, back);
     let sign = key_sign(caption);
     let big = matches!(kind, KIND_KEY | KIND_KEY_OP | KIND_KEY_EQ) || sign != caption;
     let font = draw::Font::new(super::ui_face(), if big { 17 } else { 13 }, if kind == KIND_KEY { 400 } else { 600 });
     draw::text(c.hdc, sign, c.rc, ink, &font, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
+/// A held button is darker, in every program.
+fn held(fill: u32, pressed: bool) -> u32 {
+    if pressed { winrust_common::motion::pressed(fill, 1.0) } else { fill }
 }
 
 /// Push buttons are drawn whole; other custom-draw notifications are left to the control.
@@ -126,7 +131,7 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
             fill(c.hdc, &c.rc, base);
             let t = if pressed { 1.0 } else { level };
             if t > 0.0 {
-                draw::round(c.hdc, &c.rc, radius, mix(base, p.hover, t), None);
+                draw::round(c.hdc, &c.rc, radius, held(mix(base, p.hover, t), pressed && style::apple()), None);
             }
             let ink = if c.uItemState & CDIS_DISABLED != 0 { mix(p.bg, p.text, 0.35) } else { p.text };
             label(c.hdc, &caption, c.rc, ink, DT_CENTER | DT_NOPREFIX);
@@ -134,12 +139,12 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
         KIND_ACCENT => {
             fill(c.hdc, &c.rc, p.bg);
             let ink = draw::on(p.accent);
-            draw::round(c.hdc, &c.rc, radius, mix(p.accent, ink, if pressed { 0.25 } else { level * 0.14 }), None);
+            draw::round(c.hdc, &c.rc, radius, if pressed && style::apple() { held(p.accent, true) } else { mix(p.accent, ink, if pressed { 0.25 } else { level * 0.14 }) }, None);
             label(c.hdc, &caption, c.rc, ink, DT_CENTER | DT_NOPREFIX);
         }
         _ => {
             let border = if c.uItemState & CDIS_FOCUS != 0 { p.accent } else { p.line };
-            let back = if pressed { p.active } else { mix(p.bg, p.active, level) };
+            let back = if pressed { held(p.active, style::apple()) } else { mix(p.bg, p.active, level) };
             let border = if level > 0.0 { mix(border, p.accent, level * 0.6) } else { border };
             fill(c.hdc, &c.rc, p.bg);
             draw::round(c.hdc, &c.rc, radius, back, Some(border));

@@ -1,6 +1,6 @@
 //! UI, sans, Oxid, and icon font selection and private font loading.
 use super::{Cached, GlassCfg, Style, broadcast, data_dir, font_probe::{font_family_installed, invalidate_probes}, glass::GLASS, glass_cfg, glass_text, parse_glass, storage::{read_or_missing, write_file_in}, style};
-use std::{io, path::{Path, PathBuf}, sync::atomic::Ordering::Relaxed};
+use std::{io, path::{Path, PathBuf}};
 
 fn font_file(name: &str) -> bool {
     std::env::var_os("WINDIR").is_some_and(|w| PathBuf::from(w).join("Fonts").join(name).is_file())
@@ -146,7 +146,7 @@ fn mac_face_default() -> &'static str {
     static F: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
     F.get_or_init(|| {
         let user = std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join(r"Microsoft\Windows\Fonts\InterVariable.ttf"));
-        if font_file("InterVariable.ttf") || PRIVATE_INTER.load(Relaxed) || user.is_some_and(|p| p.is_file()) { "Inter Variable Text" } else { sans_face_default() }
+        if super::inter::load() || font_file(super::inter::FILE) || user.is_some_and(|p| p.is_file()) { super::inter::FACE } else { sans_face_default() }
     })
 }
 
@@ -159,19 +159,9 @@ pub fn mac_face() -> &'static str {
     mac_face_default()
 }
 
-static PRIVATE_INTER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Loads the fonts that sit next to the program (InterVariable.ttf) for this process only; call before the first paint.
+/// Loads Inter for this process; call before the first paint. Asking for the Apple style's font does it too.
 pub fn load_private_fonts() {
-    use windows_sys::Win32::Graphics::Gdi::{AddFontResourceExW, FR_PRIVATE};
-    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) else { return };
-    let f = dir.join("InterVariable.ttf");
-    if f.is_file() {
-        let w: Vec<u16> = f.to_string_lossy().encode_utf16().chain([0]).collect();
-        if unsafe { AddFontResourceExW(w.as_ptr(), FR_PRIVATE, std::ptr::null()) } > 0 {
-            PRIVATE_INTER.store(true, Relaxed);
-        }
-    }
+    super::inter::load();
 }
 
 fn is_cjk(lang: crate::Lang) -> bool {

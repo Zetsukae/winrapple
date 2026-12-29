@@ -15,7 +15,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
         SelectObject(dc, big);
         let field = r(fld[0], fld[1], fld[2], fld[3]);
         if !ime::paint(dc, &q, field) {
-            text(dc, t!("Поиск приложений", "Search apps", ar: "البحث في التطبيقات", ja: "アプリを検索", pt: "Pesquisar apps", zh: "搜索应用", es: "Buscar aplicaciones", tw: "搜尋應用程式", uk: "Пошук програм", fr: "Rechercher des applications", de: "Apps suchen", tr: "Uygulama ara", pl: "Szukaj aplikacji"), field, mix(pal().dim, pal().bg, 0.2), DT_LEFT);
+            text(dc, t!("Поиск приложений", "Search apps", ar: "البحث في التطبيقات", ja: "アプリを検索", pt: "Pesquisar apps", zh: "搜索应用", es: "Buscar aplicaciones", tw: "搜尋應用程式", uk: "Пошук програм", fr: "Rechercher des applications", de: "Apps suchen", tr: "Uygulama ara", pl: "Szukaj aplikacji"), RECT { left: field.left + sc(6), ..field }, mix(pal().dim, pal().bg, 0.2), DT_LEFT);
         }
         SelectObject(dc, f_txt);
         DeleteObject(big);
@@ -112,7 +112,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
             fill(dc, RECT { left: rc.left + sc(10), top: rc.top, right: rc.right - sc(10), bottom: rc.top + sc(1).max(1) }, line, 0);
         }
         let fresh = q.is_empty() && i >= seg.at && i < seg.at + seg.new; // installed lately, not opened yet
-        let rc = RECT { top: rc.top + sc(2), bottom: rc.bottom - sc(2), ..*rc };
+        let rc = RECT { top: rc.top + sc(2), right: rc.right - if links_on() { sc(10) } else { 0 }, bottom: rc.bottom - sc(2), ..*rc }; // beside the links: clear of the scrollbar
         let chosen = i == sel && !lead;
         let pulse = JUST.with_borrow(|j| {
             if !winrust_common::motion::enabled() {

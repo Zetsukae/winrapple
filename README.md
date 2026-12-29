@@ -20,6 +20,8 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - **Task manager**: plain striped rows, blue only behind what really works.
 - **Calculator**: round keys, orange operators, a large number without a box. The history opens from its menu (Ctrl+H).
 - **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
+- **Animations**: a minimized window flows into its dock icon and comes back out of it, the windows of winrapple grow and shrink smoothly. Settings, Personalization has a switch that turns all animations of winrapple off.
+- **Font**: [Inter](https://rsms.me/inter/) (SIL Open Font License), for a text that reads calmly on both light and dark.
 - **Icons**: one family for all programs, a rounded tile with a colour and a plain white symbol. They are drawn by code in [scripts/icons/tiles.js](scripts/icons/tiles.js).
 - Refresh rate and Night light have their names back on the overview of Settings.
 - Updates and problem reports point to this fork.

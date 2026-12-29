@@ -84,6 +84,8 @@ impl NoTransitions {
     }
 }
 
+unsafe impl Send for NoTransitions {} // a handle, usable from any thread
+
 impl Drop for NoTransitions {
     fn drop(&mut self) {
         if self.active {

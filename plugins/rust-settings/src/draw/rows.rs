@@ -60,6 +60,7 @@ pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll:
                 if hover == Some(i) {
                     let k = fx::FX.with_borrow_mut(|f| f.row_hover(hover));
                     glass::fill_rounded_on(g, inset(r, p(4)), t.fg, 0.07 * k, rd(20));
+                    glass::shade_held(g, inset(r, p(4)), &t, rd(20));
                 }
             });
             let is_new = whats_new::is_row_new(a.page, row);

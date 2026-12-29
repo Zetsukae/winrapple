@@ -262,6 +262,7 @@ fn main() {
     if !args.is_empty() {
         std::process::exit(cli(&args));
     }
+    winrust_common::style::inter::load_from(update::INTER);
     refresh();
     reset_selection();
     unsafe {

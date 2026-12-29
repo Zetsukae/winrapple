@@ -172,6 +172,26 @@ pub unsafe fn draw_text_clipped(
     ok
 }
 
+/// Draws `text` as `draw_text` does when the font in `dc` is Inter in a heavier weight; false: it is another one, nothing is
+/// drawn. GDI has no way to that weight in the font's one file and thickens the regular letters instead, which look too wide.
+///
+/// # Safety
+/// `dc` must be a valid Win32 device context for the duration of the call.
+pub unsafe fn draw_semibold(dc: HDC, text: &str, r: RECT, color: u32, flags: u32) -> bool {
+    use crate::style::inter;
+    let mut lf: LOGFONTW = unsafe { zeroed() };
+    let got = unsafe { GetObjectW(GetCurrentObject(dc, OBJ_FONT as u32), size_of::<LOGFONTW>() as i32, &mut lf as *mut _ as *mut c_void) };
+    static FILE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if got == 0 || lf.lfWeight <= 400 || !inter::FACE.encode_utf16().chain([0]).eq(lf.lfFaceName.iter().copied().take(inter::FACE.len() + 1)) || !*FILE.get_or_init(|| inter::file().is_some()) {
+        return false;
+    }
+    let mut c = RECT::default();
+    unsafe { windows_sys::Win32::Graphics::Gdi::GetClipBox(dc, &mut c) };
+    let clip = RECT { left: r.left.max(c.left), top: r.top.max(c.top), right: r.right.min(c.right), bottom: r.bottom.min(c.bottom) };
+    unsafe { draw_text_clipped(dc, text, r, clip, color, flags) };
+    true
+}
+
 /// Measures `text` using the `HFONT` currently selected in `dc` via DirectWrite `IDWriteTextLayout`.
 /// Pass `max_w > 0` with `DT_WORDBREAK` for wrapped height measurement, or `0` for single-line width.
 ///

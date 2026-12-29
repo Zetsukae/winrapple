@@ -85,7 +85,7 @@ impl<'a> G<'a> {
             let old = SelectObject(self.dc, self.fonts.get(f) as HGDIOBJ);
             SetBkMode(self.dc, TRANSPARENT as i32);
             SetTextColor(self.dc, c.c());
-            if !self.line(r, &w, f, flags) {
+            if !winrust_common::dwrite::draw_semibold(self.dc as _, s, windows_sys::Win32::Foundation::RECT { left: r.l, top: r.t, right: r.r, bottom: r.b }, c.c(), flags | DT_NOPREFIX) && !self.line(r, &w, f, flags) {
                 let mut rc = r.rc();
                 DrawTextW(self.dc, w.as_ptr(), w.len() as i32, &mut rc, flags | DT_NOPREFIX);
             }

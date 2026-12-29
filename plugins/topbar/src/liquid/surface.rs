@@ -181,6 +181,7 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
                             (top * (256 - wy) + bot * wy) >> 16
                         };
                         *d = 0xFF00_0000 | ch(0) << 16 | ch(1) << 8 | ch(2);
+                        if light && mat != Mat::Bar { *d = super::capture::lift(*d); }
                     }
                 }
             }
@@ -267,7 +268,7 @@ pub(crate) unsafe fn present(hwnd: HWND, dc: HDC, bits: *mut u32, w: i32, h: i32
     let size = SIZE { cx: w, cy: h };
     let src = POINT { x: 0, y: 0 };
     let dst = POINT { x: wr.left, y: wr.top };
-    let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
+    let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: super::veil::alpha(hwnd), AlphaFormat: AC_SRC_ALPHA as u8 };
     UpdateLayeredWindow(hwnd, null_mut(), &dst, &size, dc, &src, 0, &blend, ULW_ALPHA);
     trace("present", t0, w, h);
 }

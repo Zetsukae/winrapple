@@ -41,6 +41,8 @@ unsafe fn draw_text_w(dc: HDC, chars: &[u16], r: RECT, color: u32, flags: u32) {
     SetBkMode(dc, TRANSPARENT as i32);
     SetBkColor(dc, pal().bg);
     SetTextColor(dc, color);
+    // a default item is semibold; one with a letter to underline stays with GDI, which draws the line
+    if !chars.contains(&(b'&' as u16)) && winrust_common::dwrite::draw_semibold(dc, &String::from_utf16_lossy(chars), r, color, flags | DT_SINGLELINE | DT_VCENTER) { return; }
     let mut rc = r;
     DrawTextW(dc, chars.as_ptr(), chars.len() as i32, &mut rc, flags | DT_SINGLELINE | DT_VCENTER);
 }

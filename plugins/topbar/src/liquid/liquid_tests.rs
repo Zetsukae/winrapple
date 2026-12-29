@@ -328,3 +328,14 @@ fn gpu_can_be_let_go_and_started_again() {
     wait();
     stop();
 }
+
+#[test]
+fn light_glass_is_never_dark() {
+    let mut last = 0;
+    for v in 0..256u32 {
+        let up = capture::lift(0xFF00_0000 | v << 16 | v << 8 | v);
+        assert!(up >> 24 == 255 && (up >> 8 & 255) >= 207 && (up >> 8 & 255) >= last, "{v}: {up:x}");
+        last = up >> 8 & 255;
+    }
+    assert_eq!(capture::lift(0xFFF2_F3F6), 0xFFF2_F3F6);
+}

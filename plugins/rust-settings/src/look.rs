@@ -23,6 +23,28 @@ fn aurora_switch() -> Option<bool> {
     st::atmos::current().is_none().then(glass::aurora_enabled)
 }
 
+fn motion_switch() -> Option<bool> {
+    Some(winrust_common::motion::wanted())
+}
+
+fn motion_row() -> Row {
+    Row::Hint(
+        Box::new(Row::Switch(
+            t!("Анимация", "Animations", ar: "الحركات", ja: "アニメーション", pt: "Animações", zh: "动画", cs: "Animace", es: "Animaciones", de: "Animationen", fr: "Animations", tr: "Animasyonlar", tw: "動畫", ko: "애니메이션", uk: "Анімація", pl: "Animacje").into(),
+            motion_switch,
+            Op::Motion,
+        )),
+        t!("Окна уходят в панель задач и плавно растут, меню и кнопки двигаются", "Windows glide into the taskbar and grow smoothly, menus and buttons move", ar: "تنزلق النوافذ إلى شريط المهام وتكبر بسلاسة، وتتحرك القوائم والأزرار", ja: "ウィンドウがタスクバーに吸い込まれ、滑らかに拡大し、メニューとボタンが動きます", pt: "As janelas deslizam para a barra de tarefas e crescem suavemente; menus e botões se movem", zh: "窗口滑入任务栏并平滑放大，菜单和按钮带有动效", cs: "Okna klouzají do hlavního panelu a plynule rostou, nabídky a tlačítka se pohybují", es: "Las ventanas se deslizan a la barra de tareas y crecen con suavidad; los menús y botones se mueven", de: "Fenster gleiten in die Taskleiste und wachsen weich, Menüs und Tasten bewegen sich", fr: "Les fenêtres glissent dans la barre des tâches et grandissent en douceur, les menus et boutons s’animent", tr: "Pencereler görev çubuğuna süzülür ve yumuşakça büyür, menüler ve düğmeler hareket eder", tw: "視窗滑入工作列並平滑放大，選單和按鈕帶有動態效果", ko: "창이 작업 표시줄로 빨려 들어가고 부드럽게 커지며 메뉴와 버튼이 움직입니다", uk: "Вікна пливуть у панель завдань і плавно ростуть, меню та кнопки рухаються", pl: "Okna wpływają na pasek zadań i płynnie rosną, menu i przyciski się poruszają").into(),
+    )
+}
+
+pub(super) fn toggle_motion() {
+    use winrust_common::motion;
+    if motion::set_wanted(!motion::wanted()).is_err() {
+        write_denied_note();
+    }
+}
+
 fn terminal_switch() -> Option<bool> {
     Some(winrust_common::terminal::enabled())
 }
@@ -51,7 +73,7 @@ pub(super) fn personal_rows() -> Vec<Row> {
         ),
         rows::hinted(row(t!("Значки программ", "App icons", ar: "أيقونات التطبيقات", ja: "アプリのアイコン", pt: "Ícones dos aplicativos", zh: "应用图标", es: "Iconos de las apps", de: "App-Symbole", fr: "Icônes des applications", tr: "Uygulama simgeleri", tw: "應用程式圖示", ko: "앱 아이콘", uk: "Значки програм", pl: "Ikony aplikacji"), value::<7>, 7),
             t!("Стиль значков winrapple на панели задач и в окнах программ", "Icon style used across winrapple tools and the taskbar", ar: "نمط الأيقونات المستخدم في أدوات winrapple وشريط المهام", ja: "winrapple ツールとタスクバーで使用するアイコンのスタイル", pt: "Estilo dos ícones usados nas ferramentas winrapple e na barra de tarefas", zh: "winrapple 工具和任务栏使用的图标样式", es: "Estilo de iconos usado en las herramientas de winrapple y la barra de tareas", de: "Symbolstil für winrapple-Tools und die Taskleiste", fr: "Style d’icônes utilisé dans les outils winrapple et la barre des tâches", tr: "winrapple araçlarında ve görev çubuğunda kullanılan simge stili", tw: "winrapple 工具與工作列所使用的圖示樣式", ko: "winrapple 도구 및 작업 표시줄에 사용되는 아이콘 스타일", uk: "Стиль значків winrapple на панелі завдань і в інструментах", pl: "Styl ikon używany w narzędziach winrapple i na pasku zadań")),
-        row(t!("Значок Rust Explorer", "Rust Explorer icon", ar: "أيقونة Rust Explorer", ja: "Rust Explorer のアイコン", pt: "Ícone do Rust Explorer", zh: "Rust Explorer 图标", es: "Icono de Rust Explorer", de: "Rust-Explorer-Symbol", fr: "Icône de Rust Explorer", tr: "Rust Explorer simgesi", tw: "Rust Explorer 圖示", ko: "Rust Explorer 아이콘", uk: "Значок Rust Explorer", pl: "Ikona Rust Explorera"), value::<10>, 10),
+        row(t!("Значок winrapple Files", "winrapple Files icon", ar: "أيقونة winrapple Files", ja: "winrapple Files のアイコン", pt: "Ícone do winrapple Files", zh: "winrapple Files 图标", es: "Icono de winrapple Files", de: "winrapple-Files-Symbol", fr: "Icône de winrapple Files", tr: "winrapple Files simgesi", tw: "winrapple Files 圖示", ko: "winrapple Files 아이콘", uk: "Значок winrapple Files", pl: "Ikona winrapple Files"), value::<10>, 10),
         rows::hinted(row(t!("Углы", "Corners", ar: "الزوايا", ja: "角の形", pt: "Cantos", zh: "边角", es: "Esquinas", de: "Ecken", fr: "Coins", tr: "Köşeler", tw: "邊角", ko: "모서리", uk: "Кути", pl: "Narożniki"), value::<8>, 8),
             t!("Скругление углов панели задач, меню и окон winrapple", "Corner rounding for the taskbar, popups, and winrapple windows", ar: "تدوير الزوايا لشريط المهام والقوائم المنبثقة ونوافذ winrapple", ja: "タスクバー、ポップアップ、winrapple ウィンドウの角の丸み", pt: "Arredondamento dos cantos da barra de tarefas, popups e janelas winrapple", zh: "任务栏、弹出菜单和 winrapple 窗口的边角圆度", es: "Redondeo de esquinas para la barra de tareas, menús y ventanas de winrapple", de: "Eckenrundung für Taskleiste, Popups und winrapple-Fenster", fr: "Arrondi des coins pour la barre des tâches, les menus et les fenêtres winrapple", tr: "Görev çubuğu, açılır menüler ve winrapple pencereleri için köşe yuvarlama", tw: "工作列、快顯功能表與 winrapple 視窗的邊角圓度", ko: "작업 표시줄, 팝업 및 winrapple 창의 모서리 둥글기", uk: "Заокруглення кутів панелі завдань, спливних меню та вікон winrapple", pl: "Zaokrąglenie narożników paska zadań, wyskakujących menu i okien winrapple")),
         rows::hinted(row(t!("Тема Блокнота и других инструментов", "Theme of Notepad and the other tools", ar: "سمة المفكرة والأدوات الأخرى", ja: "メモ帳などのツールのテーマ", pt: "Tema do Bloco de Notas e das outras ferramentas", zh: "记事本等工具的主题", es: "Tema del Bloc de notas y las demás herramientas", de: "Design des Editors und der anderen Tools", fr: "Thème du Bloc-notes et des autres outils", tr: "Not Defteri ve diğer araçların teması", tw: "記事本等工具的佈景主題", ko: "메모장 및 기타 도구의 테마", uk: "Тема Блокнота та інших інструментів", pl: "Motyw Notatnika i innych narzędzi"), value::<9>, 9),

@@ -37,6 +37,18 @@ pub(super) fn window_size(mode: Mode) -> (i32, i32) {
     (if history_on() { w } else { w - HISTORY_W }, h)
 }
 
+/// The smallest window: the title is whole and the keys can still be hit.
+pub(super) fn least_size(mode: Mode) -> (i32, i32) {
+    let (w, h) = window_size(mode);
+    if mode == Mode::Converter { (w * 3 / 4, h) } else { ((w * 4 / 5).max(248), h * 3 / 4) }
+}
+
+/// Where a key stands in its cell: as high as it is wide at most, so that a tall window has round keys and not eggs.
+pub(super) fn key_box(cx: i32, cy: i32) -> (i32, i32) {
+    let high = if apple() { cy.min(cx) } else { cy };
+    ((cy - high) / 2, high)
+}
+
 /// The edge of the number's box: an Apple calculator has none.
 pub(super) fn edge() -> u32 {
     if apple() { 0 } else { WS_EX_CLIENTEDGE }
@@ -47,9 +59,9 @@ pub(super) fn number_h() -> i32 {
     px(if apple() { 72 } else { 52 })
 }
 
-/// The point size for `len` signs in `width` (96 dpi) pixels: a digit is about 0.74 px wide for each point.
+/// The point size for `len` signs in `width` (96 dpi) pixels: a digit of Inter is about 0.85 px wide for each point.
 fn size_for(len: usize, width: i32) -> i32 {
-    SIZES.into_iter().find(|s| len as i32 * s * 74 / 100 <= width).unwrap_or(SIZES[SIZES.len() - 1])
+    SIZES.into_iter().find(|s| len as i32 * s * 85 / 100 <= width).unwrap_or(SIZES[SIZES.len() - 1])
 }
 
 fn number_font(size: i32) -> isize {
@@ -92,5 +104,5 @@ pub(super) fn refit(h: HWND) {
 
 #[test]
 fn a_longer_number_is_written_smaller() {
-    assert_eq!([1, 9, 12, 16, 60].map(|n| size_for(n, 264)), [36, 36, 28, 21, 15]);
+    assert_eq!([1, 8, 11, 14, 60].map(|n| size_for(n, 264)), [36, 36, 28, 21, 15]);
 }

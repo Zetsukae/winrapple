@@ -86,7 +86,7 @@ pub use winrust_common::style::{pal, ui_face};
 // a background the user picked is used as is: darkened, a white one turned grey (#355)
 pub(crate) fn own_bg() -> bool { winrust_common::style::custom_colors().is_some_and(|c| c[0] != u32::MAX) }
 pub fn listbg() -> u32 { if own_bg() { pal().bg } else if winrust_common::style::style().light() { winrust_common::style::card() } else { mix(pal().bg, 0, 0.22) } }
-pub fn pill() -> u32 { if own_bg() { mix(pal().bg, pal().text, 0.06) } else if winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
+pub fn pill() -> u32 { if own_bg() || finder::on() { mix(pal().bg, pal().text, 0.06) } else if winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
 pub fn off() -> u32 { mix(pal().dim, pal().bg, 0.45) }
 
 pub const CHROME_H: i32 = 88;
@@ -245,15 +245,27 @@ pub(crate) fn hv(key: i32, on: bool) -> f32 {
         let e = m.entry(key).or_insert((0.0, t));
         let dt = t.saturating_sub(e.1).min(50) as f32;
         e.1 = t;
-        e.0 = if e.0 < target { (e.0 + dt / 120.0).min(target) } else { (e.0 - dt / 200.0).max(target) };
+        e.0 = winrust_common::motion::hover_toward(e.0, on, dt);
         e.0
     });
     if v != target { BUSY.set(true); }
     ease(v)
 }
 
-/// 1.0 right after a click, easing to 0 over 320 ms. No flash when Windows' animation effects are off.
+/// The fill of an element pressed as far as `p`: darker, or in the other styles with `share` of the accent colour.
+pub(crate) fn pressed(fill: u32, share: f32, p: f32) -> u32 {
+    if finder::on() { winrust_common::motion::pressed(fill, p) } else { mix(fill, pal().accent, share * p) }
+}
+
+/// 1.0 while held and right after a click, then easing to 0. No flash when Windows' animation effects are off.
 pub(crate) fn press_t(key: i32) -> f32 {
+    if finder::on() {
+        let (k, t0) = PRESS.get();
+        if k != key { return 0.0; }
+        let p = if winrust_common::motion::held() { PRESS.set((k, now())); 1.0 } else { winrust_common::motion::release(now().saturating_sub(t0) as f32) };
+        if p > 0.0 { BUSY.set(true); }
+        return p;
+    }
     if !winrust_common::motion::enabled() {
         return 0.0;
     }

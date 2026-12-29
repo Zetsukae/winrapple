@@ -47,6 +47,7 @@ pub(crate) fn forget(hwnd: HWND) {
     CACHE.with_borrow_mut(|c| c.remove(&(hwnd as isize)));
     aside(hwnd, false);
     super::tilt_fill::forget_tilt(hwnd);
+    super::veil::lift(hwnd);
     unsafe { stop_if_idle() };
 }
 
@@ -244,6 +245,19 @@ pub(super) fn flat(mat: Mat, light: bool) -> u32 {
         (Mat::Label, true) => 0xFBFBFC,
         (Mat::Label, false) => 0x2C2C30,
     }
+}
+
+/// Light glass over something dark: `c` lifted to at least a light grey, so that the dark text on it stays readable.
+pub(super) fn lift(c: u32) -> u32 {
+    const FLOOR: u32 = 216;
+    let [b, g, r, _] = c.to_le_bytes().map(u32::from);
+    let l = (r * 299 + g * 587 + b * 114) / 1000;
+    if l >= FLOOR {
+        return c;
+    }
+    let (up, span) = (FLOOR - 8 + l * 8 / FLOOR - l, 245 - l); // what is behind stays just visible
+    let ch = |v: u32, to: u32| (v * (span - up) + to * up) / span;
+    c & 0xFF00_0000 | ch(r, 0xF5) << 16 | ch(g, 0xF5) << 8 | ch(b, 0xF7)
 }
 
 /// Cuts the rounded corners into an opaque picture: soft edges, alpha premultiplied. Returns the solid span of each row.

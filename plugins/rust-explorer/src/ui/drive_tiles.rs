@@ -59,7 +59,13 @@ pub(crate) unsafe fn usage_bar(dc: HDC, bar: RECT, back: u32, (free, total): (u6
     let (h, used) = (bar.bottom - bar.top, 1.0 - free as f32 / total as f32);
     fill(dc, bar, mix(back, pal().text, 0.12), h);
     let w = ((bar.right - bar.left) as f32 * used) as i32;
-    fill(dc, rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), if used > 0.9 { winrust_common::style::BAD } else { pal().accent }, h);
+    let chosen = back == pal().accent; // on a selected drive only white is clear
+    let (part, white, full) = (rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), winrust_common::style::rgb(255, 255, 255), used > 0.9);
+    fill(dc, part, if chosen { white } else if full { winrust_common::style::BAD } else { pal().accent }, h);
+    if chosen && full {
+        let e = sc(1).max(1); // still the warning: red in a white edge
+        fill(dc, rc(part.left + e, part.top + e, part.right - e, part.bottom - e), winrust_common::style::BAD, h - 2 * e);
+    }
 }
 
 /// "56 GB free of 238 GB"

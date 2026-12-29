@@ -165,7 +165,10 @@ unsafe extern "system" fn tip_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         SetTextColor(dc, pal().text);
         let mut tr = rc(left, top, right, r.bottom);
         let title_w = w(&c.title);
-        let th = DrawTextW(dc, title_w.as_ptr(), -1, &mut tr, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_EDITCONTROL);
+        let (at, flags) = (tr, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_EDITCONTROL);
+        let th = DrawTextW(dc, title_w.as_ptr(), -1, &mut tr, flags | DT_CALCRECT);
+        tr = at;
+        if !winrust_common::dwrite::draw_semibold(dc, &c.title, tr, pal().text, flags) { DrawTextW(dc, title_w.as_ptr(), -1, &mut tr, flags); }
         if !c.details.is_empty() {
             SelectObject(dc, f_body);
             SetTextColor(dc, pal().dim);

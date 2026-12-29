@@ -230,7 +230,15 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             let base = listbg();
             let row_bg = zebra::stripe_bg(base, winrust_common::style::style().light(), zebra::on(), i, hdr);
             let row_r = rc(0, r.top, cr.right, r.bottom);
-            fill_rect_solid(dc, &row_r, row_bg);
+            let spacing = compact::cur();
+            let pill = rc(sc(CARD_X), r.top + sc(spacing.card_top), right - sc(CARD_X), r.bottom - sc(spacing.card_bottom));
+            if finder::on() {
+                // a stripe has the shape of the selection
+                fill_rect_solid(dc, &row_r, base);
+                if row_bg != base { fill(dc, pill, row_bg, sc(10)); }
+            } else {
+                fill_rect_solid(dc, &row_r, row_bg);
+            }
             if hdr {
                 // a group heading: a chevron (folded / unfolded) and its name in the accent colour, never highlighted
                 let folded = ST.with_borrow(|st| st.collapsed.contains(&name[1..]));
@@ -240,8 +248,6 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             let sel = SendMessageW(list, LVM_GETITEMSTATE, i, (LVIS_SELECTED | LVIS_DROPHILITED) as isize) as u32 & (LVIS_SELECTED | LVIS_DROPHILITED) != 0; // or a drag is over it
             let hot = ROWHOT.get() == i as isize;
             let focus = GetFocus() == list;
-            let spacing = compact::cur();
-            let pill = rc(sc(CARD_X), r.top + sc(spacing.card_top), right - sc(CARD_X), r.bottom - sc(spacing.card_bottom));
             let finder = sel && finder::on();
             let bg = if finder { finder::selection(focus).0 } else { card_bg(sel, hot, focus) };
             let card = if bg != base { bg } else { row_bg };

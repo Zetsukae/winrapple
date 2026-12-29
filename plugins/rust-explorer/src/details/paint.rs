@@ -159,7 +159,7 @@ pub(super) unsafe fn paint(h: HWND) {
     let edge = if info.can_props { pal().line } else { ui::mix(pal().line, pal().bg, 0.4) };
     ui::fill(dc, btn, ui::mix(edge, pal().text, 0.18 * t), sc(8));
     let inner = RECT { left: btn.left + 1, top: btn.top + 1, right: btn.right - 1, bottom: btn.bottom - 1 };
-    let base = if info.can_props { ui::mix(ui::mix(ui::pill(), pal().hover, t), pal().accent, 0.35 * p) } else { ui::mix(ui::pill(), pal().bg, 0.3) };
+    let base = if info.can_props { ui::pressed(ui::mix(ui::pill(), pal().hover, t), 0.35, p) } else { ui::mix(ui::pill(), pal().bg, 0.3) };
     ui::fill(dc, inner, base, sc(7));
     ui::text(dc, properties_label(), btn, if info.can_props { pal().text } else { ui::off() }, DT_CENTER);
     drop(layout);

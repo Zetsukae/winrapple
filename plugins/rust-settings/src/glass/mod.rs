@@ -138,6 +138,13 @@ pub(super) unsafe fn card(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
     }
 }
 
+/// The darker film on what is held under the pointer.
+pub(super) unsafe fn shade_held(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32) {
+    if t.mac && winrust_common::motion::held() {
+        unsafe { fill_rounded_on(g, r, 0, if t.light { 0.1 } else { 0.2 }, d) };
+    }
+}
+
 /// A field, a button or a tile inside a card; `lit` 0..1 brightens it under the pointer.
 pub(super) unsafe fn field(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32, lit: f32) {
     unsafe {
@@ -147,7 +154,8 @@ pub(super) unsafe fn field(g: *mut GpGraphics, r: RECT, t: &Theme, d: i32, lit: 
             return outline(g, r, t.fg, 0.14 + 0.13 * lit, 1.0, d);
         }
         if t.mac {
-            return fill_rounded_on(g, r, t.fg, if t.light { 0.055 } else { 0.10 } + 0.05 * lit, d);
+            fill_rounded_on(g, r, t.fg, if t.light { 0.055 } else { 0.10 } + 0.05 * lit, d);
+            return if lit > 0.0 { shade_held(g, r, t, d) };
         }
         fill_rounded_on(g, r, t.fg, if t.light { 0.045 } else { 0.085 } + 0.06 * lit, d);
         outline(g, r, t.fg, 0.12 + 0.14 * lit, 1.0, d);

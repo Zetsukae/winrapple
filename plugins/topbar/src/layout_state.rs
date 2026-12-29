@@ -155,14 +155,27 @@ pub(crate) unsafe fn min_rect(info: usize, bar: HWND) -> bool {
     if ReadProcessMemory(me, info as *const _, &mut got as *mut _ as *mut _, size_of::<ShellHookInfo>(), null_mut()) == 0 || IsWindow(got.hwnd) == 0 {
         return false;
     }
-    let (w, l) = (got.hwnd, bar_layout(bar));
+    let w = got.hwnd;
+    let mut rc = button_on_screen(w, bar);
+    // the Apple look has an animation of its own: for a button without a size Windows just fades the window out behind it
+    if i18n::style::apple() && IsIconic(w) != 0 && (winrust_common::winanim::minimize(w, rc, bar) || !winrust_common::motion::wanted()) {
+        rc = zeroed();
+    }
+    let rc = hook_rect(rc);
+    let to = info.wrapping_add(std::mem::offset_of!(ShellHookInfo, rc));
+    WriteProcessMemory(me, to as *const _, &rc as *const _ as *const _, size_of_val(&rc), null_mut()) != 0
+}
+
+/// Where the button of `w` is on the screen; the middle of the bar for a window without one. Only on the bar's thread.
+pub(crate) unsafe fn button_on_screen(w: HWND, bar: HWND) -> RECT {
+    let l = bar_layout(bar);
     let exe = exe_of(w);
     let i = BTNS.with_borrow(|b| b.iter().position(|b| b.wins.contains(&w)).or_else(|| b.iter().position(|b| !exe.is_empty() && b.wins.first().is_some_and(|&x| exe_of(x) == exe))));
     let (x, bw) = match i {
         Some(i) => (l.btn_pos(i as i32), l.btn_width(i as i32)),
         None => ((l.x0 + l.apps.0) / 2, l.bw), // no button (yet): the middle of the bar
     };
-    let rc = if let Some(rc) = i.and_then(|i| second::button_rect(w, i as i32)) {
+    if let Some(rc) = i.and_then(|i| second::button_rect(w, i as i32)) {
         rc
     } else if vert() {
         let left = bar_x() + sc(4);
@@ -171,10 +184,7 @@ pub(crate) unsafe fn min_rect(info: usize, bar: HWND) -> bool {
     } else {
         let (top, x) = (bar_top() + sc(4), x + bar_x_w().0);
         RECT { left: x, top, right: x + bw, bottom: top + bar_h() - sc(8) }
-    };
-    let rc = hook_rect(rc);
-    let to = info.wrapping_add(std::mem::offset_of!(ShellHookInfo, rc));
-    WriteProcessMemory(me, to as *const _, &rc as *const _ as *const _, size_of_val(&rc), null_mut()) != 0
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

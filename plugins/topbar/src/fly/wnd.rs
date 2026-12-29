@@ -94,7 +94,7 @@ pub(crate) fn open_window() -> Option<HWND> {
 
 unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_TIMER && wp == 3 {
-        anim_step(hw); // also for the fading-out ghost window
+        glide::step(hw); // also for the fading-out ghost window
         return 0;
     }
     if msg == windows_sys::Win32::UI::WindowsAndMessaging::WM_NCDESTROY {
@@ -124,7 +124,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if hw != FH.get() {
         if hw != REPLACING.get() && IsWindowVisible(hw) != 0 && zombie_dismiss {
             if hw == GHOST.get().0 {
-                if !should_fade_out(crate::mac(), winrust_common::motion::enabled()) {
+                if !winrust_common::motion::enabled() {
                     kill_ghost();
                 }
             } else {

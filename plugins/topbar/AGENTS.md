@@ -39,6 +39,8 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/calendar.rs` | the month grid and reminders. |
 | `fly/rem_rows.rs` | which reminders of the picked day are in view, and the wheel over them. |
 | `fly/draw.rs` | drawing the flyouts. |
+| `fly/glide.rs` | how a flyout rises out of the bar and fades away. |
+| `liquid/veil.rs` | how far a glass window has faded in or out; Windows mixes the finished picture. |
 | `fly/hover.rs` | which rows of Start a moving pointer repaints. |
 | `fly/menus.rs` | context menus and the output device list. |
 | `fly/menu_keys.rs` | the arrows, Home, End and Enter in a menu. |

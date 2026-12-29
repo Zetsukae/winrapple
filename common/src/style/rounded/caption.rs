@@ -1,22 +1,16 @@
 //! The title bar of a rounded window: icon, title and the three buttons, which answer as Windows' own (snap layouts,
 //! dragging and the system menu keep working).
-use super::{Place, change, get, invalidate_frame, place};
-use crate::style::{icon_face, mix, ui_face};
+use super::{Place, Sign, button_rect, change, get, invalidate_frame, paint_button, place};
+use crate::style::{mix, ui_face};
 use std::ptr::null_mut;
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}};
 
-const BUTTON_W: i32 = 46;
-
 /// The buttons the window has, from the left: hit code and rectangle in the window.
 fn buttons(style: u32, p: &Place) -> impl Iterator<Item = (u32, RECT)> {
-    let w = BUTTON_W * p.dpi / 96;
     let all = [(HTMINBUTTON, WS_MINIMIZEBOX), (HTMAXBUTTON, WS_MAXIMIZEBOX), (HTCLOSE, WS_SYSMENU)];
     let has: Vec<u32> = all.into_iter().filter(|b| style & WS_SYSMENU != 0 && style & b.1 != 0).map(|b| b.0).collect();
-    let (n, right, bottom) = (has.len() as i32, p.seen.right, p.caption);
-    has.into_iter().enumerate().map(move |(i, b)| {
-        let left = right - (n - i as i32) * w;
-        (b, RECT { left, top: 0, right: left + w, bottom })
-    })
+    let (n, p) = (has.len() as i32, *p);
+    has.into_iter().enumerate().map(move |(i, b)| (b, button_rect(n - 1 - i as i32, p.seen.right, p.seen.top, p.caption, p.dpi)))
 }
 
 fn style(h: HWND) -> u32 {
@@ -95,11 +89,12 @@ pub(super) fn paint(h: HWND) {
             return;
         }
         let brush = CreateSolidBrush(s.bg);
-        // the borders of one pixel beside and under the page
+        // the borders of one pixel beside and under the page; a maximized window has none
+        let line = i32::from(IsZoomed(h) == 0);
         for r in [
-            RECT { right: seen.left + 1, ..seen },
-            RECT { left: seen.right - 1, ..seen },
-            RECT { top: seen.bottom - 1, ..seen },
+            RECT { right: seen.left + line, ..seen },
+            RECT { left: seen.right - line, ..seen },
+            RECT { top: seen.bottom - line, ..seen },
         ] {
             FillRect(dc, &r, brush);
         }
@@ -112,7 +107,7 @@ pub(super) fn paint(h: HWND) {
             solid(dc, &RECT { top: p.caption, bottom: y, ..seen });
         }
         if p.caption > 0 {
-            let (w, all) = (seen.right, RECT { left: 0, top: 0, right: seen.right, bottom: p.caption });
+            let (w, all) = (seen.right, RECT { left: 0, top: seen.top, right: seen.right, bottom: p.caption });
             let mem = CreateCompatibleDC(dc);
             let bmp = CreateCompatibleBitmap(dc, w, p.caption);
             let old = SelectObject(mem, bmp);
@@ -129,36 +124,31 @@ pub(super) fn paint(h: HWND) {
                 DrawTextW(mem, text.as_ptr(), text.len() as i32, &mut r, flags | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
                 SelectObject(mem, before);
             };
-            let (names, signs) = (font(12.0, ui_face()), font(10.0, icon_face()));
+            let names = font(12.0, ui_face());
+            let zoomed = IsZoomed(h) != 0;
             let mut end = seen.right;
             for (b, r) in buttons(style(h), &p) {
                 end = end.min(r.left);
-                let (hot, held) = (s.button.0 == b, s.button.1 == b);
-                let over = if b == HTCLOSE { 0x1C2BC4 } else { mix(s.bg, s.text, 0.12) };
-                if hot {
-                    let fill = CreateSolidBrush(if held { mix(over, s.bg, 0.3) } else { over });
-                    FillRect(mem, &r, fill);
-                    DeleteObject(fill);
-                }
                 let sign = match b {
-                    HTMINBUTTON => 0xE921,
-                    HTMAXBUTTON => 0xE922,
-                    _ => 0xE8BBu16,
+                    HTMINBUTTON => Sign::Minimize,
+                    HTMAXBUTTON if zoomed => Sign::Restore,
+                    HTMAXBUTTON => Sign::Maximize,
+                    _ => Sign::Close,
                 };
-                write(signs, &[sign], r, if hot && b == HTCLOSE { 0xFFFFFF } else { ink }, DT_CENTER);
+                paint_button(mem, &r, sign, s.text, (s.button.0 == b, s.button.1 == b), s.active, p.dpi);
             }
             let mut x = seen.left + px(12);
             let small = icon(h);
             if !small.is_null() && GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_DLGMODALFRAME == 0 {
-                DrawIconEx(mem, x, (p.caption - px(16)) / 2, small, px(16), px(16), 0, null_mut(), DI_NORMAL);
+                DrawIconEx(mem, x, (seen.top + p.caption - px(16)) / 2, small, px(16), px(16), 0, null_mut(), DI_NORMAL);
                 x += px(24);
             }
             let mut title = [0u16; 256];
             let n = InternalGetWindowText(h, title.as_mut_ptr(), 256).max(0) as usize;
             write(names, &title[..n], RECT { left: x, right: end - px(8), ..all }, ink, DT_LEFT | DT_END_ELLIPSIS);
-            BitBlt(dc, seen.left, 0, w - seen.left, p.caption, mem, seen.left, 0, SRCCOPY);
+            BitBlt(dc, seen.left, seen.top, w - seen.left, p.caption - seen.top, mem, seen.left, seen.top, SRCCOPY);
             SelectObject(mem, old);
-            for o in [bmp as HGDIOBJ, names as HGDIOBJ, signs as HGDIOBJ] {
+            for o in [bmp as HGDIOBJ, names as HGDIOBJ] {
                 DeleteObject(o);
             }
             DeleteDC(mem);
@@ -172,11 +162,12 @@ pub(super) fn paint(h: HWND) {
 /// What the point (in the window) of a title bar is.
 fn hit(style: u32, p: &Place, x: i32, y: i32) -> u32 {
     let px = |v: i32| v * p.dpi / 96;
-    if let Some((b, _)) = buttons(style, p).find(|(_, r)| x >= r.left && x < r.right && y >= px(4)) {
+    let zoomed = style & WS_MAXIMIZE != 0; // then the top edge belongs to the buttons and pulls nothing
+    if let Some((b, _)) = buttons(style, p).find(|(_, r)| x >= r.left && x < r.right && (zoomed || y >= px(4))) {
         return b;
     }
     match () {
-        _ if y < px(5) && style & WS_THICKFRAME != 0 => HTTOP,
+        _ if y < px(5) && !zoomed && style & WS_THICKFRAME != 0 => HTTOP,
         _ if x < p.seen.left + px(34) && style & WS_SYSMENU != 0 => HTSYSMENU,
         _ => HTCAPTION,
     }
@@ -225,6 +216,7 @@ pub(super) unsafe fn mouse(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<
                 if was.1 == wp as u32 {
                     let command = match was.1 {
                         HTMINBUTTON => SC_MINIMIZE,
+                        HTMAXBUTTON if IsZoomed(h) != 0 => SC_RESTORE,
                         HTMAXBUTTON => SC_MAXIMIZE,
                         _ => SC_CLOSE,
                     };
@@ -253,12 +245,13 @@ mod tests {
         let full = WS_OVERLAPPEDWINDOW;
         let p = at(96);
         let ask = |x, y| hit(full, &p, x, y);
-        assert_eq!([ask(600, 15), ask(550, 15), ask(500, 15)], [HTCLOSE, HTMAXBUTTON, HTMINBUTTON]);
+        assert_eq!([ask(600, 15), ask(550, 15), ask(520, 15)], [HTCLOSE, HTMAXBUTTON, HTMINBUTTON]);
         assert_eq!([ask(300, 2), ask(300, 15), ask(15, 15)], [HTTOP, HTCAPTION, HTSYSMENU]);
         // a dialog has only its cross and cannot be resized
         let dialog = WS_POPUP | WS_CAPTION | WS_SYSMENU;
         assert_eq!([hit(dialog, &p, 600, 15), hit(dialog, &p, 550, 15), hit(dialog, &p, 300, 2)], [HTCLOSE, HTCAPTION, HTCAPTION]);
         assert_eq!(buttons(WS_CAPTION, &p).count(), 0);
-        assert_eq!(hit(full, &at(192), 520, 30), HTCLOSE);
+        assert_eq!(hit(full, &at(192), 540, 30), HTCLOSE);
+        assert_eq!([hit(full | WS_MAXIMIZE, &p, 600, 1), hit(full | WS_MAXIMIZE, &p, 300, 2)], [HTCLOSE, HTCAPTION]);
     }
 }

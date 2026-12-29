@@ -135,8 +135,8 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             GetClientRect(hwnd, &mut rc);
             if APP.with_borrow_mut(|a| crate::thumb::press(a, rc.right, rc.bottom, x, y)) {
                 SetCapture(hwnd); // the release belongs to the thumb, wherever it happens
-                InvalidateRect(hwnd, null(), 0);
             }
+            InvalidateRect(hwnd, null(), 0);
             0
         }
         WM_LBUTTONUP if GetCapture() == hwnd => {
@@ -163,7 +163,10 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
                 DefWindowProcW(hwnd, msg, wp, lp)
             }
         }
-        WM_LBUTTONUP => input::on_lbutton_up(hwnd, lp),
+        WM_LBUTTONUP => {
+            InvalidateRect(hwnd, null(), 0);
+            input::on_lbutton_up(hwnd, lp)
+        }
         WM_RBUTTONUP => input::on_rbutton_up(hwnd, lp),
         WM_CONTEXTMENU if lp == -1 => input::on_menu_key(hwnd),
         WM_TIMER => {

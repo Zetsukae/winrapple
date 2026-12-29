@@ -3,31 +3,25 @@
 
 use super::*;
 
-const BTN_W: i32 = 46;
 const BTN_H: i32 = 34;
 const MIN: (i32, i32) = (680, 440); // the smallest window, logical px
 
 thread_local! {
     /// (the caption button under the pointer, the one held down) as HT* codes, 0: none.
     static BTN: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) };
+    /// Whether the window is the one in front: the buttons fade behind others.
+    static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
 /// The caption buttons from the left: hit code and rectangle (device px).
 fn buttons(cw: i32, dpi: i32) -> [(u32, RECT); 3] {
-    let p = |v: i32| v * dpi / 96;
-    [HTMINBUTTON, HTMAXBUTTON, HTCLOSE].map(|h| {
-        let k = match h {
-            HTMINBUTTON => 3,
-            HTMAXBUTTON => 2,
-            _ => 1,
-        };
-        (h, RECT { left: cw - p(BTN_W * k), top: 0, right: cw - p(BTN_W * (k - 1)), bottom: p(BTN_H) })
-    })
+    let r = |i| winrust_common::style::button_rect(i, cw, 0, BTN_H * dpi / 96, dpi);
+    [(HTMINBUTTON, r(2)), (HTMAXBUTTON, r(1)), (HTCLOSE, r(0))]
 }
 
 /// The right end of what may stand beside the caption buttons (device px).
 pub(super) fn title_right(cw: i32, dpi: i32) -> i32 {
-    cw - (BTN_W * 3 + 10) * dpi / 96
+    cw - (winrust_common::style::buttons_width(3) + 10) * dpi / 96
 }
 
 fn within(r: &RECT, x: i32, y: i32) -> bool {
@@ -76,7 +70,7 @@ unsafe fn hit(hwnd: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
 /// What the client point (x, y) is for Windows: a caption button, the top resize edge, the draggable caption or the page.
 fn hit_at(a: &App, x: i32, y: i32, cw: i32, zoomed: bool) -> u32 {
     let p = |v: i32| v * a.dpi / 96;
-    if let Some((h, _)) = buttons(cw, a.dpi).iter().find(|(_, r)| within(r, x, y) && (zoomed || y >= p(4) || x >= cw - p(BTN_W))) {
+    if let Some((h, _)) = buttons(cw, a.dpi).iter().find(|(_, r)| within(r, x, y) && (zoomed || y >= p(4) || x >= cw - p(10))) {
         return *h;
     }
     if !zoomed && y < p(6) {
@@ -113,6 +107,12 @@ pub(super) unsafe fn message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Op
                 TrackMouseEvent(&mut te);
                 is_btn(wp).then_some(0)
             }
+            WM_NCACTIVATE => {
+                if ACTIVE.replace(wp != 0) != (wp != 0) {
+                    InvalidateRect(hwnd, null(), 0);
+                }
+                None
+            }
             WM_NCMOUSELEAVE => {
                 set((0, 0));
                 None
@@ -146,27 +146,17 @@ pub(super) unsafe fn message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Op
     }
 }
 
-pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed: bool, ink: &mut Ink) {
+pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed: bool) {
+    use winrust_common::style::{Sign, paint_button};
     let (hot, held) = BTN.get();
-    let red = rgb(196, 43, 28);
-    unsafe {
-        glass::with_canvas(mem, |g| {
-            for (h, r) in buttons(cw, a.dpi) {
-                if hot == h {
-                    let k = if held == h { 0.6 } else { 1.0 };
-                    if h == HTCLOSE { glass::fill_rounded_on(g, r, red, k, 0) } else { glass::fill_rounded_on(g, r, t.fg, 0.12 * k, 0) }
-                }
-            }
-        });
-        for (h, r) in buttons(cw, a.dpi) {
-            let glyph = match h {
-                HTMINBUTTON => "\u{E921}",
-                HTMAXBUTTON if zoomed => "\u{E923}",
-                HTMAXBUTTON => "\u{E922}",
-                _ => "\u{E8BB}",
-            };
-            ink.icon(10.0, glyph, r, if hot == h && h == HTCLOSE { rgb(255, 255, 255) } else { t.fg }, DT_CENTER);
-        }
+    for (h, r) in buttons(cw, a.dpi) {
+        let sign = match h {
+            HTMINBUTTON => Sign::Minimize,
+            HTMAXBUTTON if zoomed => Sign::Restore,
+            HTMAXBUTTON => Sign::Maximize,
+            _ => Sign::Close,
+        };
+        paint_button(mem, &r, sign, t.fg, (hot == h, held == h), ACTIVE.get(), a.dpi);
     }
 }
 
@@ -263,9 +253,9 @@ mod tests {
         let a = App { home: true, ..app(3, 96) };
         let at = |x, y| hit_at(&a, x, y, 1010, false);
         assert_eq!((at(SIDE - 38, 44), at(SIDE - 63, 44)), (HTCLIENT, HTCAPTION)); // Mini, then its left gap
-        assert_eq!((at(1000, 10), at(950, 10), at(900, 10)), (HTCLOSE, HTMAXBUTTON, HTMINBUTTON));
+        assert_eq!((at(1000, 10), at(955, 10), at(925, 10)), (HTCLOSE, HTMAXBUTTON, HTMINBUTTON));
         assert_eq!((at(500, 2), at(500, 50), at(500, HEAD + 5)), (HTTOP, HTCAPTION, HTCLIENT));
         assert_eq!((at(40, 40), at(SIDE - 8, 40), at(60, 105)), (HTCLIENT, HTCAPTION, HTCLIENT)); // the logo, beside it, the search
-        assert_eq!(hit_at(&a, 950, 1, 1010, true), HTMAXBUTTON); // maximized: the top edge belongs to the buttons
+        assert_eq!(hit_at(&a, 955, 1, 1010, true), HTMAXBUTTON); // maximized: the top edge belongs to the buttons
     }
 }

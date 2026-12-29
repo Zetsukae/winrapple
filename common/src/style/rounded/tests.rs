@@ -10,7 +10,7 @@ fn has_region(h: HWND) -> bool {
 }
 
 #[test]
-fn a_window_is_round_until_it_is_maximized_and_leaves_nothing_behind() {
+fn a_window_is_round_then_square_when_maximized_and_leaves_nothing_behind() {
     if crate::windows_build() < 22000 || crate::style::high_contrast() {
         return;
     }
@@ -31,9 +31,12 @@ fn a_window_is_round_until_it_is_maximized_and_leaves_nothing_behind() {
         SetWindowTextW(h, windows_sys::w!("new"));
         assert!(IsWindowVisible(h) != 0);
         ShowWindow(h, SW_MAXIMIZE);
-        assert!(!has_region(h) && !get(h).unwrap().on);
+        // maximized: square, without rim and shadow, the title bar still ours
+        let (now, p) = (get(h).unwrap(), place(h));
+        assert!(now.on && has_region(h) && !now.edge.is_shown());
+        assert_eq!((now.cut.2, p.seen.top), (0, p.seen.left));
         ShowWindow(h, SW_SHOWNOACTIVATE);
-        assert!(has_region(h));
+        assert!(has_region(h) && get(h).unwrap().edge.is_shown());
         // full screen takes the title bar away
         SetWindowLongW(h, GWL_STYLE, (WS_POPUP | WS_VISIBLE) as i32);
         assert!(!has_region(h));

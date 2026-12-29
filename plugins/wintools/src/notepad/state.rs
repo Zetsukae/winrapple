@@ -258,7 +258,7 @@ pub(super) fn paint(h: HWND) {
         let s = RECT { top: r.bottom - px(STATUS), ..r };
         draw::fill(dc, &RECT { bottom: s.top + 1, ..s }, p.line);
         let Some([pos, count, zoom, eol, enc]) = parts else { return };
-        let f = Font::new("Segoe UI", 9, 400);
+        let f = Font::new(crate::theme::ui_face(), 9, 400);
         let one = DT_SINGLELINE | DT_VCENTER;
         let mut x = px(16);
         for part in [pos, count] {

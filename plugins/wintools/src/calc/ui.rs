@@ -169,13 +169,15 @@ pub(super) fn layout(h: HWND) {
     }
     let keys = top + memory;
     let left = if columns == 4 { 0 } else { 3 };
+    let (down, high) = look::key_box(kw - gap, kh - gap);
+    let keys = keys + down;
     for i in 0..24 {
-        place(item(KEY0 + i as usize), gap + (left + i % 4) * kw, keys + i / 4 * kh, kw - gap, kh - gap);
+        place(item(KEY0 + i as usize), gap + (left + i % 4) * kw, keys + i / 4 * kh, kw - gap, high);
     }
     for i in 0..12 {
-        place(item(EXTRA0 + i as usize), gap + (i % 3) * kw, keys + i / 3 * kh, kw - gap, kh - gap);
+        place(item(EXTRA0 + i as usize), gap + (i % 3) * kw, keys + i / 3 * kh, kw - gap, high);
     }
-    place(item(ANGLE), gap, keys + 4 * kh, 3 * kw - gap, kh - gap);
+    place(item(ANGLE), gap, keys + 4 * kh, 3 * kw - gap, high);
     place(item(HISTORY), cx - history, top, history - gap, cy - top - gap);
 }
 
@@ -184,7 +186,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
         WM_CREATE => {
             MAIN_H.set(h as isize);
             let e = ctl(h, "EDIT", "", WS_TABSTOP | (ES_RIGHT | ES_AUTOHSCROLL) as u32, look::edge(), FIELD);
-            send(e, WM_SETFONT, font("Segoe UI", 20) as usize, 1);
+            send(e, WM_SETFONT, font(crate::theme::ui_face(), 20) as usize, 1);
             ctl(h, "LISTBOX", "", WS_TABSTOP | WS_VSCROLL | (LBS_NOTIFY | LBS_NOINTEGRALHEIGHT) as u32 | WS_HSCROLL, look::edge(), HISTORY);
             let b = ctl(h, "EDIT", "", (ES_MULTILINE | ES_READONLY) as u32, 0, BASES);
             send(b, WM_SETFONT, font("Consolas", 11) as usize, 1);
@@ -210,7 +212,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                 ctl(h, "COMBOBOX", "", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32, 0, id);
             }
             let r = ctl(h, "EDIT", "", (ES_RIGHT | ES_READONLY) as u32, look::edge(), RESULT);
-            send(r, WM_SETFONT, font("Segoe UI", 20) as usize, 1);
+            send(r, WM_SETFONT, font(crate::theme::ui_face(), 20) as usize, 1);
             fill_units();
             menu(h, &[(t!("Режим", "Mode", ja: "モード", pt: "Modo", zh: "模式", cs: "Režim", ko: "모드", tw: "模式", uk: "Режим", ar: "الوضع", es: "Modo", fr: "Mode", de: "Modus", tr: "Mod", pl: "Tryb"), &[(10, t!("Обычный\tCtrl+1", "Standard\tCtrl+1", ja: "標準\tCtrl+1", pt: "Padrão\tCtrl+1", zh: "标准\tCtrl+1", cs: "Standardní\tCtrl+1", ko: "표준\tCtrl+1", tw: "標準\tCtrl+1", uk: "Звичайний\tCtrl+1", ar: "القياسي\tCtrl+1", es: "Estándar\tCtrl+1", fr: "Standard\tCtrl+1", de: "Standard\tStrg+1", tr: "Standart\tCtrl+1", pl: "Standardowy\tCtrl+1")), (11, t!("Инженерный\tCtrl+2", "Scientific\tCtrl+2", ja: "関数電卓\tCtrl+2", pt: "Científica\tCtrl+2", zh: "科学\tCtrl+2", cs: "Vědecká\tCtrl+2", ko: "공학용\tCtrl+2", tw: "工程\tCtrl+2", uk: "Інженерний\tCtrl+2", ar: "العلمي\tCtrl+2", es: "Científica\tCtrl+2", fr: "Scientifique\tCtrl+2", de: "Wissenschaftlich\tStrg+2", tr: "Bilimsel\tCtrl+2", pl: "Naukowy\tCtrl+2")), (12, t!("Программист\tCtrl+3", "Programmer\tCtrl+3", ja: "プログラマー\tCtrl+3", pt: "Programador\tCtrl+3", zh: "程序员\tCtrl+3", cs: "Programátorská\tCtrl+3", ko: "프로그래머\tCtrl+3", tw: "程式設計師\tCtrl+3", uk: "Програміст\tCtrl+3", ar: "المبرمج\tCtrl+3", es: "Programador\tCtrl+3", fr: "Programmeur\tCtrl+3", de: "Programmierer\tStrg+3", tr: "Programcı\tCtrl+3", pl: "Programisty\tCtrl+3")), (13, t!("Конвертер\tCtrl+4", "Converter\tCtrl+4", ja: "単位変換\tCtrl+4", pt: "Conversor\tCtrl+4", zh: "单位换算\tCtrl+4", cs: "Převodník\tCtrl+4", ko: "변환기\tCtrl+4", tw: "單位轉換器\tCtrl+4", uk: "Конвертер\tCtrl+4", ar: "المحوّل\tCtrl+4", es: "Conversor\tCtrl+4", fr: "Convertisseur\tCtrl+4", de: "Umrechner\tStrg+4", tr: "Dönüştürücü\tCtrl+4", pl: "Konwerter\tCtrl+4"))]),
                 (t!("Журнал", "History", ja: "履歴", pt: "Histórico", zh: "历史记录", tw: "歷程記錄", ko: "기록", uk: "Журнал", cs: "Historie", es: "Historial", fr: "Historique", de: "Verlauf", tr: "Geçmiş", pl: "Historia"), &[
@@ -219,6 +221,10 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                     (history::CLEAR, t!("Очистить журнал", "Clear history", ja: "履歴を消去", pt: "Limpar histórico", zh: "清除历史记录", tw: "清除歷程記錄", ko: "기록 지우기", uk: "Очистити журнал", cs: "Vymazat historii", es: "Borrar historial", fr: "Effacer l’historique", de: "Verlauf löschen", tr: "Geçmişi temizle", pl: "Wyczyść historię"))])]);
         }
         WM_SIZE => layout(h),
+        WM_GETMINMAXINFO => {
+            let (w, hgt) = look::least_size(MODE.get());
+            unsafe { (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: px(w), y: px(hgt) } };
+        }
         WM_SETFOCUS => unsafe { SetFocus(item(FIELD)); },
         WM_CONTEXTMENU if wp as HWND == item(HISTORY) => history::menu(h, lp),
         WM_COMMAND => {

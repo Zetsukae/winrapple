@@ -6,7 +6,6 @@ use std::time::Instant;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 
 const OPEN_MS: f32 = 220.0;
-const HOVER_MS: f32 = 140.0;
 
 thread_local! {
     static OPENING: RefCell<HashMap<isize, (Instant, i32, i32)>> = RefCell::new(HashMap::new()); // start, final x, y
@@ -102,9 +101,9 @@ pub fn open(h: HWND) {
 fn hover_step(h: HWND) {
     let done = HOVER.with_borrow_mut(|m| {
         let Some(v) = m.get_mut(&(h as isize)) else { return true };
-        let d = v.2.elapsed().as_secs_f32() * 1000.0 / HOVER_MS;
+        let ms = v.2.elapsed().as_secs_f32() * 1000.0;
         v.2 = Instant::now();
-        v.0 = if v.1 > v.0 { (v.0 + d).min(v.1) } else { (v.0 - d).max(v.1) };
+        v.0 = winrust_common::motion::hover_toward(v.0, v.1 > 0.5, ms);
         v.0 == v.1
     });
     unsafe { windows_sys::Win32::Graphics::Gdi::InvalidateRect(h, std::ptr::null(), 0) };

@@ -45,6 +45,7 @@ mod gpu;
 mod strip;
 mod surface;
 mod tilt_fill;
+mod veil;
 #[cfg(test)]
 mod liquid_tests;
 
@@ -70,4 +71,5 @@ pub(crate) use capture::{aside, forget, home, note, refresh};
 pub(crate) use gpu::{ready, stop, sync_gpu, warm};
 pub(crate) use strip::repaint_strip;
 pub(crate) use surface::{base, finish, present};
+pub(crate) use veil::{opacity, veil};
 pub(crate) use tilt_fill::{Span, adopt, fill, frame, release, tilt};
