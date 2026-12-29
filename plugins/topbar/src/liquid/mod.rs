@@ -42,6 +42,7 @@ pub(crate) enum Mat {
 /// The solid pixels of a row, from and to, in each of the two pieces a surface may have; an empty one at the row's end.
 type Solid = [(i32, i32); 2];
 
+mod backdrop;
 mod capture;
 mod fade;
 mod gpu;

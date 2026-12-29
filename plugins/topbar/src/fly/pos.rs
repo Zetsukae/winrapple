@@ -227,12 +227,19 @@ pub(super) unsafe fn settle(k: Kind, x: i32, y: i32, w: i32, h: i32) {
 /// pixels): a right click on that bar opens its menu over the click, the way a right click on the primary bar does.
 pub(crate) fn move_menu(cx: i32, bar: HWND, top: bool) {
     if is_open(Kind::Menu) {
-        unsafe { at_bar(bar, |b| place_menu(cx, b, top)) };
+        unsafe { at_bar(bar, |b| place_menu(Kind::Menu, cx, b, top)) };
     }
 }
 
-unsafe fn place_menu(cx: i32, bar: RECT, top: bool) {
-    let (w, h) = (sc(size(Kind::Menu).0), sc(size(Kind::Menu).1));
+/// The same for the music controls, over their icon there.
+pub(crate) fn move_music(cx: i32, bar: HWND, top: bool) {
+    if is_open(Kind::Music) {
+        unsafe { at_bar(bar, |b| place_menu(Kind::Music, cx, b, top)) };
+    }
+}
+
+unsafe fn place_menu(k: Kind, cx: i32, bar: RECT, top: bool) {
+    let (w, h) = (sc(size(k).0), sc(size(k).1));
     let mut mi: MONITORINFO = zeroed();
     mi.cbSize = size_of::<MONITORINFO>() as u32;
     let mon = (GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONEAREST), &mut mi) != 0)
@@ -240,7 +247,7 @@ unsafe fn place_menu(cx: i32, bar: RECT, top: bool) {
     let (x, y) = crate::second::menu_pos(cx, mon, [bar.left, bar.top, bar.right, bar.bottom], w, h, sc(8), crate::second::current_edge());
     FIN.set((x, y));
     FIN_TOP.set(top);
-    settle(Kind::Menu, x, y, w, h);
+    settle(k, x, y, w, h);
 }
 
 /// Preserve the monitor and the edge the flyout was attached to, including during its slide-in.
@@ -285,7 +292,7 @@ pub(super) fn flyout_x(k: Kind, w: i32, sw: i32, bar_x: i32, bar_w: i32, start_l
     let raw = match k {
         Kind::Start | Kind::Tools if start_left => bar_x,
         Kind::Start | Kind::Tools => bar_x + (bar_w - w) / 2,
-        Kind::Menu => menu_x,
+        Kind::Menu | Kind::Music => menu_x,
         Kind::Screens | Kind::Cast => (sw - w) / 2,
         Kind::Quick | Kind::Volume | Kind::Wifi | Kind::Bt | Kind::Mixer | Kind::Cal => bar_x + bar_w - w,
     };

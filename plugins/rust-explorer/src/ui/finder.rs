@@ -16,6 +16,54 @@ pub(crate) fn on() -> bool {
     winrust_common::style::apple()
 }
 
+#[cfg(test)]
+thread_local!(pub(crate) static ONE_BAR: Cell<bool> = const { Cell::new(false) });
+
+/// Whether the toolbar is the window's only bar: the window buttons stand in it, and the tabs get a row under it once
+/// there are two.
+pub(crate) fn one_bar() -> bool {
+    #[cfg(test)]
+    return ONE_BAR.get();
+    #[cfg(not(test))]
+    winrust_common::style::one_bar()
+}
+
+/// Room for the window buttons at the right, logical px.
+pub(crate) const BUTTONS: i32 = winrust_common::style::buttons_width(3) + 4;
+
+/// How far the tabs are moved down from the window's top edge.
+pub(crate) fn tabs_dy() -> i32 { if one_bar() { sc(winrust_common::style::TOP - 6) } else { 0 } }
+
+/// Where the tabs end: what is dropped or scrolled above it is meant for them.
+pub(crate) fn tabs_end(n: usize) -> i32 {
+    if !one_bar() { sc(40) } else if n > 1 { sc(winrust_common::style::TOP + 36) } else { sc(winrust_common::style::TOP) }
+}
+
+/// How many tabs there are; while the state is held elsewhere, how many there were.
+pub(crate) fn tab_count() -> usize {
+    thread_local!(static LAST: Cell<usize> = const { Cell::new(1) });
+    if let Some(n) = ST.with(|s| s.try_borrow().ok().map(|s| s.tabs.len())) { LAST.set(n); }
+    LAST.get()
+}
+
+/// Whether nothing is at a point of the bar: there it moves the window.
+pub(crate) unsafe fn free(chrome: HWND, x: i32, y: i32) -> bool {
+    let mut r: RECT = std::mem::zeroed();
+    GetClientRect(chrome, &mut r);
+    let l = layout(r.right, tab_count());
+    y < sc(winrust_common::style::TOP) && hit(&l, x, y) == NONE && crumb_at(x, y).is_none() && !inside(&l.pill, x, y)
+}
+
+/// The second tab came or the last but one went: the row under the bar comes or goes with it.
+pub(crate) unsafe fn fit_tabs(chrome: HWND) {
+    if !one_bar() { return; }
+    let (h, mut c, mut r): (_, RECT, RECT) = (GetParent(chrome), std::mem::zeroed(), std::mem::zeroed());
+    if h.is_null() || IsIconic(h) != 0 { return; }
+    GetClientRect(chrome, &mut c);
+    GetClientRect(h, &mut r);
+    if c.bottom != chrome_height(r.right) { layout_children(r.right, r.bottom); }
+}
+
 /// The fill of a selected row and the colour of its texts: blue and white while the list has the focus, grey otherwise.
 pub(crate) fn selection(focus: bool) -> (u32, u32) {
     if focus { (pal().accent, winrust_common::style::rgb(255, 255, 255)) } else { (mix(listbg(), pal().text, 0.14), pal().text) }
@@ -95,6 +143,38 @@ mod tests {
         assert_eq!(folder_pixel(0xFFF4_F4F4), 0xFFF4_F4F4);
         assert_eq!(folder_pixel(0x0012_3400), 0x0012_3400);
         assert_eq!(folder_pixel(0x80FF_D75E) >> 24, 0x80);
+    }
+
+    #[test]
+    fn one_bar_holds_the_tools_and_leaves_room_for_the_window_buttons_and_for_dragging() {
+        FINDER.set(true);
+        ONE_BAR.set(true);
+        for dpi in [96, 120, 144, 192] {
+            set_dpi(dpi);
+            for width in [300, 420, 520, 760, 985, 1600, 2560] {
+                for n in [1, 2, 5] {
+                    let (cw, l) = (sc(width), layout(sc(width), n));
+                    let top = sc(winrust_common::style::TOP);
+                    let free = cw - sc(BUTTONS);
+                    for r in [l.back, l.fwd, l.up, l.reload, l.search, l.view, l.side, l.more] {
+                        assert!(r.right <= free && r.bottom <= top, "{width} at {dpi}");
+                    }
+                    assert!(l.pill.right - l.pill.left >= sc(if width < 520 { 0 } else { 100 }), "{width} at {dpi}: {}", l.pill.right - l.pill.left);
+                    assert!(l.pill.left > l.reload.right && l.pill.right < l.more.left);
+                    assert_eq!(hit(&l, free - sc(8), top / 2), NONE, "a place to take the window at");
+                    assert_eq!(chrome_height_of(cw, n), if n > 1 { sc(88) } else { top });
+                    if n > 1 {
+                        assert!(l.tabs[0].top >= top && l.tabs[0].bottom <= chrome_height_of(cw, n) && l.plus.top >= top);
+                    } else {
+                        assert_eq!((l.tabs.len(), l.tabs[0].right), (1, 0));
+                        if width >= 760 { assert_eq!(hit(&l, l.plus.left + 2, top / 2), PLUS); }
+                    }
+                }
+            }
+        }
+        set_dpi(96);
+        FINDER.set(false);
+        ONE_BAR.set(false);
     }
 
     #[test]

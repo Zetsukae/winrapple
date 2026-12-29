@@ -62,7 +62,7 @@ pub fn open_file(owner: HWND, filter: &str) -> Option<std::path::PathBuf> {
 }
 
 pub fn save_file(owner: HWND, initial: &str, filter: &str) -> Option<std::path::PathBuf> {
-    file_dialog(owner, true, initial, filter)
+    winrust_picker::choose_save(owner, initial.as_ref(), filter, || file_dialog(owner, true, initial, filter))
 }
 
 thread_local!(static PROMPT: Cell<i32> = const { Cell::new(0) }); // 0 open, 1 OK, 2 cancel

@@ -46,6 +46,12 @@ pub(crate) unsafe fn update() {
     SetTimer(h, TIMER, FRAME_MS, None); // step() fades it in or out and slows the timer when it rests
 }
 
+/// Keeps `quick::MEDIA` up to date, for the dock's music icon: by the players' events, and by asking.
+pub(crate) fn listen() {
+    poll_media();
+    watch_media();
+}
+
 /// Reads the media session on a worker thread (WinRT calls wait); one at a time.
 pub(super) fn poll_media() {
     crate::shared::spawn_one(&POLLING, crate::quick::read_media);

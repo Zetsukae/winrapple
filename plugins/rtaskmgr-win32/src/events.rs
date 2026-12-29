@@ -68,7 +68,7 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
             WM_ERASEBKGND => Some(1),
             WM_GETMINMAXINFO => unsafe {
                 let mmi = &mut *(l as *mut MINMAXINFO);
-                mmi.ptMinTrackSize = winapi::shared::windef::POINT { x: (860.0 * a.scale) as i32, y: (560.0 * a.scale) as i32 };
+                mmi.ptMinTrackSize = winapi::shared::windef::POINT { x: ((860.0 + crate::top::more_w()) * a.scale) as i32, y: (560.0 * a.scale) as i32 };
                 Some(0)
             },
             WM_DISPLAYCHANGE => {

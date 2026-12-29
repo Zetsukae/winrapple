@@ -10,6 +10,11 @@ pub(super) fn open_panel_replacing(k: Kind, old: HWND) {
     show_panel(k, None, true, old);
 }
 
+/// For the pointer alone: the app in front keeps the focus.
+pub(super) fn show_without_focus(k: Kind) {
+    show_panel(k, None, false, null_mut());
+}
+
 struct ReplaceGuard(HWND);
 impl Drop for ReplaceGuard {
     fn drop(&mut self) {
@@ -255,7 +260,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             unfocused_watch();
         }
         crate::liquid::note("open: focused");
-        if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Mixer | Kind::Cal) {
+        if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Mixer | Kind::Cal | Kind::Music) {
             SetTimer(hw, 1, 1000, None);
         }
         if k == Kind::Cal && cal_reminders_on() { reset_caret_timer(hw); }

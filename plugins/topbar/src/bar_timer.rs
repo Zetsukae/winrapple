@@ -151,6 +151,11 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             paint::sync_opaque_maximized(hwnd);
         }
         _ if wp == tray::hover::TIMER => tray::hover::show(hwnd),
+        _ if wp == mac::MUSIC_TIMER => mac::music_timer(hwnd),
+        _ if wp == mac::LOOK_TIMER => {
+            mac::look_under(hwnd);
+            second::look_under();
+        }
         _ if wp == 44 => edge_watch(hwnd),
         _ if wp == 45 => drop_target::bring_rest(hwnd), // a drag rested on an app button: its first window comes forward
         _ if wp == 46 => drop_target::drag_tick(), // a drag is over the bar: its picture stays above the bar, the cancel is polled

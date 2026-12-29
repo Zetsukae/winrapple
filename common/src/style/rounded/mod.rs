@@ -9,11 +9,15 @@ use windows_sys::Win32::{Foundation::*, Graphics::{Dwm::{DWMWA_WINDOW_CORNER_PRE
 mod buttons;
 mod caption;
 mod edge;
+mod menu;
+mod top;
 
-pub use buttons::{Sign, button_rect, buttons_width, paint_button};
+pub use buttons::{Sign, button_rect, buttons_width, paint_button, paint_round};
+pub use menu::title_menu;
+pub use top::{TOP, one_bar, one_bar_window, paint_top, top_part};
 
 /// The radius of a window's corners, logical px.
-const RADIUS: i32 = 18;
+pub const RADIUS: i32 = 18;
 
 #[derive(Clone, Copy)]
 struct State {
@@ -30,6 +34,8 @@ struct State {
     /// The caption button under the pointer and the one held down (HT* codes).
     button: (u32, u32),
     edge: edge::Edge,
+    /// One bar: the page has the title bar's place.
+    top: Option<top::Free>,
 }
 
 thread_local! {
@@ -61,7 +67,7 @@ pub fn round_window(h: HWND, bg: u32, text: u32, always: bool) {
             return;
         }
         let active = unsafe { GetForegroundWindow() } == h;
-        let new = State { old, bg, text, always, on: false, busy: false, active, cut: (0, 0, 0), button: (0, 0), edge: edge::Edge::default() };
+        let new = State { old, bg, text, always, on: false, busy: false, active, cut: (0, 0, 0), button: (0, 0), edge: edge::Edge::default(), top: None };
         WINDOWS.with_borrow_mut(|w| w.push((h as isize, new)));
     }
     change(h, |s| (s.bg, s.text, s.always) = (bg, text, always));
@@ -152,6 +158,9 @@ fn refresh(h: HWND, colours: bool) {
         unsafe { SetWindowRgn(h, null_mut(), 1) };
     }
     change(h, |s| s.busy = false);
+    if (s.top.is_some() || menu::has(h)) && get(h).is_some_and(|now| now.on != s.on) {
+        top::reframe(h); // the page gets the title bar's place, or gives it back
+    }
 }
 
 /// Windows paints its old title bar on its own at a new text or icon; not while the window counts as hidden.
@@ -179,6 +188,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
         let old = |wp, lp| CallWindowProcW(std::mem::transmute::<isize, WNDPROC>(s.old), h, msg, wp, lp);
         if msg == WM_NCDESTROY {
             s.edge.destroy();
+            menu::forget(h);
             WINDOWS.with_borrow_mut(|w| w.retain(|x| x.0 != h as isize));
             SetWindowLongPtrW(h, GWLP_WNDPROC, s.old);
             return old(wp, lp);
@@ -198,6 +208,9 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                     let r = old(wp, -1); // -1: without painting
                     caption::paint(h);
                     refresh(h, false);
+                    if s.top.is_some() {
+                        top::repaint(h);
+                    }
                     return r;
                 }
                 WM_SETTEXT | WM_SETICON => {
@@ -215,6 +228,12 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             if matches!(command, SC_MAXIMIZE | SC_RESTORE) {
                 let mut r = 0;
                 crate::winanim::zoom(h, command == SC_MAXIMIZE, || r = old(wp, lp));
+                return r;
+            }
+            if let Some(r) = top::message(h, &s, msg, wp, lp, || old(wp, lp)) {
+                return r;
+            }
+            if let Some(r) = menu::message(h, msg, wp, lp, || old(wp, lp)) {
                 return r;
             }
             if let Some(r) = caption::mouse(h, msg, wp, lp) {

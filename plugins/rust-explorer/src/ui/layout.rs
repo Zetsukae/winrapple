@@ -40,19 +40,30 @@ pub(crate) fn new_button_w() -> i32 {
 // Use only the client width so navigation and search never move the file list vertically.
 fn separate_address(cw: i32) -> bool { cw < sc(1100) && !finder::on() }
 
-pub(crate) fn chrome_height(cw: i32) -> i32 {
+pub(crate) fn chrome_height(cw: i32) -> i32 { chrome_height_of(cw, finder::tab_count()) }
+
+pub(crate) fn chrome_height_of(cw: i32, tabs: usize) -> i32 {
+    if finder::one_bar() { return finder::tabs_end(tabs); }
     sc(CHROME_H) + if separate_address(cw) { sc(44) } else { 0 }
 }
 
 pub(crate) fn layout(cw: i32, n: usize) -> Layout {
+    let one = finder::one_bar();
     let active = ST.with(|s| s.try_borrow().map_or(0, |s| s.active));
-    let TabStrip { tabs, close, prev: tabs_prev, next: tabs_next, plus, first: tab_first, visible: tab_visible } = layout_tabs(cw, n, active);
-    let (by0, by1, bs) = (sc(44), sc(80), sc(36));
+    let TabStrip { mut tabs, mut close, prev: mut tabs_prev, next: mut tabs_next, mut plus, first: tab_first, visible: tab_visible } = layout_tabs(cw, n, active);
+    let hidden = rc(0, 0, 0, 0);
+    if one {
+        for r in tabs.iter_mut().chain(&mut close).chain([&mut tabs_prev, &mut tabs_next, &mut plus]) {
+            if n < 2 { *r = hidden; } else if r.right > r.left { (r.top, r.bottom) = (r.top + finder::tabs_dy(), r.bottom + finder::tabs_dy()); }
+        }
+    }
+    // the tools end before the window buttons and a place to take the window at
+    let cw = if one { (cw - sc(finder::BUTTONS + 12)).max(0) } else { cw };
+    let (by0, by1, bs) = if one { (sc(8), sc(44), sc(36)) } else { (sc(44), sc(80), sc(36)) };
     let gap = sc(4);
     let step = bs + gap;
     let pad = sc(12).min(((cw - bs) / 2).max(0));
-    let slots = (cw - 2 * pad + gap) / step;
-    let hidden = rc(0, 0, 0, 0);
+    let slots = (cw - 2 * pad + gap - if one { sc(116) } else { 0 }) / step; // one bar: the path keeps some room
     let mut left = pad;
     let mut take_left = |priority| {
         if slots < priority { return hidden; }
@@ -75,6 +86,8 @@ pub(crate) fn layout(cw: i32, n: usize) -> Layout {
     let side = take_right(8);
     let view = take_right(7);
     let search = take_right(3);
+    if one && n < 2 { plus = take_right(9); }
+    let tools = if one { right + gap } else { search.left }; // where the tools at the right begin
     let (can_new, drives) = ST.with(|s| s.try_borrow().map_or((false, false), |s| (can_create(&s.dir), this_pc(&s.dir))));
     let new_left = reload.right + sc(6);
     let new = if can_new && slots >= 9 && !finder::on() {
@@ -96,8 +109,9 @@ pub(crate) fn layout(cw: i32, n: usize) -> Layout {
         let left = sc(12).min(cw / 2);
         rc(left, sc(CHROME_H), cw - left, chrome_height(cw) - sc(8))
     } else {
-        rc(cmds.last().map_or(start, |r| r.right + sc(8)), by0, search.left - sc(8), by1)
+        rc(cmds.last().map_or(start, |r| r.right + sc(8)), by0, tools - sc(8), by1)
     };
+
     Layout { tabs, close, tabs_prev, tabs_next, tab_first, tab_visible, plus, back, fwd, up, reload, new, pill, search, view, side, more, cmds }
 }
 
@@ -161,7 +175,7 @@ pub unsafe fn remote_tab_drag(h: HWND, sx: i32, sy: i32) -> Option<usize> {
     ScreenToClient(chrome, &mut p);
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(chrome, &mut cr);
-    let slot = if p.y >= 0 && p.y < sc(40) { tab_gap(&layout(cr.right, n).tabs, p.x) } else { n };
+    let slot = if p.y >= 0 && p.y < finder::tabs_end(n) { tab_gap(&layout(cr.right, n).tabs, p.x) } else { n };
     if REMOTE_HOVER.replace(Some(slot)) != Some(slot) { InvalidateRect(chrome, ptr::null(), 0); }
     Some(slot)
 }

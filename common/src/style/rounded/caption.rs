@@ -145,7 +145,16 @@ pub(super) fn paint(h: HWND) {
             }
             let mut title = [0u16; 256];
             let n = InternalGetWindowText(h, title.as_mut_ptr(), 256).max(0) as usize;
-            write(names, &title[..n], RECT { left: x, right: end - px(8), ..all }, ink, DT_LEFT | DT_END_ELLIPSIS);
+            let mut stop = end - px(8);
+            if super::menu::has(h) {
+                let mut size: SIZE = std::mem::zeroed();
+                let before = SelectObject(mem, names);
+                GetTextExtentPoint32W(mem, title.as_ptr(), n as i32, &mut size);
+                SelectObject(mem, before);
+                let from = super::menu::paint(h, mem, names, size.cx, RECT { left: x, right: stop, ..all }, ink, p.dpi);
+                stop = if from > x { from } else { x };
+            }
+            write(names, &title[..n], RECT { left: x, right: stop, ..all }, ink, DT_LEFT | DT_END_ELLIPSIS);
             BitBlt(dc, seen.left, seen.top, w - seen.left, p.caption - seen.top, mem, seen.left, seen.top, SRCCOPY);
             SelectObject(mem, old);
             for o in [bmp as HGDIOBJ, names as HGDIOBJ] {

@@ -199,7 +199,7 @@ pub(super) fn row_icon(i: usize) -> i32 {
 
 /// The tabs are painted by the chrome window from State.tabs: "setting a tab's text" is just a repaint.
 pub(super) fn tab_text(tab: HWND, _i: usize, _text: &str, _insert: bool) {
-    if !tab.is_null() { unsafe { InvalidateRect(tab, ptr::null(), 0) }; }
+    if !tab.is_null() { unsafe { ui::finder::fit_tabs(tab); InvalidateRect(tab, ptr::null(), 0) }; }
 }
 
 /// Strips a Windows shortcut extension (`.lnk` / `.url` / `.pif`) when a non-empty stem precedes it.

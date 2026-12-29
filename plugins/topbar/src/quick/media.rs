@@ -89,7 +89,7 @@ pub(super) fn manager() -> Option<windows::Media::Control::GlobalSystemMediaTran
     kept.clone()
 }
 
-fn session() -> Option<Session> {
+pub(super) fn session() -> Option<Session> {
     preferred_session(&manager()?)
 }
 

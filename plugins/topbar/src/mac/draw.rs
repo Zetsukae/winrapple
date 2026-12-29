@@ -196,6 +196,8 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             text(dc, &format!("{}%", d.pct), RECT { left: tb.left + slot.pct, top, right: tb.right + sc(40), bottom: bot }, if d.pct <= 15 { BAD } else { ink }, DT_LEFT | DT_NOCLIP);
         }
     }
+    let nw = music_w();
+    if nw > 0 { super::music::paint_icon(dc, cell(music_x(&l), nw), f_glyph, mark, lit(MUSIC, hot == MUSIC)); }
     // the bell: lit in the accent with their number when notifications wait
     let bw = bell_w();
     if bw > 0 {

@@ -62,4 +62,4 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `wndproc/` | main window procedure (`mod.rs`, `events.rs`). |
 | `zipx/` | Our own ZIP engine (`mod.rs`, `huffman.rs`, `deflate.rs`, `inflate.rs`, `write.rs`, `read.rs`, `names.rs`). |
 
-`picker/src/` holds the file-only Open dialog: `lib.rs` (public API, `View`, `run`, `open`), `window.rs` (window procedure, layout, controls, navigation, shortcuts), `listing.rs`, `paint.rs` and `main.rs`.
+`picker/src/` holds the file-only Open and Save dialog: `lib.rs` (public API, `View`, `run`, `open`, `save`), `save.rs` (name rules, the question before replacing, a new folder's name), `window.rs` (window procedure, layout, controls, navigation, shortcuts), `listing.rs`, `paint.rs` and `main.rs`.

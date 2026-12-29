@@ -7,10 +7,95 @@ const ICON: RECT = RECT { left: 900, top: 1010, right: 950, bottom: 1060 };
 fn the_genie_starts_at_the_window_and_ends_in_the_icon() {
     for icon in [ICON, RECT { top: 10, bottom: 60, ..ICON }, RECT { left: 5, top: 300, right: 55, bottom: 350 }] {
         for (t, r) in [(0.0, W), (1.0, icon)] {
-            let s = genie(W, icon, t, 100, 600);
-            let all = s.iter().map(|s| s.to).reduce(union).unwrap();
-            assert_eq!((all.left, all.top, all.right, all.bottom), (r.left, r.top, r.right, r.bottom), "{t}");
+            let b = genie(W, icon, t);
+            let (top, bottom) = b.ends();
+            assert_eq!((top.round() as i32, bottom.round() as i32), (r.top, r.bottom), "{t}");
+            for y in [top, (top + bottom) / 2.0, bottom] {
+                let (left, right, _) = b.row(y);
+                assert_eq!((left.round() as i32, right.round() as i32), (r.left, r.right), "{t}");
+            }
         }
+    }
+}
+
+/// A picture with thin lines and letters' worth of detail.
+fn sample(w: usize, h: usize) -> Vec<u32> {
+    let dot = |x: usize, y: usize| if y < 40 { 0x3A3A3C } else if y % 24 < 10 && x % 9 < 5 && x > 30 && x < w - 60 { 0xF2F2F7 } else { 0x1E1E20 };
+    (0..w * h).map(|i| dot(i % w, i / w)).collect()
+}
+
+const SHEET: RECT = RECT { left: 300, top: 100, right: 1100, bottom: 1060 };
+
+fn frame(p: &Picture, t: f32, icon: RECT, opacity: f32) -> Vec<u32> {
+    let (w, h) = ((SHEET.right - SHEET.left) as usize, (SHEET.bottom - SHEET.top) as usize);
+    let mut out = vec![0x55555555; w * h];
+    p.draw(&genie(W, icon, t), opacity, (SHEET.left, SHEET.top), w, 0, &mut out);
+    out
+}
+
+#[test]
+fn the_first_frame_is_the_window_to_the_pixel() {
+    let px = sample(800, 600);
+    let p = Picture::new(800, 600, px.clone(), 0.0);
+    let out = frame(&p, 0.0, ICON, 1.0);
+    assert!(out[..800 * 600].iter().zip(&px).all(|(a, b)| *a == b | 0xFF00_0000));
+    assert!(out[800 * 600..].iter().all(|p| *p == 0));
+    // the round corners: nothing outside, all inside
+    let p = Picture::new(800, 600, px, 18.0);
+    let out = frame(&p, 0.0, ICON, 1.0);
+    assert!(out[0] == 0 && out[799] == 0 && out[599 * 800] == 0 && out[20 * 800 + 20] >> 24 == 255);
+}
+
+#[test]
+fn a_bent_window_has_soft_sides_and_no_holes() {
+    let p = Picture::new(800, 600, vec![0xFFFFFF; 800 * 600], 0.0);
+    for t in 1..20 {
+        let out = frame(&p, t as f32 / 20.0, ICON, 1.0);
+        let (mut soft, mut last) = (0, None::<(usize, usize)>);
+        for row in out.chunks(800) {
+            let Some(l) = row.iter().position(|p| *p != 0) else { continue };
+            let r = row.iter().rposition(|p| *p != 0).unwrap();
+            assert!(row[(l + 1).min(r)..r].iter().all(|p| p >> 24 == 255 || row[l] >> 24 < 255), "hole at {t}");
+            soft += [l, r].iter().filter(|x| (1..255).contains(&(row[**x] >> 24))).count();
+            // premultiplied: no colour above its alpha
+            assert!(row.iter().all(|p| p & 0xFF <= p >> 24));
+            if let Some((a, b)) = last {
+                assert!(l.abs_diff(a) < 12 && r.abs_diff(b) < 12, "a step at {t}");
+            }
+            last = Some((l, r));
+        }
+        assert!(soft > 20, "{t}: {soft}");
+    }
+}
+
+#[test]
+fn a_faded_picture_keeps_its_colours() {
+    let out = frame(&Picture::new(800, 600, vec![0x00FF80; 800 * 600], 0.0), 0.0, ICON, 0.5);
+    assert_eq!(out[400], 0x7F00_7F40);
+}
+
+/// Frames as files and the time they take: WARP_SHOT=<folder>.
+#[test]
+#[ignore = "writes pictures"]
+fn frames_as_files() {
+    let Ok(dir) = std::env::var("WARP_SHOT") else { return };
+    let p = Picture::new(800, 600, sample(800, 600), 18.0);
+    for i in [0, 3, 6, 9, 12, 14, 16] {
+        let out = frame(&p, i as f32 / 20.0, ICON, 1.0);
+        let mut f = [800i32.to_le_bytes(), 960i32.to_le_bytes()].concat();
+        f.extend(out.iter().flat_map(|p| p.to_le_bytes()));
+        std::fs::write(format!("{dir}/warp{i:02}.raw"), f).unwrap();
+    }
+    // the largest there is here: a maximized window on 2560 x 1440
+    let (w, icon) = (RECT { left: 0, top: 40, right: 2560, bottom: 1360 }, RECT { left: 1300, top: 1370, right: 1350, bottom: 1420 });
+    let start = Instant::now();
+    let p = Picture::new(2560, 1320, sample(2560, 1320), 0.0);
+    println!("made in {:?}", start.elapsed());
+    let mut out = vec![0; 2560 * 1380];
+    for i in 0..8 {
+        let start = Instant::now();
+        p.draw(&genie(w, icon, i as f32 / 8.0), 1.0, (0, 40), 2560, 0, &mut out);
+        println!("frame {i} in {:?}", start.elapsed());
     }
 }
 
@@ -31,16 +116,6 @@ fn a_second_way_ends_the_first_and_the_same_one_is_not_begun_twice() {
     assert!(!down.open() && up.open());
     drop(down);
     assert!(up.open());
-}
-
-#[test]
-fn the_strips_never_leave_a_gap() {
-    for t in 0..=40 {
-        let s = genie(W, ICON, t as f32 / 40.0, 120, 600);
-        assert_eq!((s[0].from.0, s[119].from.1), (0, 600));
-        assert!(s.windows(2).all(|p| p[0].from.1 == p[1].from.0 && p[0].to.bottom == p[1].to.top), "{t}");
-        assert!(s.iter().all(|s| s.to.left >= W.left && s.to.right <= W.right && s.to.bottom <= ICON.bottom));
-    }
 }
 
 /// Shows a window of its own on the real screen for two seconds, minimizes, restores and maximizes it as a user would and takes
@@ -171,4 +246,25 @@ println!("played {} after {:?}", minimize(of, DOCK, null_mut()), t.elapsed());
         }
         DestroyWindow(h);
     }
+}
+
+/// Windows takes the pictures: a refused one leaves the window empty, and the animation is simply not there.
+#[test]
+fn windows_takes_the_pictures_of_the_sheet() {
+    let at = RECT { left: 100, top: 100, right: 500, bottom: 400 };
+    let icon = RECT { left: 280, top: 600, right: 330, bottom: 650 };
+    let picture = Picture::new(400, 300, vec![0x0033_6699; 400 * 300], 18.0);
+    let mut sheet = Sheet::new(union(at, icon), null_mut()).unwrap();
+    for t in [0.0, 0.3, 0.6, 1.0] {
+        assert!(sheet.draw(&picture, &genie(at, icon, t), 1.0), "{t}: {}", std::io::Error::last_os_error());
+    }
+    assert!(sheet::fade(sheet.window(), 0.5), "{}", std::io::Error::last_os_error());
+}
+
+/// The old look once lay over half of the way: the window seemed to jump.
+#[test]
+fn the_way_of_a_maximized_window_is_seen() {
+    assert_eq!((zoomed(0.0), zoomed(1.0)), ((0.0, 1.0), (1.0, 0.0)));
+    let clear = (0..=100).map(|i| zoomed(i as f32 / 100.0)).find(|z| z.1 == 0.0).unwrap();
+    assert!(clear.0 < 0.15, "{clear:?}");
 }

@@ -187,16 +187,22 @@ pub(super) fn drop_editor_font() {
 }
 
 // tabs on top, then the menu row, the text, the status line
-pub(super) const STRIP: i32 = 42;
-pub(super) const ROW: i32 = 34;
+const STRIP: i32 = 42;
+const ROW: i32 = 34;
 pub(super) const STATUS: i32 = 28;
 pub(super) const MENUS: usize = 91; // 91..=93
+
+/// The height of the tabs and of the menus under them; in the round Apple look both stand in the window's one bar.
+fn rows() -> (i32, i32) {
+    if theme::one_bar() { (px(winrust_common::style::TOP), 0) } else { (px(STRIP), px(ROW)) }
+}
 
 pub(super) fn layout() {
     let h = main_h();
     let (cx, cy) = client(h);
     let docs = DOCS.with_borrow(Clone::clone);
-    let (strip, row, status) = (px(STRIP), px(ROW), px(STATUS));
+    let ((strip, row), status) = (rows(), px(STATUS));
+    if theme::one_bar() { return one_bar(h, &docs, cx, cy); }
     let plus = px(36);
     let width = ((cx - plus - px(16)) / docs.len().max(1) as i32).min(px(220));
     for (i, d) in docs.iter().enumerate() {
@@ -207,6 +213,28 @@ pub(super) fn layout() {
     for i in 0..3 {
         place(unsafe { GetDlgItem(h, (MENUS + i) as i32) }, px(6) + i as i32 * px(72), strip + px(3), px(68), row - px(6));
     }
+    unsafe { InvalidateRect(h, std::ptr::null(), 0) };
+}
+
+/// Menus, tabs and the window's buttons side by side; beside the tabs some room stays to take the window at.
+fn one_bar(h: HWND, docs: &[Doc], cx: i32, cy: i32) {
+    let (top, status, plus) = (px(winrust_common::style::TOP), px(STATUS), px(30));
+    let (y, tall) = (px(12), px(28));
+    let mut x = px(8);
+    for i in 0..3 {
+        let name = unsafe { GetDlgItem(h, (MENUS + i) as i32) };
+        let wide = theme::text_width(&text(name)) + px(18);
+        place(name, x, y, wide, tall);
+        x += wide;
+    }
+    x += px(8);
+    let end = cx - px(winrust_common::style::buttons_width(3) + 28) - plus;
+    let width = ((end - x).max(0) / docs.len().max(1) as i32).min(px(200));
+    for (i, d) in docs.iter().enumerate() {
+        place(d.tab as HWND, x + i as i32 * width, y - px(1), width - px(2), tall + px(6)); // a tab's capsule is 6 px less high
+        place(d.edit as HWND, 0, top + 1, cx, cy - top - 1 - status);
+    }
+    place(unsafe { GetDlgItem(h, 90) }, x + docs.len() as i32 * width + px(2), y, plus - px(2), tall);
     unsafe { InvalidateRect(h, std::ptr::null(), 0) };
 }
 
@@ -252,11 +280,13 @@ pub(super) fn paint(h: HWND) {
     draw::paint(h, |dc, r| {
         let p = pal();
         draw::fill(dc, &r, p.bg);
-        draw::fill(dc, &RECT { bottom: px(STRIP), ..r }, theme::strip());
-        let y = px(STRIP) + px(ROW);
+        let (strip, row) = rows();
+        draw::fill(dc, &RECT { bottom: strip, ..r }, theme::strip());
+        let y = strip + row;
         draw::fill(dc, &RECT { top: y, bottom: y + 1, ..r }, p.line);
         let s = RECT { top: r.bottom - px(STATUS), ..r };
         draw::fill(dc, &RECT { bottom: s.top + 1, ..s }, p.line);
+        winrust_common::style::paint_top(h, dc);
         let Some([pos, count, zoom, eol, enc]) = parts else { return };
         let f = Font::new(crate::theme::ui_face(), 9, 400);
         let one = DT_SINGLELINE | DT_VCENTER;

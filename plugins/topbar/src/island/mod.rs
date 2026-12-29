@@ -29,7 +29,7 @@ mod wnd;
 
 use draw::*;
 pub(crate) use draw::{decode_island_opacity, encode_island_opacity};
-pub(crate) use feed::{brightness, keys, language, remind, update};
+pub(crate) use feed::{brightness, keys, language, listen, remind, update};
 use feed::{covered, poll_media, vol_glyph};
 use gfx::*;
 pub(crate) use gfx::gp_rounded;

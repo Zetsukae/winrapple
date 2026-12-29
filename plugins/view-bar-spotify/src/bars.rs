@@ -21,6 +21,12 @@ pub fn oxid(bar: &Bar) -> bool {
     (bar.rect.right - bar.rect.left) < mon_w * 9 / 10
 }
 
+/// Whether the bar is a dock: it stands free of both sides of its monitor, however narrow that is.
+pub fn dock(bar: &Bar) -> bool {
+    let m = monitor(bar.hwnd).1;
+    winrust() && bar.rect.left > m.left + 2 && bar.rect.right < m.right - 2
+}
+
 /// Barras dos outros monitores, da esquerda para a direita.
 pub fn others() -> Vec<HWND> {
     let class = if winrust() { w!("topbar_second") } else { w!("Shell_SecondaryTrayWnd") };

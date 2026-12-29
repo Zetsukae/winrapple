@@ -45,36 +45,97 @@ fn scan(path: &Path, stale: impl Fn() -> bool) -> io::Result<Vec<Row>> {
     Ok(rows)
 }
 
+/// What is asked of a place.
+#[derive(Clone, Debug)]
+pub enum Want {
+    Look,
+    /// The file, or the rows of the folder.
+    Open,
+    /// This file to be saved; the place itself goes first if it is a folder.
+    Save(PathBuf),
+    /// A new folder with this name, or the next free one.
+    Make(&'static str),
+    /// Another name for the folder; then its rows, or those around it.
+    Rename { to: String, enter: bool },
+}
+
 pub enum Result {
     Folder(PathBuf, Vec<Row>),
     File(PathBuf),
+    /// The file to save and whether there is one already.
+    Save(PathBuf, bool),
+    /// The rows with a new folder of this name.
+    Made(PathBuf, Vec<Row>, String),
+    /// The folder keeps its name: the new one is taken.
+    Refused,
     Failed,
+}
+
+fn make(path: &Path, base: &str) -> io::Result<String> {
+    for n in 1..1000 {
+        let name = if n == 1 { base.to_owned() } else { format!("{base} ({n})") };
+        match fs::create_dir(path.join(&name)) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            made => return made.map(|()| name),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// Never takes another one's place: `fs::rename` would.
+fn rename(from: &Path, to: &str) -> io::Result<PathBuf> {
+    let new = from.with_file_name(to);
+    let same = from.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == to.to_lowercase());
+    if !same && fs::symlink_metadata(&new).is_ok() { return Err(io::ErrorKind::AlreadyExists.into()); }
+    if new != from { fs::rename(from, &new)?; }
+    Ok(new)
+}
+
+fn answer(path: PathBuf, want: Want, stale: impl Fn() -> bool) -> io::Result<Result> {
+    let rows = |path: PathBuf| scan(&path, &stale).map(|rows| Result::Folder(path, rows));
+    match want {
+        Want::Open if path.is_file() => Ok(Result::File(path)),
+        Want::Save(file) if !path.is_dir() => {
+            if !file.parent().is_some_and(Path::is_dir) { return Err(io::ErrorKind::NotFound.into()); }
+            match fs::metadata(&file) {
+                Ok(m) if m.is_dir() => rows(file),
+                there => Ok(Result::Save(std::path::absolute(&file)?, there.is_ok() || fs::symlink_metadata(&file).is_ok())),
+            }
+        }
+        Want::Look | Want::Open | Want::Save(_) => rows(path),
+        Want::Make(base) => {
+            let name = make(&path, base)?;
+            let rows = scan(&path, &stale)?;
+            Ok(Result::Made(path, rows, name))
+        }
+        Want::Rename { to, enter } => {
+            let new = match rename(&path, &to) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(Result::Refused),
+                new => new?,
+            };
+            rows(if enter { new } else { path.parent().unwrap_or(&path).to_owned() })
+        }
+    }
 }
 
 pub struct Reader {
     generation: Arc<AtomicUsize>,
-    send: mpsc::Sender<(usize, PathBuf, bool)>,
+    send: mpsc::Sender<(usize, PathBuf, Want)>,
     receive: mpsc::Receiver<(usize, Result)>,
 }
 
 impl Reader {
     pub fn new(window: isize) -> io::Result<Self> {
-        let (send, rx) = mpsc::channel::<(usize, PathBuf, bool)>();
+        let (send, rx) = mpsc::channel::<(usize, PathBuf, Want)>();
         let (tx, receive) = mpsc::channel();
         let generation = Arc::new(AtomicUsize::new(0));
         let current = generation.clone();
         std::thread::Builder::new().spawn(move || {
-            while let Ok((id, path, accept)) = rx.recv() {
+            while let Ok((id, path, want)) = rx.recv() {
                 let stale = || current.load(Relaxed) != id;
-                if stale() { continue; }
-                let result = if accept && path.is_file() {
-                    Result::File(path)
-                } else {
-                    match scan(&path, stale) {
-                        Ok(rows) => Result::Folder(path, rows),
-                        Err(_) => Result::Failed,
-                    }
-                };
+                // a folder's name is given even if something else was asked meanwhile
+                if stale() && !matches!(want, Want::Rename { .. }) { continue; }
+                let result = answer(path, want, stale).unwrap_or(Result::Failed);
                 if !stale() {
                     if tx.send((id, result)).is_err() { break; }
                     unsafe { PostMessageW(window as _, super::READY, 0, 0); }
@@ -84,9 +145,9 @@ impl Reader {
         Ok(Self { generation, send, receive })
     }
 
-    pub fn request(&self, path: PathBuf, accept: bool) -> bool {
+    pub fn request(&self, path: PathBuf, want: Want) -> bool {
         let id = self.generation.fetch_add(1, Relaxed)+1;
-        self.send.send((id, path, accept)).is_ok()
+        self.send.send((id, path, want)).is_ok()
     }
 
     pub fn next(&self) -> Option<Result> {
@@ -115,14 +176,35 @@ mod tests {
     #[test]
     fn stale_and_failed_requests_do_not_publish_old_rows() {
         let r = Reader::new(0).unwrap();
-        for _ in 0..64 { assert!(r.request(std::env::temp_dir(), false)); }
-        assert!(r.request(PathBuf::new(), false));
+        for _ in 0..64 { assert!(r.request(std::env::temp_dir(), Want::Look)); }
+        assert!(r.request(PathBuf::new(), Want::Look));
         let deadline = std::time::Instant::now()+std::time::Duration::from_secs(5);
         loop {
             if let Some(item) = r.next() { assert!(matches!(item, Result::Failed)); return; }
             assert!(std::time::Instant::now()<deadline);
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
+    }
+
+    #[test]
+    fn saving_looks_first_and_never_takes_anothers_place() {
+        let dir = std::env::temp_dir().join(format!("winrust-picker-save-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let ask = |path: &str, want: Want| answer(dir.join(path), want, || false);
+        fs::write(dir.join("old.txt"), "old").unwrap();
+        assert!(matches!(ask("old", Want::Save(dir.join("old.txt"))), Ok(Result::Save(_, true))));
+        assert!(matches!(ask("new", Want::Save(dir.join("new.txt"))), Ok(Result::Save(p, false)) if p == dir.join("new.txt")));
+        assert!(ask(r"gone\a", Want::Save(dir.join(r"gone\a.txt"))).is_err());
+        for name in ["Trip", "Trip (2)"] {
+            let made = answer(dir.clone(), Want::Make("Trip"), || false);
+            assert!(matches!(made, Ok(Result::Made(_, rows, n)) if n == name && rows.iter().any(|r| r.dir && r.name == name)));
+        }
+        assert!(matches!(ask("Trip", Want::Save(dir.join("Trip.txt"))), Ok(Result::Folder(p, _)) if p == dir.join("Trip")));
+        for to in ["Trip", "old.txt"] { assert!(matches!(ask("Trip (2)", Want::Rename { to: to.into(), enter: true }), Ok(Result::Refused))); }
+        assert!(matches!(ask("Trip (2)", Want::Rename { to: "Rome".into(), enter: true }), Ok(Result::Folder(p, _)) if p == dir.join("Rome")));
+        assert!(matches!(ask("Rome", Want::Rename { to: "ROME".into(), enter: false }), Ok(Result::Folder(p, rows)) if p == dir && rows.iter().any(|r| r.name == "ROME")));
+        assert_eq!(fs::read(dir.join("old.txt")).unwrap(), b"old");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

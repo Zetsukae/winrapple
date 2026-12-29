@@ -32,7 +32,7 @@ impl App {
         let title = R::new(band.l + px(20.0), 0, band.l + px(320.0), band.b);
         // кнопки справа налево
         let mut buttons = vec![];
-        let mut right = band.r - px(12.0);
+        let mut right = band.r - px(crate::top::buttons_w() + 12.0);
         // like Windows' own: with Explorer selected on "Processes" the button restarts it instead of taking the desktop away
         let restart = ui.page == Page::Processes && ui.sel.as_ref().and_then(|k| ui.rows.iter().find(|r| &r.key == k)).is_some_and(crate::restart::offered);
         let mut all = page_buttons(ui.page);
@@ -40,7 +40,7 @@ impl App {
             *b = (Btn::Restart, crate::restart::label(), '\u{E72C}');
         }
         let mut widths: Vec<i32> = all.iter().map(|b| if b.1.is_empty() { px(ICON_BTN_W) } else { g.text_w(b.1, Font::Ui) + px(48.0) }).collect();
-        let search_l = title.l + (g.text_w(page_title(ui.page), Font::Title) + px(20.0)).max(px(190.0));
+        let search_l = title.l + (g.text_w(page_title(ui.page), Font::Title) + px(20.0)).max(px(if crate::top::one_bar() { 0.0 } else { 190.0 }));
         let cue_w = g.text_w(search_placeholder(), Font::Ui);
         let need_search = search_min_w(cue_w, s);
         if ui.page_has_search() {
@@ -53,7 +53,7 @@ impl App {
             right -= bw + px(4.0);
         }
         buttons.reverse();
-        let btn_left = buttons.first().map_or(band.r, |b| b.0.l);
+        let btn_left = buttons.first().map_or(right, |b| b.0.l);
         let sw = px(SEARCH_MAX_LOGICAL).max(need_search).min((btn_left - px(12.0) - search_l).max(px(SEARCH_MIN_LOGICAL)));
         let sx = ((band.l + btn_left) / 2 - sw / 2 + px(60.0)).min(btn_left - px(12.0) - sw).max(search_l);
         let search = R::new(sx, px(10.0), sx + sw, px(10.0 + 32.0));
@@ -213,6 +213,7 @@ impl App {
                 self.draw_nav(&g, ui, lay);
                 self.draw_overlay(&g, ui, lay.client);
                 self.draw_run_dialog(&g, ui, lay);
+                crate::top::paint(hwnd, mem, ui, lay);
                 self.keep_looks(&g, ui, &d);
                 winapi::um::wingdi::BitBlt(hdc, 0, 0, w, h, mem, 0, 0, winapi::um::wingdi::SRCCOPY);
                 winapi::um::wingdi::SelectObject(mem, old);

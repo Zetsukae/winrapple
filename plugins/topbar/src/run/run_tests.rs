@@ -670,3 +670,16 @@ fn win_ctrl_t_and_third_party_win_chords_pass_through_without_explorer() {
     assert!(!is_win_mask_vk(VK_LWIN as u32, true));
     assert!(!is_win_mask_vk(VK_LWIN as u32, false));
 }
+
+#[test]
+fn a_window_moved_with_win_masks_the_release_itself() {
+    use super::{CHORD_NEEDS_E8, WIN_ALONE, WIN_MASKED_SESSION, WIN_SESSION, hook_match::chord_needs_masked_release, win_used};
+    use std::sync::atomic::Ordering::Relaxed;
+    // Win+E had its 0xE8 in this same hold, then a window was dragged while Win kept repeating
+    WIN_SESSION.store(7, Relaxed);
+    WIN_MASKED_SESSION.store(7, Relaxed);
+    WIN_ALONE.store(true, Relaxed);
+    win_used();
+    assert!(!WIN_ALONE.load(Relaxed)); // our Start stays shut
+    assert!(chord_needs_masked_release(CHORD_NEEDS_E8.swap(false, Relaxed), WIN_SESSION.load(Relaxed), WIN_MASKED_SESSION.load(Relaxed)));
+}

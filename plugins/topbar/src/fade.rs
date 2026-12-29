@@ -6,11 +6,8 @@
 //! come from is put together pixel by pixel from what is known: where the glass is bare, where it was.
 //! Pure, so the rules can be tested without Windows. Pixels are premultiplied BGRA.
 
-/// How long the way takes when the glass looks behind itself every `look` seconds (0: only when a window moves): a
-/// second at most, and never longer than until the next look, so with a look every second it never stands still.
-pub(crate) fn length_ms(look: u8) -> u32 {
-    if look == 0 { 1000 } else { (look as u32 * 1000).min(1000) }
-}
+/// How long the way takes: soft, but over before the window that left looks like a reflection of its own in the glass.
+pub(crate) const LENGTH_MS: u32 = 350;
 
 /// How far the way is after `ms` of `length` ms, 0..=256. Even steps: one way goes straight over into the next.
 pub(crate) fn part(ms: u32, length: u32) -> u32 {
@@ -94,8 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn it_takes_a_second_at_most_and_no_longer_than_until_the_next_look() {
-        assert_eq!([length_ms(0), length_ms(1), length_ms(2), length_ms(10)], [1000, 1000, 1000, 1000]);
+    fn the_way_has_a_start_and_an_end() {
         assert_eq!([part(0, 1000), part(500, 1000), part(1000, 1000), part(5000, 1000)], [0, 128, 256, 256]);
         assert_eq!(part(10, 0), 256, "no way to go: there at once");
     }
@@ -110,7 +106,7 @@ mod tests {
         let from = begin(&last, &last, &[old, old, old, old, 0x8020_2020], &[new, new, new, new, 0x8040_4040], &now);
         assert_eq!(from[0], old, "the glass comes from what was on screen");
         assert_eq!(from[1], icon, "an icon is not touched");
-        assert_eq!(from[2], new, "what left is gone at once, not in a second");
+        assert_eq!(from[2], new, "what left is gone at once, not on the way");
         assert_eq!(from[3], px(53, 53, 53), "what came is there at once, over the old glass");
         assert_eq!(from[4], now[4], "the soft edge is not blended");
     }

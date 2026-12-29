@@ -211,6 +211,7 @@ pub(crate) unsafe fn tip_cx(l: &Layout, h: i32) -> i32 {
         TOOLS => l.lead_pos(h).unwrap_or(l.x0) + l.bw / 2,
         SEARCH | TASKVIEW if mac_dock() => mac::lead_cx(h),
         BELL => mac::bell_x(l) + mac::bell_w() / 2,
+        MUSIC => mac::music_x(l) + mac::music_w() / 2,
         SEARCH | TASKVIEW => l.lead_pos(h).unwrap_or(l.x0) + l.bw / 2,
         CLOCK => (l.clock.0 + l.clock.1) / 2,
         SHOWDESK if win7() && !vert() => l.showdesk_x + sc(showdesk_w() / 2),

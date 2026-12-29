@@ -120,6 +120,7 @@ mod tiler; // automatic tiling while it is switched on
 mod snap_group;
 mod unsnap; // a snapped window gets its size back when pulled away
 mod snapview; // the drag-to-edge snap's rule and its preview while dragging
+mod win_drag; // Win + the left button moves a window
 mod winkeys; // Win+arrow keys without Explorer: the snap table and its geometry, pure (host-tested)
 mod jump; // the apps' own jump lists in the right-click menu
 mod gesture; // three-finger touchpad swipes: the rule, pure (host-tested)

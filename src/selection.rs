@@ -88,6 +88,11 @@ pub(crate) fn preselected(name: &str, installed: bool, fresh: bool) -> bool {
     installed || (fresh && replaces_nothing(name))
 }
 
+/// "Only replace the taskbar": the taskbar and nothing else. A cleanup that has run stays, it is not a part of winrapple.
+pub(crate) fn taskbar_only(name: &str, cleanup: bool, installed: bool) -> bool {
+    name == "topbar" || (cleanup && installed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +104,16 @@ mod tests {
         let find = |name: &str| plugins.iter().position(|&plugin| plugin == name);
         assert_eq!(install_order(&[RUST_EXPLORER, "all", "topbar"], defaults, find), Ok(vec![0, 1, 2]));
         assert_eq!(install_order(&["purge", "unknown"], defaults, find), Err("unknown"));
+    }
+
+    #[test]
+    fn only_the_taskbar_leaves_out_every_other_part() {
+        for name in ["rust-search", "rtaskmgr-win32", RUST_EXPLORER, "rust-settings", "wintools"] {
+            assert!(!taskbar_only(name, false, true) && !taskbar_only(name, false, false), "{name}");
+        }
+        assert!(taskbar_only("topbar", false, false));
+        // what debloat turned off is not turned on again, and nothing is cleaned up unasked
+        assert!(taskbar_only("debloat", true, true) && !taskbar_only("debloat", true, false));
     }
 
     #[test]

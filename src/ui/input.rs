@@ -35,6 +35,9 @@ pub(crate) unsafe fn hit(hwnd: HWND, lp: isize) -> Option<usize> {
             if !upd && inside(wt_pill_box()) {
                 return Some(ID_WT_PILL);
             }
+            if !upd && inside(ONLY) {
+                return Some(ID_ONLY);
+            }
             if let Some(i) = desk::part_at(inside) {
                 return (!upd || STALE[i].load(Relaxed)).then_some(ID_CHECK + i);
             }
@@ -121,6 +124,11 @@ pub(crate) unsafe fn click(hwnd: HWND, id: usize) {
         (0, ID_BACK) => {
             UPD_ONLY.set(false);
             HOVER.set(None);
+            repaint();
+        }
+        (0, ID_ONLY) => {
+            MSG.lock().unwrap().0.clear();
+            toggle_only_taskbar();
             repaint();
         }
         (0, ID_WT_PILL) => {

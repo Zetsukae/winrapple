@@ -51,11 +51,12 @@ pub(crate) fn forget(hwnd: HWND) {
     unsafe { stop_if_idle() };
 }
 
-unsafe fn grab(r: Area) -> Vec<u32> {
+/// None when Windows gives no copy (the secure desktop, a display that changes).
+unsafe fn grab(r: Area) -> Option<Vec<u32>> {
     let (w, h) = ((r.right - r.left).max(1), (r.bottom - r.top).max(1));
     let sdc = GetDC(null_mut());
     if sdc.is_null() {
-        return vec![0; (w * h) as usize];
+        return None;
     }
     let dc = CreateCompatibleDC(sdc);
     let mut bi: BITMAPINFO = std::mem::zeroed();
@@ -64,13 +65,13 @@ unsafe fn grab(r: Area) -> Vec<u32> {
     let bmp = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
     let px = if !dc.is_null() && !bmp.is_null() && !bits.is_null() {
         let old = SelectObject(dc, bmp);
-        BitBlt(dc, 0, 0, w, h, sdc, r.left, r.top, SRCCOPY);
+        let done = BitBlt(dc, 0, 0, w, h, sdc, r.left, r.top, SRCCOPY) != 0;
         GdiFlush();
         let px = std::slice::from_raw_parts(bits as *const u32, (w * h) as usize).to_vec();
         SelectObject(dc, old);
-        px
+        done.then_some(px)
     } else {
-        vec![0; (w * h) as usize]
+        None
     };
     if !bmp.is_null() {
         DeleteObject(bmp);
@@ -134,7 +135,7 @@ pub(crate) fn aside(hwnd: HWND, on: bool) {
 }
 
 /// Copies the screen for the glass of `hwnd` (`shown`: it is on screen, and is left out), without the windows set aside.
-pub(super) unsafe fn grab_for(hwnd: HWND, shown: bool, r: Area) -> Vec<u32> {
+pub(super) unsafe fn grab_for(hwnd: HWND, shown: bool, r: Area) -> Option<Vec<u32>> {
     static ONE: Mutex<()> = Mutex::new(()); // two at once would put each other's windows back into the picture
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let excluded: Vec<HWND> = ASIDE
@@ -149,7 +150,7 @@ pub(super) unsafe fn grab_for(hwnd: HWND, shown: bool, r: Area) -> Vec<u32> {
         SetWindowDisplayAffinity(w, 0x11);
     }
     if !excluded.is_empty() && !shown {
-        windows_sys::Win32::Graphics::Dwm::DwmFlush();
+        settle();
     }
     let px = if shown { grab_behind(hwnd, r) } else { grab(r) };
     for &w in &excluded {
@@ -160,14 +161,26 @@ pub(super) unsafe fn grab_for(hwnd: HWND, shown: bool, r: Area) -> Vec<u32> {
 
 /// The screen at `r` (left, top, right, bottom) without `hwnd`, for glass that is not made here (see notify_ui/frost.rs).
 pub(crate) unsafe fn behind(hwnd: HWND, shown: bool, r: [i32; 4]) -> Vec<u32> {
-    grab_for(hwnd, shown, Area { left: r[0], top: r[1], right: r[2], bottom: r[3] })
+    grab_for(hwnd, shown, Area { left: r[0], top: r[1], right: r[2], bottom: r[3] }).unwrap_or_else(|| vec![0; ((r[2] - r[0]).max(1) * (r[3] - r[1]).max(1)) as usize])
+}
+
+/// Waits until a window just taken out of screen copies is out of them. One frame is not enough: a fast screen shows several
+/// before the slowest one has shown any, and the dock's own icons were then in its glass.
+unsafe fn settle() {
+    let t0 = std::time::Instant::now();
+    for _ in 0..8 {
+        windows_sys::Win32::Graphics::Dwm::DwmFlush();
+        if t0.elapsed() >= Duration::from_millis(17) {
+            break;
+        }
+    }
 }
 
 /// Copies the screen behind a window that is on screen: the window is left out of screen copies
 /// (WDA_EXCLUDEFROMCAPTURE) for just this copy, so screenshots and screen sharing still show it.
-unsafe fn grab_behind(hwnd: HWND, r: Area) -> Vec<u32> {
+unsafe fn grab_behind(hwnd: HWND, r: Area) -> Option<Vec<u32>> {
     SetWindowDisplayAffinity(hwnd, 0x11);
-    windows_sys::Win32::Graphics::Dwm::DwmFlush();
+    settle();
     let px = grab(r);
     SetWindowDisplayAffinity(hwnd, 0);
     px
@@ -199,8 +212,13 @@ pub(super) fn look_again(e: &mut Cache, hwnd: HWND, at: Area) -> bool {
     let (tx, got) = sync_channel(1);
     let id = hwnd as isize;
     let started = crate::shared::spawn(move || unsafe {
+        // a window on its way into the dock would stay in the glass as a ghost
+        for _ in 0..60 {
+            if !winrust_common::winanim::playing() { break; }
+            std::thread::sleep(Duration::from_millis(30));
+        }
         let t0 = std::time::Instant::now();
-        let px = grab_for(id as HWND, true, at);
+        let Some(px) = grab_for(id as HWND, true, at) else { return }; // the old glass stays
         trace("look", t0, at.right - at.left, at.bottom - at.top);
         if tx.send(px).is_ok() {
             super::gpu::invalidate_if_visible(id as HWND);

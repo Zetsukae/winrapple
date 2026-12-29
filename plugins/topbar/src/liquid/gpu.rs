@@ -274,11 +274,12 @@ impl App for Scene {
                 depth: mix(r.depth, c.depth, t),
                 outer_refraction: mix(r.outer_refraction, c.outer_refraction, t),
                 dispersion: mix(r.dispersion, c.dispersion, t),
-                blur: mix(r.blur * 1.25, c.blur, t),
+                // far softer than theirs: a page of text behind the dock melts into its colours, it does not show as dashes
+                blur: mix(22.0, 2.0, t),
                 light_range: (mix(r.light_range.0, c.light_range.0, t), 1.0),
-                dark_range: (mix(r.dark_range.0, c.dark_range.0, t), mix(r.dark_range.1, c.dark_range.1, t * 0.6)),
-                saturation: mix(r.saturation, c.saturation, t),
-                rim: mix(r.rim, c.rim, t),
+                dark_range: (mix(r.dark_range.0, c.dark_range.0, t), mix(0.42, c.dark_range.1, t * 0.6)),
+                saturation: mix(1.75, c.saturation, t),
+                rim: mix(0.85, 0.95, t),
                 inner_glow: mix(r.inner_glow, c.inner_glow, t),
                 inner_shadow: mix(r.inner_shadow, c.inner_shadow, t),
                 ..r

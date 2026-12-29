@@ -10,7 +10,7 @@
 winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept and its contributors: a taskbar, a file manager, file search, a task manager and small tools for Windows, written in Rust. All the hard work underneath is theirs. I only change how it looks. The full guide to the programs is in [their README](docs/WINRUST-README.md).
 
 > [!WARNING]
-> winrapple is new and has not been tested as a real taskbar and shell yet. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
+> winrapple is new, and so far I have only used it on my own PC. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
 
 ## What is different
 
@@ -20,6 +20,8 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - **Task manager**: plain striped rows, blue only behind what really works.
 - **Calculator**: round keys, orange operators, a large number without a box. The history opens from its menu (Ctrl+H).
 - **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
+- **Music**: while something plays, a music icon stands on the dock. Hover or click it for the cover, the title and the controls. Settings, Taskbar, "Buttons & widgets" has a switch for it.
+- **Moving a window**: hold Win and drag it from anywhere inside, not only by its top.
 - **Animations**: a minimized window flows into its dock icon and comes back out of it, the windows of winrapple grow and shrink smoothly. Settings, Personalization has a switch that turns all animations of winrapple off.
 - **Font**: [Inter](https://rsms.me/inter/) (SIL Open Font License), for a text that reads calmly on both light and dark.
 - **Icons**: one family for all programs, a rounded tile with a colour and a plain white symbol. They are drawn by code in [scripts/icons/tiles.js](scripts/icons/tiles.js).
@@ -30,7 +32,7 @@ The dock is WinRust's glass dock in two pieces: Start and the apps in one, backg
 
 ## Download
 
-[WinRust.exe](https://github.com/Zetsukae/winrapple/releases/latest) from the latest release is the winrapple installer, for 64-bit Windows 10 and 11, the round corners only on 11 (the file keeps WinRust's name because its updater looks for it). It is not signed with a paid certificate, so Windows may warn you. You choose which programs to install.
+[WinRust.exe](https://github.com/Zetsukae/winrapple/releases/latest) from the latest release is the winrapple installer, for 64-bit Windows 10 and 11, the round corners only on 11 (the file keeps WinRust's name because its updater looks for it). It is not signed with a paid certificate, so Windows may warn you. You choose which programs to install. If you only want the taskbar, switch on **Only replace the taskbar**: nothing else is installed, and it updates by itself like the rest.
 
 ### If you use Windhawk
 
@@ -49,7 +51,7 @@ WinRust.exe
 
 ### File search
 
-1.0.1 comes without the file search, and without the mod store and the mods, which are part of it. Windows Defender removes its program, `rs.exe`, as `Trojan:Win32/Bearfoos.A!ml`: a machine-learning guess, which I think is a false alarm. I sent it to Microsoft, and the search comes back if they clear it. Until then Start finds your apps, and Windows Search stays as it is.
+Since 1.0.1 winrapple comes without the file search, and without the mod store and the mods, which are part of it. Windows Defender removes its program, `rs.exe`, as `Trojan:Win32/Bearfoos.A!ml`: a machine-learning guess, which I think is a false alarm. I sent it to Microsoft, and the search comes back if they clear it. Until then Start finds your apps, and Windows Search stays as it is.
 
 If you installed 1.0.0 with the search, the update leaves it as it is. To remove it and turn Windows Search back on, open `WinRust.exe` and switch "File search" off.
 

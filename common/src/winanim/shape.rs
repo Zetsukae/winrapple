@@ -1,12 +1,5 @@
-//! Where the strips of a window's picture are at each moment. Pure, for the tests.
+//! Where a window's picture is at each moment. Pure, for the tests.
 use windows_sys::Win32::Foundation::RECT;
-
-/// A band of the picture, its rows `from`, and where it is shown.
-#[derive(Clone, Copy)]
-pub struct Strip {
-    pub from: (i32, i32),
-    pub to: RECT,
-}
 
 fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -24,36 +17,55 @@ pub fn scaled(a: RECT, b: RECT, t: f32) -> RECT {
     RECT { left: m(a.left, b.left), top: m(a.top, b.top), right: m(a.right, b.right), bottom: m(a.bottom, b.bottom) }
 }
 
-/// The window `w`, whose picture has `rows` rows, on its way into `icon`: at 0 in its place, at 1 gone. First the side next to
-/// the dock is drawn to the icon, then the rest slides after it along two curves. Beside a dock at the left or right it shrinks.
-pub fn genie(w: RECT, icon: RECT, t: f32, n: usize, rows: i32) -> Vec<Strip> {
-    let row = |i: usize| (i as i64 * rows as i64 / n as i64) as i32;
-    let down = icon.top >= w.bottom - (w.bottom - w.top) / 4;
-    let up = icon.bottom <= w.top + (w.bottom - w.top) / 4;
-    if !down && !up {
-        let r = scaled(w, icon, smooth(t));
-        let at = |i: usize| r.top + ((r.bottom - r.top) as i64 * i as i64 / n as i64) as i32;
-        return (0..n).map(|i| Strip { from: (row(i), row(i + 1)), to: RECT { top: at(i), bottom: at(i + 1), ..r } }).collect();
+/// The shape of a window on its way into its icon.
+#[derive(Clone, Copy)]
+pub enum Bend {
+    /// Left, top, right, bottom.
+    Flat([f32; 4]),
+    /// Counted from the far side of the window (0) towards the icon, whose near side is at `goal`.
+    Fold { far: f32, sign: f32, goal: f32, tail: f32, head: f32, bend: f32, window: (f32, f32), icon: (f32, f32) },
+}
+
+/// The window `w` on its way into `icon`: at 0 in its place, at 1 gone. First the side next to the dock is drawn to the icon,
+/// then the rest slides after it along two curves. Beside a dock at the left or right it shrinks.
+pub fn genie(w: RECT, icon: RECT, t: f32) -> Bend {
+    let quarter = (w.bottom - w.top) / 4;
+    let down = icon.top >= w.bottom - quarter;
+    if !down && icon.bottom > w.top + quarter {
+        let m = |a: i32, b: i32| mix(a as f32, b as f32, smooth(t));
+        return Bend::Flat([m(w.left, icon.left), m(w.top, icon.top), m(w.right, icon.right), m(w.bottom, icon.bottom)]);
     }
-    // counted from the far side of the window (0) to the far side of the icon
     let far = if down { w.top } else { w.bottom } as f32;
     let sign = if down { 1.0 } else { -1.0 };
-    let high = (w.bottom - w.top) as f32;
-    let goal = (if down { icon.top } else { icon.bottom } as f32 - far) * sign; // the icon's near side
-    let end = goal + (icon.bottom - icon.top) as f32;
-    let bend = smooth(t / 0.5);
-    let head = mix(high, end, smooth(t / 0.55)); // the side next to the dock
+    let goal = (if down { icon.top } else { icon.bottom } as f32 - far) * sign;
+    let head = mix((w.bottom - w.top) as f32, goal + (icon.bottom - icon.top) as f32, smooth(t / 0.55)); // the side next to the dock
     let tail = mix(0.0, goal, smooth((t - 0.22) / 0.78).powf(1.25));
-    let side = |y: f32, a: i32, b: i32| mix(a as f32, b as f32, smooth(y / goal.max(1.0)) * bend);
-    let line = |i: usize| mix(tail, head.max(tail), i as f32 / n as f32);
-    (0..n)
-        .map(|i| {
-            let (a, b) = (line(i), line(i + 1));
-            let mid = (a + b) / 2.0;
-            let (ya, yb) = ((far + a * sign).round() as i32, (far + b * sign).round() as i32);
-            let from = if down { (row(i), row(i + 1)) } else { (rows - row(i + 1), rows - row(i)) };
-            let to = RECT { left: side(mid, w.left, icon.left).round() as i32, top: ya.min(yb), right: side(mid, w.right, icon.right).round() as i32, bottom: ya.max(yb) };
-            Strip { from, to }
-        })
-        .collect()
+    let bend = smooth(t / 0.5);
+    Bend::Fold { far, sign, goal, tail, head: head.max(tail), bend, window: (w.left as f32, w.right as f32), icon: (icon.left as f32, icon.right as f32) }
+}
+
+impl Bend {
+    /// Its first and last row.
+    pub fn ends(&self) -> (f32, f32) {
+        match *self {
+            Bend::Flat([_, top, _, bottom]) => (top, bottom),
+            Bend::Fold { far, sign, tail, head, .. } => {
+                let (a, b) = (far + tail * sign, far + head * sign);
+                (a.min(b), a.max(b))
+            }
+        }
+    }
+
+    /// Left and right side at `y`, and which part of the picture's height (0..1) is there.
+    pub fn row(&self, y: f32) -> (f32, f32, f32) {
+        match *self {
+            Bend::Flat([left, top, right, bottom]) => (left, right, (y - top) / (bottom - top).max(0.01)),
+            Bend::Fold { far, sign, goal, tail, head, bend, window, icon } => {
+                let d = (y - far) * sign;
+                let k = smooth(d / goal.max(1.0)) * bend;
+                let v = (d - tail) / (head - tail).max(0.01);
+                (mix(window.0, icon.0, k), mix(window.1, icon.1, k), if sign > 0.0 { v } else { 1.0 - v })
+            }
+        }
+    }
 }

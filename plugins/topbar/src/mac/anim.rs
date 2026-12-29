@@ -4,7 +4,7 @@ use super::*;
 
 thread_local! {
     static BOUNCE: RefCell<HashMap<isize, (u64, bool)>> = RefCell::new(HashMap::new()); // button key -> (since, attention)
-    static UNDER: Cell<(bool, [i32; 4])> = const { Cell::new((false, [0; 4])) }; // a window lies under the dock, and where
+    static UNDER: Cell<Under> = const { Cell::new(Under { front: false, seen: 0, again: 0 }) };
 }
 
 /// Releases Oxid-only GDI+ icon caches, bounce/seen maps, and hot-corner window when switching away from Oxid.
@@ -14,7 +14,55 @@ pub(crate) unsafe fn release_unused() {
     corner::corner_destroy();
     BOUNCE.with_borrow_mut(|m| { m.clear(); m.shrink_to_fit(); });
     SEEN.with_borrow_mut(|m| { m.clear(); m.shrink_to_fit(); });
-    UNDER.set((false, [0; 4]));
+    UNDER.set(Under::default());
+}
+
+/// What the glass of a dock looked at last.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Under {
+    /// The window in front lies under the dock.
+    pub(crate) front: bool,
+    /// All the windows under it, where and in which order, as one number.
+    seen: u64,
+    /// How often it looks once more: a window that just came, went or moved may still be on its way.
+    again: u8,
+}
+
+impl Under {
+    /// A second later there is `front` and `seen` under the dock: whether the glass looks again.
+    fn step(&mut self, front: bool, seen: u64) -> bool {
+        let new = self.seen != seen || self.front != front;
+        let look = new || self.again > 0;
+        *self = Under { front, seen, again: if new { 2 } else { self.again.saturating_sub(1) } };
+        look
+    }
+
+    pub(crate) unsafe fn look(&mut self, dock: HWND) -> bool {
+        self.step(under(GetForegroundWindow(), dock), beneath(dock))
+    }
+}
+
+/// The windows of other programs that reach under the dock `hwnd`, front to back.
+unsafe fn beneath(hwnd: HWND) -> u64 {
+    use std::hash::{Hash, Hasher};
+    struct Find { bar: RECT, ours: u32, sum: std::collections::hash_map::DefaultHasher }
+    unsafe extern "system" fn each(w: HWND, lp: LPARAM) -> i32 {
+        let f = &mut *(lp as *mut Find);
+        let (mut r, mut both, mut pid, mut cloaked): (RECT, RECT, u32, u32) = (zeroed(), zeroed(), 0, 0);
+        if IsWindowVisible(w) == 0 || IsIconic(w) != 0 || GetWindowRect(w, &mut r) == 0 || IntersectRect(&mut both, &r, &f.bar) == 0 {
+            return 1;
+        }
+        GetWindowThreadProcessId(w, &mut pid);
+        windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute(w, windows_sys::Win32::Graphics::Dwm::DWMWA_CLOAKED as u32, &mut cloaked as *mut _ as *mut _, 4);
+        if pid != f.ours && cloaked == 0 {
+            (w as isize, r.left, r.top, r.right, r.bottom).hash(&mut f.sum);
+        }
+        1
+    }
+    let mut f = Find { bar: zeroed(), ours: std::process::id(), sum: Default::default() };
+    GetWindowRect(hwnd, &mut f.bar);
+    EnumWindows(Some(each), &mut f as *mut _ as LPARAM);
+    f.sum.finish()
 }
 
 /// The apps on the dock, written down for Oxid's settings app when they change (it lists them for the exceptions).
@@ -36,9 +84,9 @@ unsafe fn seen_apps() {
     }
 }
 
-/// Whether the window in front `fg` reaches under the dock `hwnd`, and where it is.
-pub(crate) unsafe fn under(fg: HWND, hwnd: HWND) -> (bool, [i32; 4]) {
-    let (mut over, mut at) = (false, [0; 4]);
+/// Whether the window in front `fg` reaches under the dock `hwnd`.
+unsafe fn under(fg: HWND, hwnd: HWND) -> bool {
+    let mut over = false;
     if !fg.is_null() && fg != hwnd && IsIconic(fg) == 0 && IsWindowVisible(fg) != 0 && IsWindowVisible(hwnd) != 0 {
         let (mut r, mut b): (RECT, RECT) = (zeroed(), zeroed());
         GetWindowRect(fg, &mut r);
@@ -53,16 +101,15 @@ pub(crate) unsafe fn under(fg: HWND, hwnd: HWND) -> (bool, [i32; 4]) {
             0
         };
         over = r.bottom - frame > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right;
-        at = [r.left, r.top, r.right, r.bottom];
     }
-    (over, at)
+    over
 }
 
-/// Once a second: when the window in front lies under the bar (or just left), the glass copies the screen again.
+/// Once a second: when what lies under the bar changed, the glass copies the screen again.
 /// A maximized window never does: the bar keeps its own strip.
 pub(crate) unsafe fn tick(hwnd: HWND) {
     let fg = GetForegroundWindow();
-    let (over, at) = under(fg, hwnd);
+    let over = under(fg, hwnd);
     // "fill the screen" switched, or the list of exceptions changed: the strip comes or goes, the windows follow
     thread_local! { static FIT: RefCell<Option<(bool, Vec<String>)>> = const { RefCell::new(None) }; }
     fit_app(fg);
@@ -75,6 +122,7 @@ pub(crate) unsafe fn tick(hwnd: HWND) {
         BTNS.with_borrow(|b| b.iter().flat_map(|b| &b.wins).for_each(|&w| fit_app(w)));
     }
     seen_apps();
+    super::music::music_tick();
     // what lies under the glass moves (a page scrolls): looked at again every other second (the setting: every one
     // to ten, or never), not while the bar is in use. The new look is blended in, not swapped (fade.rs).
     thread_local! { static AGE: Cell<u32> = const { Cell::new(0) }; }
@@ -97,8 +145,28 @@ pub(crate) unsafe fn tick(hwnd: HWND) {
     if IsWindowVisible(hwnd) == 0 {
         return; // away, not moved off the window: bar_step has the glass look again when the dock comes back
     }
-    let (was, was_at) = UNDER.replace((over, at));
-    if over != was || (over && at != was_at) {
+    look_under(hwnd);
+}
+
+pub(crate) const LOOK_TIMER: usize = 63;
+
+/// A window came to the front, went or minimizes: the glass does not wait for the next second.
+pub(crate) unsafe fn look_soon(hwnd: HWND) {
+    if i18n::style::apple() {
+        SetTimer(hwnd, LOOK_TIMER, 120, None);
+    }
+}
+
+/// The glass of the main dock `hwnd` looks again if something under it changed.
+pub(crate) unsafe fn look_under(hwnd: HWND) {
+    KillTimer(hwnd, LOOK_TIMER);
+    if IsWindowVisible(hwnd) == 0 {
+        return;
+    }
+    let mut now = UNDER.get();
+    let look = now.look(hwnd);
+    UNDER.set(now);
+    if look {
         liquid::refresh(hwnd);
         InvalidateRect(hwnd, null(), 0);
     }
@@ -148,4 +216,15 @@ pub(super) unsafe fn hop(key: isize, running: bool, attention: bool) -> f32 {
     BUSY.set(true);
     let p = (t % PERIOD) / PERIOD;
     (std::f32::consts::PI * p).sin() * if att { 0.7 } else { 1.0 }
+}
+
+#[test]
+fn the_glass_looks_again_until_a_window_has_settled() {
+    let mut u = Under::default();
+    assert!(!u.step(false, 0));
+    assert!(u.step(true, 7), "a window came");
+    assert!(u.step(true, 7) && u.step(true, 7), "it may still have been on its way");
+    assert!(!u.step(true, 7));
+    assert!(u.step(true, 8), "another one moved behind it");
+    assert!(u.step(false, 0) && u.step(false, 0) && u.step(false, 0) && !u.step(false, 0), "gone: no ghost stays");
 }

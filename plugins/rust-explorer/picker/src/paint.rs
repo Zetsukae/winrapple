@@ -14,28 +14,35 @@ pub(super) unsafe fn draw(v:&View,item:&DRAWITEMSTRUCT) {
     let selected=item.itemState & ODS_SELECTED!=0;
     let (p,[font,glyphs])=(pal(),v.fonts.get());
     let bg=if id==IDOK { p.accent } else if selected { p.active } else if id==LIST { p.bg } else { p.hover };
-    let old=SetDCBrushColor(dc,bg);
+    let round=winrust_common::style::one_bar();
+    let place=(PLACE..PLACE+5).contains(&id);
+    let old=SetDCBrushColor(dc,if round { p.bg } else { bg });
     FillRect(dc,&r,GetStockObject(DC_BRUSH) as _);
     SetDCBrushColor(dc,old);
+    // the places and the rows are plain until they are chosen
+    if round && (selected || !(place || id==LIST)) {
+        winrust_common::style::paint_round(dc,r,if id==LIST { p.accent } else { bg },1.0,v.px(6));
+    }
+    let row_ink=|ink| if round && selected { 0xffffff } else { ink };
     if item.itemState & ODS_FOCUS!=0 { DrawFocusRect(dc,&r); }
     if id==LIST {
         let Some(&i)=v.visible.borrow().get(item.itemID as usize) else { return };
         let rows=v.rows.borrow();
         let row=&rows[i];
         r.left+=v.px(9);
-        label(dc,r,glyphs,if row.dir {"\u{e8b7}"} else {"\u{e8a5}"},if row.dir {p.accent}else{p.dim},DT_LEFT);
+        label(dc,r,glyphs,if row.dir {"\u{e8b7}"} else {"\u{e8a5}"},row_ink(if row.dir {p.accent}else{p.dim}),DT_LEFT);
         r.left+=v.px(28);
         r.right-=v.px(10);
         if !row.dir {
             let size=if row.size>=1048576 {format!("{:.1} MiB",row.size as f64/1048576.0)}
                 else if row.size>=1024 {format!("{} KiB",row.size.div_ceil(1024))}else{format!("{} B",row.size)};
-            label(dc,r,font,&size,p.dim,DT_RIGHT);
+            label(dc,r,font,&size,row_ink(p.dim),DT_RIGHT);
             r.right-=v.px(115);
         }
-        label(dc,r,font,&row.name,p.text,DT_LEFT);
+        label(dc,r,font,&row.name,row_ink(p.text),DT_LEFT);
     } else {
         let mut align=DT_CENTER;
-        if (PLACE..PLACE+5).contains(&id) {
+        if place {
             r.left+=v.px(10);
             let icon=["\u{e80f}","\u{e7f4}","\u{e896}","\u{e8a5}","\u{eb9f}"][(id-PLACE) as usize];
             label(dc,r,glyphs,icon,p.accent,DT_LEFT);

@@ -84,6 +84,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (102, "topbar-cal-jump.txt", true), (108, "topbar-no-aot-border.txt", true), // on: the months glide; accent border on always-on-top windows
     (109, "topbar-opaque-maximized.txt", false), // 1: bar turns 100% opaque while a window is maximized on its monitor (#4153)
     (110, "topbar-no-tray-line.txt", false), // 1: no hairline between the app buttons and the tray side
+    (111, "topbar-no-music.txt", true), // 1: no music icon on the dock while something plays
 ];
 fn appdata_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)
@@ -660,6 +661,14 @@ mod tests {
         assert!(editors::extra_flag_state(109).is_none());
         let taskbar = sections::rows_for(cards::TopbarView::Taskbar);
         assert!(taskbar.iter().any(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::BarFlag(109))))));
+    }
+
+    #[test]
+    fn the_music_icon_can_be_switched_off_on_the_taskbar_pages() {
+        assert!(FLAGS.contains(&(111, "topbar-no-music.txt", true)));
+        assert!(editors::extra_flag_state(111).is_none());
+        let on_it = |v| sections::rows_for(v).iter().any(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::BarFlag(111)))));
+        assert!(on_it(cards::TopbarView::Buttons));
     }
 
     #[test]

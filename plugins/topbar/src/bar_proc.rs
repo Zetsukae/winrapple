@@ -48,6 +48,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         bar_timer::apply_style_change(hwnd);
     }
     if msg != 0 && msg == SH_MSG.get() {
+        if matches!(wp, 2 | 4 | 5 | 0x8004) {
+            mac::look_soon(hwnd);
+        }
         if wp == 5 && lp != 0 {
             return min_rect(lp as usize, hwnd) as isize; // HSHELL_GETMINRECT
         }

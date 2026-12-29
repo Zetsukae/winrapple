@@ -8,6 +8,8 @@ fn main() {
         let out=std::env::var("OUT_DIR").unwrap();
         let manifest=std::path::Path::new(&out).join("winrust-picker.manifest");
         std::fs::copy(std::path::Path::new(&dir).join("../app.manifest"), &manifest).expect("app.manifest");
+        println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED"); // the picture test shows the same controls
+        println!("cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}", manifest.display());
         println!("cargo:rustc-link-arg-bin=winrust-picker=/MANIFEST:EMBED");
         println!("cargo:rustc-link-arg-bin=winrust-picker=/MANIFESTINPUT:{}", manifest.display());
     }

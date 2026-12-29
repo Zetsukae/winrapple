@@ -108,6 +108,16 @@ pub(super) unsafe fn text_w(dc: HDC, font: isize, s: &str) -> i32 {
     r.right - r.left
 }
 
+/// Nothing of the page is at (x, y) of the bar: there it moves the window.
+fn free(hwnd: HWND, x: i32, y: i32) -> bool {
+    let mut rc: RECT = unsafe { zeroed() };
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    APP.with(|a| a.try_borrow().is_ok_and(|a| {
+        let log = |v: i32| (v as f64 * 96.0 / a.dpi as f64).round() as i32;
+        hit_test(&a, log(rc.right), log(rc.bottom), log(x), log(y)).is_none()
+    }))
+}
+
 pub(crate) unsafe fn frame(hwnd: HWND) {
     let t = theme();
     let set = |attr: u32, v: u32| {
@@ -118,7 +128,7 @@ pub(crate) unsafe fn frame(hwnd: HWND) {
     set(36, t.fg);
     set(34, t.sep);
     set(33, if t.square { 1 } else { 2 });
-    winrust_common::style::round_window(hwnd, t.side, t.fg, false);
+    winrust_common::style::one_bar_window(hwnd, t.side, t.fg, free);
 }
 
 pub(crate) fn refresh_fonts() {
@@ -188,6 +198,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         }
     });
 
+    winrust_common::style::paint_top(hwnd, mem);
     BitBlt(hdc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
     SelectObject(mem, ob);
     DeleteObject(bmp);

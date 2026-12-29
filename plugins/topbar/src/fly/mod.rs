@@ -34,6 +34,7 @@ mod panel;
 mod panel_keys;
 mod pos;
 mod cast;
+mod music;
 mod screens;
 mod start_bar;
 mod state;
@@ -63,7 +64,8 @@ use wnd::{proc, unfocused_unwatch, unfocused_watch};
 pub(crate) use wnd::{on_external_foreground, open_window};
 pub use panel::{close, close_now, init, preview_start, toggle, toggle_click};
 pub(crate) use panel::{move_over_pill, preview_type, sweep_ghost, toggle_month, typed};
-pub(crate) use pos::{move_menu, move_to_bar};
+pub(crate) use pos::{move_menu, move_music, move_to_bar};
+pub(crate) use music::{hold_music, peek_music, toggle_music};
 pub use state::{MItem, sleep_now};
 pub(crate) use state::{active_hwnd, menu_row_h, menu_width};
 pub(crate) use sync::{brightness_changed, bt_changed, radios_changed, refresh_mixer, wifi_changed};
@@ -98,6 +100,7 @@ pub enum Kind {
     Menu, // right-click menu of the bar
     Screens, // Win+P in the Apple look: which screens are used
     Cast, // Win+K in the Apple look: what is connected, and wireless screens
+    Music, // the Apple dock's music icon: the track and its controls
     Tools, // Win7: the dropdown strip of Search, Task View, Recycle Bin and the gear
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -162,6 +165,8 @@ enum Act {
     Screens(u8), // Win+P: a mode, its place in screens::MODES
     Modes, // Win+K: on to Win+P's modes
     Media(u8),  // quick settings' player: 0 previous, 1 play / pause, 2 next
+    Seek,       // the track's line in the music controls: jump there
+    Player,     // the cover and the title there: bring the player to the front
     Keyboard,   // the on-screen keyboard button in the Start search field
     Store,      // the mod store banner, always at the top of Start
     Fav(usize), // a favourite of Start's quick access row (macOS style): index into APPS

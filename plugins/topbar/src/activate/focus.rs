@@ -84,8 +84,16 @@ pub(crate) unsafe fn note_minimize(w: HWND) {
 /// (#2319). A window that may not be sent it (an administrator's program) is minimized directly.
 pub(crate) unsafe fn minimize(w: HWND) {
     note_minimize(w);
-    if PostMessageW(w, WM_SYSCOMMAND, SC_MINIMIZE as usize, 0) == 0 {
-        ShowWindowAsync(w, SW_MINIMIZE);
+    let id = w as usize;
+    let ask = move || unsafe {
+        if PostMessageW(id as HWND, WM_SYSCOMMAND, SC_MINIMIZE as usize, 0) == 0 {
+            ShowWindowAsync(id as HWND, SW_MINIMIZE);
+        }
+    };
+    let bar = BAR.load(Relaxed) as HWND;
+    let own = !bar.is_null() && i18n::style::apple() && IsHungAppWindow(w) == 0;
+    if !own || !winrust_common::winanim::send_down(w, button_on_screen(w, bar), bar, ask) {
+        ask();
     }
 }
 

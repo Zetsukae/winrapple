@@ -169,6 +169,14 @@ pub(super) unsafe fn note_suppress(sent: bool) {
     }
 }
 
+/// Win was used with the mouse: letting it go opens no Start, ours or Windows'. No `0xE8` now: the mouse does not stop Win
+/// from repeating, and after a repeat Windows takes Win for a lone one again. So the release itself goes out masked.
+pub(crate) fn win_used() {
+    WIN_ALONE.store(false, Relaxed);
+    WIN_MASKED_SESSION.store(0, Relaxed); // also when a chord of this hold had its `0xE8`
+    CHORD_NEEDS_E8.store(true, Relaxed);
+}
+
 /// A key between Win down and up, so Windows does not open its Start on the release. `CHORD_NEEDS_E8` stays armed
 /// until `kb-synth` confirms `0xE8` landed for this `Win` session, so a fast release cannot race ahead of it (#3152).
 pub(super) unsafe fn suppress_start() {

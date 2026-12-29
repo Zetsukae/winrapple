@@ -192,6 +192,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let now = (hwnd, over());
             if HOT.replace(now) != now {
                 tray::hover::leave(hwnd);
+                if crate::mac_dock() { crate::mac::music_point(hwnd, now.1 == crate::MUSIC); }
                 SetTimer(hwnd, PREVIEW_TIMER, crate::bar_input::hover_ms(crate::opt(crate::Opt::PreviewDelay), false).0, None);
                 // measured at this monitor's scale, as the bar is painted: the tip appears over the cell
                 if crate::mac_dock() && (TAPP..TAPP + 64).contains(&now.1) {
@@ -226,6 +227,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         }
         WM_MOUSELEAVE => {
             HOT.set((null_mut(), NONE));
+            crate::mac::music_point(hwnd, false);
             InvalidateRect(hwnd, null(), 0);
         }
         WM_LBUTTONUP | WM_RBUTTONUP if (TAPP..TAPP + 64).contains(&over()) => {

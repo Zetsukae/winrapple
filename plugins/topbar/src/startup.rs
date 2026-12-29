@@ -264,6 +264,7 @@ pub(super) fn run() {
             set_opt(Opt::ShotKey, 0);
         }
         snip::watch_external_capture();
+        win_drag::start();
         thread::spawn(|| {
             // every key waits for this thread: a game using all cores must not delay it (#308)
             windows_sys::Win32::System::Threading::SetThreadPriority(windows_sys::Win32::System::Threading::GetCurrentThread(), 15); // THREAD_PRIORITY_TIME_CRITICAL

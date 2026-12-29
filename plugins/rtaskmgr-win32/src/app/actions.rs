@@ -265,6 +265,11 @@ impl App {
 
 /// "Save as" for a CSV export, starting on the Desktop; None when cancelled.
 fn save_csv_as(owner: windows_sys::Win32::Foundation::HWND, dir: &str, name: &str) -> Option<std::path::PathBuf> {
+    winrust_picker::choose_save(owner, &std::path::Path::new(dir).join(name), "CSV|*.csv|", || native_save_csv(owner, dir, name))
+}
+
+/// The same from Windows' own window.
+fn native_save_csv(owner: windows_sys::Win32::Foundation::HWND, dir: &str, name: &str) -> Option<std::path::PathBuf> {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use windows_sys::Win32::UI::Controls::Dialogs::{GetSaveFileNameW, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW};
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();

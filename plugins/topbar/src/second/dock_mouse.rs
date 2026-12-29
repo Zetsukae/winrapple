@@ -13,6 +13,7 @@ thread_local! {
 unsafe fn bring_here(hwnd: HWND, h: i32, cx: i32) {
     match fly::open_kind() {
         Some(fly::Kind::Menu) => fly::move_menu(cx, hwnd, at_top()),
+        Some(fly::Kind::Music) => fly::move_music(super::dock::music_cx(hwnd), hwnd, at_top()),
         Some(k) => fly::move_to_bar(k, hwnd, at_top()),
         None if h == TAPP => crate::popups::fly_over(hwnd, cx),
         None => {}

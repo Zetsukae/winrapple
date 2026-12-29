@@ -20,6 +20,7 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let g = mac::group_gap(); // the pieces of the right group stand apart
         let clock = (w - pad - clock_w(), w - pad);
         let bell = if mac::bell_w() > 0 { mac::bell_w() + g } else { 0 }; // the bell stands between them and the clock
+        let bell = if mac::music_w() > 0 { bell + mac::music_w() + g } else { bell }; // and the music icon left of it
         let power = (clock.0 - g - bell - sc(32) * power_keys().len() as i32, clock.0 - g - bell);
         let sys = (power.0 - sys_w(), power.0);
         let more = widgets::width() + argus::width();
@@ -159,6 +160,10 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         let bx = mac::bell_x(&l);
         if mac::bell_w() > 0 && x >= bx && x < bx + mac::bell_w() {
             return BELL;
+        }
+        let nx = mac::music_x(&l);
+        if mac::music_w() > 0 && x >= nx && x < nx + mac::music_w() {
+            return MUSIC;
         }
         let a0 = mac::apps_x0();
         let apps_end = (a0 + (n - 1) * l.bw).min(l.apps.0 - mac::split_room());

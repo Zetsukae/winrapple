@@ -248,6 +248,11 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
                 crate::quick::media(j);
             }
         }
+        Act::Seek => crate::quick::seek(music::part(x)),
+        Act::Player => {
+            crate::quick::open_source();
+            close();
+        }
         Act::Mute => toggle_mute(),
         Act::Mixer => mixer::open(true, second_bar()),
         Act::Outputs => output_menu(true),

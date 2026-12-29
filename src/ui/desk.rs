@@ -153,9 +153,25 @@ pub(super) unsafe fn paint(ui: &Ui, hover: Option<usize>) {
     if let Some(i) = PLUGINS.iter().position(|p| p.name == "topbar") {
         taskbar(ui, i, &s, hover);
     }
+    if s.page == 0 && !s.upd {
+        only_switch(ui, hover == Some(ID_ONLY));
+    }
     let over = if hover == Some(ID_WT_PILL) { wt_index() } else { hover.filter(|&h| (ID_CHECK..ID_CHECK + PLUGINS.len()).contains(&h)).map(|h| h - ID_CHECK) };
-    headline(ui, &s, over);
+    headline(ui, &s, over, hover == Some(ID_ONLY));
     footer(ui, &s, hover);
+}
+
+/// For those who want our taskbar and nothing else.
+unsafe fn only_switch(ui: &Ui, hot: bool) {
+    let b = ONLY;
+    ui.shape(b, 20.0, argb(if hot { rgb(74, 74, 79) } else { rgb(52, 52, 56) }, 255));
+    let label = t!("Заменить только панель задач", "Only replace the taskbar", ar: "استبدال شريط المهام فقط", ja: "タスクバーだけを置き換える", pt: "Substituir só a barra de tarefas", zh: "仅替换任务栏", cs: "Nahradit jen hlavní panel", es: "Reemplazar solo la barra de tareas", de: "Nur die Taskleiste ersetzen", fr: "Remplacer seulement la barre des tâches", tr: "Yalnızca görev çubuğunu değiştir", tw: "只取代工作列", ko: "작업 표시줄만 바꾸기", uk: "Замінити лише панель завдань", pl: "Zastąp tylko pasek zadań");
+    ui.text(label, [b[0] + 20.0, b[1], b[2] - 68.0, b[3]], 13.0, 600, ON_ACCENT, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    switch(ui, [b[2] - 56.0, b[1] + 8.0, b[2] - 16.0, b[3] - 8.0], only_taskbar(), false);
+}
+
+fn only_text() -> &'static str {
+    t!("Ставится наша панель задач со своими сочетаниями клавиш и ничего больше. Она обновляется сама.", "Installs our taskbar with its shortcuts, and no other part. It updates by itself.", ar: "يثبّت شريط المهام الخاص بنا مع اختصاراته، ولا شيء غيره. ويتحدّث تلقائيًا.", ja: "タスクバーとそのショートカット キーだけをインストールします。更新は自動です。", pt: "Instala a nossa barra de tarefas com seus atalhos e nenhuma outra parte. Ela se atualiza sozinha.", zh: "只安装我们的任务栏及其快捷键，不安装其他部分。它会自动更新。", cs: "Nainstaluje náš hlavní panel s jeho zkratkami a nic dalšího. Aktualizuje se sám.", es: "Instala nuestra barra de tareas con sus atajos y ninguna otra parte. Se actualiza sola.", de: "Installiert unsere Taskleiste mit ihren Tastenkürzeln und sonst nichts. Sie aktualisiert sich selbst.", fr: "Installe notre barre des tâches avec ses raccourcis, et rien d'autre. Elle se met à jour toute seule.", tr: "Yalnızca görev çubuğumuzu ve kısayollarını yükler, başka bir şey yüklemez. Kendini günceller.", tw: "只安裝我們的工作列及其快速鍵，不安裝其他部分。它會自動更新。", ko: "저희 작업 표시줄과 단축키만 설치하고 다른 것은 설치하지 않습니다. 자동으로 업데이트됩니다.", uk: "Встановлюється наша панель завдань зі своїми сполученнями клавіш і нічого більше. Вона оновлюється сама.", pl: "Instaluje nasz pasek zadań z jego skrótami i nic więcej. Aktualizuje się sam.")
 }
 
 /// 0..1 and back, for the outline of the running step.
@@ -248,7 +264,7 @@ pub(crate) unsafe fn taskbar(ui: &Ui, i: usize, s: &State, hover: Option<usize>)
 }
 
 /// The headline under the windows and the lines below it: what the pointed component does, else what will or did happen.
-pub(crate) unsafe fn headline(ui: &Ui, s: &State, over: Option<usize>) {
+pub(crate) unsafe fn headline(ui: &Ui, s: &State, over: Option<usize>, only: bool) {
     let (msg, ok) = MSG.lock().unwrap().clone();
     let all = REMOVING_ALL.get();
     let red = rgb(255, 176, 168);
@@ -258,6 +274,8 @@ pub(crate) unsafe fn headline(ui: &Ui, s: &State, over: Option<usize>) {
             let (sub, fg) = if let Some(i) = over {
                 let d = if PLUGINS[i].name == "wintools" { wt_hover_desc(PLUGINS[i].desc.get()) } else { kept_text(PLUGINS[i].name).unwrap_or(PLUGINS[i].desc.get()).to_string() };
                 (d, SOFT)
+            } else if only {
+                (only_text().into(), SOFT)
             } else if !msg.is_empty() {
                 (msg, if ok { SOFT } else { red })
             } else if !winrust_common::proc::elevated() {

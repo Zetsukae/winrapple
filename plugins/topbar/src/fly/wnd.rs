@@ -204,6 +204,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             InvalidateRect(hw, null(), 0);
         }
+        windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEACTIVATE if k == Kind::Music && crate::mac::music_hovering() => return MA_NOACTIVATE as LRESULT,
         FLY_DISMISS => close(),
         WM_ACTIVATE if wp & 0xffff != 0 && GetFocus() != hw && !PREVIEW.load(Relaxed) => {
             unfocused_unwatch();

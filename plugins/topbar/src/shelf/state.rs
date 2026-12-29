@@ -101,7 +101,7 @@ pub(super) unsafe fn fade_step(key: isize) {
                 // of freezing on the half-blended one. `mix(.., 256)` writes exactly `to`,
                 // which the tail below presents once before ending the way.
                 let k = if winrust_common::motion::enabled() {
-                    crate::fade::part(now_ms().saturating_sub(*t0) as u32, crate::fade::length_ms(i18n::style::glass_cfg().look))
+                    crate::fade::part(now_ms().saturating_sub(*t0) as u32, crate::fade::LENGTH_MS)
                 } else {
                     256
                 };

@@ -25,11 +25,13 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
     if let Some((x, y)) = HOME.get() {
         (wr.left, wr.top) = (x, y);
     }
-    let m = crate::sc(28); // room around the glass: its blur and bend read the backdrop past its edge
-    let (vx, vy) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
-    let (vr, vb) = (vx + GetSystemMetrics(SM_CXVIRTUALSCREEN), vy + GetSystemMetrics(SM_CYVIRTUALSCREEN));
+    let m = crate::sc(44); // room around the glass: its blur and bend read the backdrop past its edge
     let scene = Area { left: wr.left - m, top: wr.top - m, right: wr.left + w + m, bottom: wr.top + h + m };
-    let need = Area { left: scene.left.max(vx), top: scene.top.max(vy), right: scene.right.min(vr), bottom: scene.bottom.min(vb) };
+    let mut mi: MONITORINFO = std::mem::zeroed();
+    mi.cbSize = size_of::<MONITORINFO>() as u32;
+    let place = RECT { left: wr.left, top: wr.top, right: wr.left + w, bottom: wr.top + h };
+    GetMonitorInfoW(MonitorFromRect(&place, MONITOR_DEFAULTTONEAREST), &mut mi);
+    let need = backdrop::on_monitor(scene, [mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom]);
     let want = bar_capture_area(need, id == crate::BAR.load(Relaxed), crate::barmon::rect());
     let use_gpu = gpu && ready();
     CACHE.with_borrow_mut(|c| {
@@ -51,7 +53,8 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
         });
         if !have {
             let t0 = std::time::Instant::now();
-            let px = grab_for(hwnd, shown, want);
+            // refused: the glass lies over its own plain colour, not over black
+            let px = grab_for(hwnd, shown, want).unwrap_or_else(|| vec![flat(mat, light); ((want.right - want.left) * (want.bottom - want.top)).max(1) as usize]);
             trace(if shown { "capture-behind" } else { "capture" }, t0, want.right - want.left, want.bottom - want.top);
             CACHE.with_borrow_mut(|c| {
                 let e = c.entry(id).or_default();
@@ -81,39 +84,7 @@ pub(crate) unsafe fn base(hwnd: HWND, bits: *mut u32, w: i32, h: i32, radius: i3
             let mut made = key;
             let mut send_miss = GpuMiss::Unavailable;
             if use_gpu && asked.is_none() {
-                // the backdrop of the scene, cut from the copy and averaged down (black where it runs off the screen)
-                let (cw, ch) = (e.cap.right - e.cap.left, e.cap.bottom - e.cap.top);
-                let (ox, oy) = (scene.left - e.cap.left, scene.top - e.cap.top);
-                let mut bg = vec![0u8; (lw * lh * 4) as usize];
-                for ly in 0..lh {
-                    for lx in 0..lw {
-                        let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
-                        for dy in 0..f {
-                            let sy = oy + ly * f + dy;
-                            if sy < 0 || sy >= ch {
-                                continue;
-                            }
-                            for dx in 0..f {
-                                let sx = ox + lx * f + dx;
-                                if sx < 0 || sx >= cw {
-                                    continue;
-                                }
-                                let p = e.cap_px[(sy * cw + sx) as usize];
-                                r += p >> 16 & 255;
-                                g += p >> 8 & 255;
-                                b += p & 255;
-                                n += 1;
-                            }
-                        }
-                        let o = ((ly * lw + lx) * 4) as usize;
-                        if n > 0 {
-                            bg[o] = (r / n) as u8;
-                            bg[o + 1] = (g / n) as u8;
-                            bg[o + 2] = (b / n) as u8;
-                        }
-                        bg[o + 3] = 255;
-                    }
-                }
+                let bg = backdrop::cut(&e.cap_px, e.cap, scene, need, (lw, lh, f), flat(mat, light));
                 let k = 1.0 / f as f32;
                 let (reply, got) = sync_channel(1);
                 let piece = |a: i32, b: i32| [(m + a) as f32 * k, m as f32 * k, (b - a) as f32 * k, h as f32 * k, radius as f32 * k];

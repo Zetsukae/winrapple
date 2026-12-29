@@ -1,5 +1,6 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use super::*;
+use winrust_common::style::{TOP,buttons_width,one_bar,paint_round};
 
 pub(crate) unsafe fn text(h: HWND) -> String {
     let mut b = vec![0u16; (GetWindowTextLengthW(h)+1).clamp(1,32768) as usize];
@@ -32,9 +33,20 @@ pub(crate) unsafe extern "system" fn wnd(h: HWND, msg: u32, wp: usize, lp: isize
             FillRect(wp as _, &r,v.surface);
             return 1;
         }
+        WM_PAINT if one_bar() => {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(h,&mut ps);
+            FillRect(dc,&ps.rcPaint,v.surface);
+            for id in FIELDS { paint_round(dc,field(h,v,id),pal().hover,1.0,v.px(6)); }
+            winrust_common::style::paint_top(h,dc);
+            EndPaint(h,&ps);
+            return 0;
+        }
         WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
             SetTextColor(wp as _, if GetDlgCtrlID(lp as _) == STATUS { pal().dim } else { pal().text });
-            SetBkColor(wp as _, pal().bg);
+            let field=one_bar() && FIELDS.contains(&GetDlgCtrlID(lp as _));
+            SetBkColor(wp as _, if field { pal().hover } else { pal().bg });
+            if field { SetDCBrushColor(wp as _,pal().hover);return GetStockObject(DC_BRUSH) as _; }
             return v.surface as _;
         }
         WM_DRAWITEM if lp != 0 => { paint::draw(v, &*(lp as *const DRAWITEMSTRUCT)); return 1; }
@@ -47,26 +59,50 @@ pub(crate) unsafe extern "system" fn wnd(h: HWND, msg: u32, wp: usize, lp: isize
     DefWindowProcW(h,msg,wp,lp)
 }
 
+/// The boxes to type in. In the one-bar look they have no border: the window paints a round field around each.
+const FIELDS: [i32; 3] = [LOCATION,QUERY,NAME];
+
+unsafe fn field(h: HWND,v: &View,id: i32) -> RECT {
+    let mut r=RECT::default();
+    GetWindowRect(GetDlgItem(h,id),&mut r);
+    MapWindowPoints(null_mut(),h,&mut r as *mut _ as _,2);
+    let (x,y)=(v.px(FIELD_PAD.0),v.px(if id==NAME { FIELD_PAD.1-2 } else { FIELD_PAD.1 }));
+    RECT { left:r.left-x,top:r.top-y,right:r.right+x,bottom:r.bottom+y }
+}
+const FIELD_PAD: (i32,i32) = (4,6);
+
+/// Nothing of the picker stands between its controls in the bar: a control gets the mouse itself.
+pub(crate) fn free(_: HWND,_: i32,_: i32) -> bool { true }
+
 pub(crate) unsafe fn layout(h: HWND,v: &View) {
+    if !GetDlgItem(h,RENAME).is_null() { SetFocus(GetDlgItem(h,LIST)); } // its row moves away: that name is taken
     let mut r = RECT::default();
     GetClientRect(h,&mut r);
     let (width,height)=(r.right*96/v.dpi.get(),r.bottom*96/v.dpi.get());
     let place = |id,x,y,w,hgt| {
         let c = GetDlgItem(h,id);
+        let (x,y,w,hgt)=if one_bar() && FIELDS.contains(&id) {
+            let (a,b)=(FIELD_PAD.0,if id==NAME { FIELD_PAD.1-2 } else { FIELD_PAD.1 });
+            (x+a,y+b,w-2*a,hgt-2*b)
+        } else { (x,y,w,hgt) };
         if !c.is_null() { MoveWindow(c,v.px(x),v.px(y),v.px(w),v.px(hgt),1); }
     };
-    place(BACK,12,12,34,32);
-    place(UP,50,12,34,32);
-    place(LOCATION,94,12,width-306,32);
-    place(QUERY,width-202,12,190,32);
+    // in the one bar the row stands in its middle and leaves the window's button its place
+    let (y,end)=if one_bar() { ((TOP-32)/2,width-buttons_width(1)) } else { (12,width) };
+    place(BACK,12,y,34,32);
+    place(UP,50,y,34,32);
+    place(LOCATION,94,y,end-306,32);
+    place(QUERY,end-202,y,190,32);
     for i in 0..5 { place(PLACE+i,12,58+i*39,142,34); }
     place(LIST,164,56,width-176,height-153);
     place(STATUS,14,height-91,width-28,19);
     place(NAME,14,height-67,width-245,28);
     place(TYPES,width-220,height-67,208,240);
     place(NATIVE,12,height-35,168,29);
+    place(FOLDER,188,height-35,150,29);
     place(IDOK,width-220,height-35,98,29);
     place(IDCANCEL,width-114,height-35,102,29);
+    if one_bar() { InvalidateRect(h,null(),0); } // the fields moved
 }
 
 /// What the controls take from the DPI: when they are made and when the window comes to a monitor of another scale.
@@ -83,7 +119,16 @@ unsafe fn fit(h: HWND,v: &View) {
     layout(h,v);
 }
 
-pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)]) -> bool {
+pub(crate) fn ok_label(saving: bool) -> &'static str {
+    if saving { return save::save_label(); }
+    t!("Открыть","Open", ar: "فتح",ja:"開く",pt:"Abrir",zh:"打开", es: "Abrir",tw:"開啟", uk: "Відкрити", de: "Öffnen", pl: "Otwórz")
+}
+
+pub(crate) fn cancel() -> &'static str {
+    t!("Отмена","Cancel", ar: "إلغاء الأمر",ja:"キャンセル",pt:"Cancelar",zh:"取消", es: "Cancelar",tw:"取消", uk: "Скасувати", de: "Abbrechen", pl: "Anuluj", cs: "Zrušit", fr: "Annuler", tr: "İptal", ko: "취소")
+}
+
+pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)], saving:bool) -> bool {
     let mut ok = true;
     let mut add = |id,class:&str,label:&str,flags:u32| {
         let c=CreateWindowExW(0,w(class).as_ptr(),w(label).as_ptr(),WS_CHILD|WS_VISIBLE|flags,0,0,1,1,h,id as usize as _,GetModuleHandleW(null()),null());
@@ -93,7 +138,8 @@ pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)]) -> bool {
     let button = WS_TABSTOP | BS_OWNERDRAW as u32;
     add(BACK,"BUTTON","←",button);
     add(UP,"BUTTON","↑",button);
-    let edit = WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL as u32;
+    let border = if one_bar() { 0 } else { WS_BORDER };
+    let edit = WS_TABSTOP|border|ES_AUTOHSCROLL as u32;
     let search=t!("Поиск","Search", ar: "البحث",ja:"検索",pt:"Pesquisar",zh:"搜索", es: "Buscar",tw:"搜尋", uk: "Пошук", de: "Suchen", pl: "Szukaj");
     let filename=t!("Имя файла","File name", ar: "اسم الملف",ja:"ファイル名",pt:"Nome do arquivo",zh:"文件名", es: "Nombre de archivo",tw:"檔案名稱", uk: "Ім'я файлу", de: "Dateiname", pl: "Nazwa pliku");
     add(LOCATION,"EDIT","",edit);
@@ -106,18 +152,20 @@ pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)]) -> bool {
         t!("Документы","Documents", ar: "المستندات",ja:"ドキュメント",pt:"Documentos",zh:"文档", es: "Documentos",tw:"文件", uk: "Документи", de: "Dokumente", pl: "Dokumenty"),
         t!("Изображения","Pictures", ar: "الصور",ja:"画像",pt:"Imagens",zh:"图片", es: "Imágenes",tw:"圖片", uk: "Зображення", de: "Bilder", pl: "Obrazy"),
     ].into_iter().enumerate() { add(PLACE+i as i32,"BUTTON",label,button); }
-    add(LIST,"LISTBOX","",WS_TABSTOP|WS_VSCROLL|WS_BORDER|(LBS_NODATA|LBS_OWNERDRAWFIXED|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY) as u32);
+    add(LIST,"LISTBOX","",WS_TABSTOP|WS_VSCROLL|WS_CLIPSIBLINGS|border|(LBS_NODATA|LBS_OWNERDRAWFIXED|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY) as u32);
     add(STATUS,"STATIC","",0);
     let name=add(NAME,"EDIT","",edit);
     SendMessageW(name,EM_SETCUEBANNER,1,w(filename).as_ptr() as _);
     let types=add(TYPES,"COMBOBOX","",WS_VSCROLL|WS_TABSTOP|CBS_DROPDOWNLIST as u32);
     for &(label,_) in filters { SendMessageW(types,CB_ADDSTRING,0,w(label).as_ptr() as _); }
     SendMessageW(types,CB_SETCURSEL,0,0);
-    add(IDOK,"BUTTON",t!("Открыть","Open", ar: "فتح",ja:"開く",pt:"Abrir",zh:"打开", es: "Abrir",tw:"開啟", uk: "Відкрити", de: "Öffnen", pl: "Otwórz"),button);
-    add(IDCANCEL,"BUTTON",t!("Отмена","Cancel", ar: "إلغاء الأمر",ja:"キャンセル",pt:"Cancelar",zh:"取消", es: "Cancelar",tw:"取消", uk: "Скасувати", de: "Abbrechen", pl: "Anuluj"),button);
+    add(IDOK,"BUTTON",ok_label(saving),button);
+    add(IDCANCEL,"BUTTON",cancel(),button);
+    if saving { add(FOLDER,"BUTTON",save::new_folder(),button); }
     add(NATIVE,"BUTTON",t!("Диалог Windows","Windows dialog", ar: "مربع حوار Windows",ja:"Windows ダイアログ",pt:"Diálogo do Windows",zh:"Windows 对话框", es: "Diálogo de Windows",tw:"Windows 對話方塊", uk: "Діалог Windows", de: "Windows-Dialog", pl: "Okno systemu Windows"),button);
     if !style().light() {
-        for id in [LIST, TYPES] { SetWindowTheme(GetDlgItem(h,id),windows_sys::core::w!("DarkMode_Explorer"),null()); }
+        SetWindowTheme(GetDlgItem(h,LIST),windows_sys::core::w!("DarkMode_Explorer"),null());
+        SetWindowTheme(GetDlgItem(h,TYPES),windows_sys::core::w!("DarkMode_CFD"),null()); // the other one leaves the box white
     }
     fit(h,v);
     ok
@@ -210,9 +258,9 @@ mod tests {
             let (instance,class)=(GetModuleHandleW(null()),w("PickerScaleTest"));
             RegisterClassW(&WNDCLASSW { lpfnWndProc:Some(wnd),hInstance:instance,lpszClassName:class.as_ptr(),..Default::default() });
             let h=CreateWindowExW(0,class.as_ptr(),null(),WS_POPUP,0,0,860,570,null_mut(),null_mut(),instance,null());
-            let view=View { dpi:Cell::new(96),fonts:Cell::new(fonts(96)),surface:CreateSolidBrush(0),rows:RefCell::default(),visible:RefCell::default() };
+            let view=View { dpi:Cell::new(96),fonts:Cell::new(fonts(96)),surface:CreateSolidBrush(0),rows:RefCell::default(),visible:RefCell::default(),naming:RefCell::default() };
             SetWindowLongPtrW(h,GWLP_USERDATA,&view as *const _ as _);
-            assert!(controls(h,&view,&[("All","*.*")]));
+            assert!(controls(h,&view,&[("All","*.*")],false));
             // the list's left edge in the window, the height of its rows, and whether every control has the font in use
             let state=|| {
                 let (mut own,mut list)=(RECT::default(),RECT::default());

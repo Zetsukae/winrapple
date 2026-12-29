@@ -16,6 +16,12 @@ pub fn dark_title(h: HWND) {
     }
 }
 
+/// The same for the explorer's own window: in the round Apple look the toolbar takes the title bar's place.
+pub fn main_title(h: HWND) {
+    dark_title(h);
+    winrust_common::style::one_bar_window(h, pal().bg, pal().text, |_, _, _| true); // the chrome over it says what is free
+}
+
 /// Shows a new window with `show`, but on screen only once it is painted: Windows puts a window up at once, and until its
 /// first WM_PAINT what it had at its first size is plain white (#2552). Painting right after `show` is still too late now and
 /// then; a cloaked window counts as visible, so it can paint before anyone sees it. The price is Windows' opening animation.
@@ -85,7 +91,7 @@ pub unsafe fn restyle(h: HWND) {
     for f in [a, b].into_iter().filter(|&f| f != 0) {
         DeleteObject(f as HGDIOBJ);
     }
-    dark_title(h);
+    if crate::desk() { dark_title(h); } else { main_title(h); }
     dark_mode();
     // the window class was registered with the old background brush (shows while a pane resizes)
     let old = SetClassLongPtrW(h, GCLP_HBRBACKGROUND, CreateSolidBrush(pal().bg) as isize);

@@ -193,6 +193,34 @@ fn stage_two_checks_the_restored_exe_even_without_a_sweep() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// The installer's "Only replace the taskbar": an update refreshes the taskbar and never brings the other parts along.
+#[test]
+fn a_taskbar_alone_updates_and_stays_alone() {
+    let root = temp_root("taskbar-alone");
+    let (work, bar, other) = (root.join("work"), root.join("topbar"), root.join("other"));
+    for d in [&work, &bar, &other] {
+        fs::create_dir(d).unwrap();
+    }
+    let of_the_bar = ["topbar.exe", "reshell.exe", "oxid-settings.exe", "rusty-lyrics.exe"];
+    for name in of_the_bar {
+        fs::write(bar.join(name), b"old").unwrap();
+    }
+    fs::write(root.join("version.txt"), "v0.8.7").unwrap();
+    let others = ["rs.exe", "Task manager.exe", "rust-explorer.exe", "rs-shell.exe", "wintools.exe", "rust-settings.exe", "rs-wallpaper.exe", "debloat.exe"];
+    let files: Vec<(&str, &[u8])> = of_the_bar.iter().chain(&others).map(|&n| (n, &b"new"[..])).collect();
+    let base = "https://example.test/releases";
+    let (transport, key) = build_release(base, "v0.8.8", &files);
+    let cfg = ReleaseConfig { base, work: &work, home: &root, running_own: None, key: &key, approved: None };
+    let place = |name: &str| vec![if of_the_bar.contains(&name) { &bar } else { &other }.join(name)];
+    let msg = check_release(&cfg, &transport, &place, &copy_place).unwrap();
+    engine::apply_embedded(&work, "v0.8.8", &files, place, &copy_place, || Some(Ok(false)), || Ok(())).unwrap();
+    let (new, extra) = (of_the_bar.map(|n| fs::read(bar.join(n)).unwrap()), fs::read_dir(&other).unwrap().count());
+    let recorded = fs::read_to_string(root.join("version.txt")).unwrap();
+    let _ = fs::remove_dir_all(&root);
+    assert!(new.iter().all(|b| b == b"new"), "{msg}");
+    assert_eq!((extra, recorded.as_str()), (0, "v0.8.8"));
+}
+
 #[test]
 fn stage_two_keeps_both_plugin_markers_pending_until_recovery() {
     use std::os::windows::fs::OpenOptionsExt;

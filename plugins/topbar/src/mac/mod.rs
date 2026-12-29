@@ -15,6 +15,7 @@ mod corner;
 mod draw;
 mod icons;
 mod labels;
+mod music;
 mod plate;
 pub(crate) mod round_panel;
 mod shapes;
@@ -22,7 +23,7 @@ mod shapes;
 mod shot;
 mod system;
 
-pub(crate) use anim::{bounce, release_unused, tick, under};
+pub(crate) use anim::{LOOK_TIMER, Under, bounce, look_soon, look_under, release_unused, tick};
 pub(crate) use bell::{badge_label, bell_layout, bell_w, bell_x};
 pub(crate) use corner::{corner_hide, corner_place, covered, fit_app, floats};
 #[cfg(test)]
@@ -30,6 +31,9 @@ pub(crate) use corner::corner_wanted;
 pub(crate) use draw::paint;
 pub(crate) use icons::{app_tile, canvas, draw_app, draw_icon, draw_icon_temp, draw_tray_icon, forget_icons, forget_tray_icons};
 pub(crate) use labels::{app_name, clock_line, label, real_name};
+pub(crate) use music::{TIMER as MUSIC_TIMER, draw_cover, draw_transport, music_click, music_hovering, music_point, music_timer, music_w, music_x};
+#[cfg(test)]
+pub(crate) use music::{Playing, music_show};
 pub(crate) use shapes::{field, fill_round, hair, wash};
 pub(crate) use system::{dib, draw_avatar, power_with_update, radius, update_waits, user_name, welcome};
 

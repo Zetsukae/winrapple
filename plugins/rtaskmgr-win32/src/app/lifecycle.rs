@@ -158,7 +158,7 @@ impl App {
         let place = self.win.handle.hwnd().map(|h| sys::bounds(h, self.scale));
         if let Some((p, s)) = place.filter(|(p, s)| p.0 > -10000 && s.0 > 100) {
             d.cfg.pos = p;
-            d.cfg.size = s;
+            d.cfg.size = (s.0, s.1.saturating_sub(crate::top::title_h(self.scale)));
         }
         store::save(&d.cfg);
     }

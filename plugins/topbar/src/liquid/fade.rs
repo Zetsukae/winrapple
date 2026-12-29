@@ -198,7 +198,6 @@ pub(super) unsafe fn fade_frame(hwnd: HWND, frame: &mut [u32], w: i32, h: i32, l
 }
 
 pub(super) unsafe fn fade_frame_with(hwnd: HWND, frame: &mut [u32], w: i32, h: i32, lean: bool, animate: bool) -> bool {
-    let look = winrust_common::style::glass_cfg().look;
     let (active, pace_it, stopped) = CACHE.with_borrow_mut(|c| {
         let Some(e) = c.get_mut(&(hwnd as isize)) else { return (false, false, false) };
         if !e.live {
@@ -229,7 +228,7 @@ pub(super) unsafe fn fade_frame_with(hwnd: HWND, frame: &mut [u32], w: i32, h: i
             if from[..] == frame[..] {
                 e.fade = None;
             } else if let Some(f) = &mut e.fade {
-                (f.from, f.t0, f.ms) = (from, std::time::Instant::now(), crate::fade::length_ms(look));
+                (f.from, f.t0, f.ms) = (from, std::time::Instant::now(), crate::fade::LENGTH_MS);
                 started = true;
             } else {
                 let screen = GetDC(null_mut());
@@ -245,7 +244,7 @@ pub(super) unsafe fn fade_frame_with(hwnd: HWND, frame: &mut [u32], w: i32, h: i
                     }
                 } else {
                     let old = SelectObject(dc, bmp);
-                    e.fade = Some(Fade { from, t0: std::time::Instant::now(), ms: crate::fade::length_ms(look), w, h, dc, bmp, old, bits });
+                    e.fade = Some(Fade { from, t0: std::time::Instant::now(), ms: crate::fade::LENGTH_MS, w, h, dc, bmp, old, bits });
                     started = true;
                 }
             }

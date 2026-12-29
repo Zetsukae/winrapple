@@ -20,6 +20,7 @@ mod suspect;
 mod sys;
 mod tray_icon;
 mod typeahead;
+mod top;
 mod ui;
 
 use app::*;
@@ -194,6 +195,20 @@ fn main() {
     if let Some(h) = win.handle.hwnd() {
         single::mark_window(h);
     }
+    let app = make_app(win, icon_big, tray_icon, cfg, page, scale);
+    app.apply_theme();
+    app.update_tray_meter();
+    match page {
+        Page::Startup => app.load_startup(),
+        Page::History => app.data.borrow_mut().load_history(),
+        _ => {}
+    }
+    app.rebuild();
+    events::run_loop(app, !hidden);
+}
+
+/// The controls and the state around the finished window.
+fn make_app(win: nwg::Window, icon_big: nwg::Icon, tray_icon: nwg::Icon, cfg: store::Settings, page: Page, scale: f64) -> Rc<App> {
     let fonts = Fonts::new(scale);
     let cue = search_placeholder();
     let search = new_search_edit(win.handle.hwnd().unwrap(), cue, Some(fonts.get(Font::Ui)));
@@ -241,7 +256,7 @@ fn main() {
         head_drag: None,
         run: false,
     };
-    let app = Rc::new(App {
+    Rc::new(App {
         win,
         search,
         run_input,
@@ -266,14 +281,5 @@ fn main() {
         startup_asked: Cell::new(0),
         startup_got: Cell::new(0),
         startup_read: std::sync::mpsc::channel(),
-    });
-    app.apply_theme();
-    app.update_tray_meter();
-    match page {
-        Page::Startup => app.load_startup(),
-        Page::History => app.data.borrow_mut().load_history(),
-        _ => {}
-    }
-    app.rebuild();
-    events::run_loop(app, !hidden);
+    })
 }

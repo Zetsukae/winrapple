@@ -146,6 +146,7 @@ pub fn cut_border(h: winapi::shared::windef::HWND) {
 
 /// Тёмная/светлая рамка и заголовок окна.
 pub fn set_titlebar(h: winapi::shared::windef::HWND, th: crate::ui::Theme) {
+    crate::top::dress(h, th);
     // Windows 10 keeps the dark/light fallback when the Windows 11 colour attributes are unsupported.
     winrust_common::style::set_dark_title_bar(h.cast(), th.dark);
     for (attr, value) in [

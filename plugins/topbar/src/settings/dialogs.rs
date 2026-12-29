@@ -32,7 +32,14 @@ unsafe fn ask_look_file(save: bool) -> Option<String> {
     pick_file(WIN.get(), save, "Text (*.txt)\0*.txt\0All files (*.*)\0*.*\0", "txt", "winrapple looks.txt")
 }
 
+/// winrapple's own window to open or save a file; Windows' one where that cannot be shown or is asked for.
 pub(crate) unsafe fn pick_file(owner: HWND, save: bool, filter_text: &str, extension: &str, default: &str) -> Option<String> {
+    let native = || native_file(owner, save, filter_text, extension, default).map(Into::into);
+    let file = if save { winrust_picker::choose_save(owner, default.as_ref(), filter_text, native) } else { winrust_picker::choose(owner, filter_text, native) };
+    file.map(|f: std::path::PathBuf| f.to_string_lossy().into_owned())
+}
+
+unsafe fn native_file(owner: HWND, save: bool, filter_text: &str, extension: &str, default: &str) -> Option<String> {
     use windows_sys::Win32::UI::Controls::Dialogs::{OFN_FILEMUSTEXIST, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW, GetOpenFileNameW, GetSaveFileNameW};
     let mut buf = [0u16; 260];
     let name = wide(if save { default } else { "" });

@@ -22,16 +22,16 @@ pub(crate) struct Hides {
     pub(crate) widgets: bool,
 }
 
-/// What a dock keeps between two frames: its hover fades, its last click, and the window last seen under it.
+/// What a dock keeps between two frames: its hover fades, its last click, and what was last seen under it.
 struct State {
     hv: HashMap<i32, (f32, u64)>,
     press: (i32, u64),
-    under: (bool, [i32; 4]),
+    under: mac::Under,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { hv: HashMap::new(), press: (i32::MIN, 0), under: (false, [0; 4]) }
+        State { hv: HashMap::new(), press: (i32::MIN, 0), under: mac::Under::default() }
     }
 }
 
@@ -192,6 +192,19 @@ pub(super) unsafe fn button_cx(hwnd: HWND, i: i32) -> Option<i32> {
     })
 }
 
+/// Screen x of the middle of the music icon.
+pub(crate) unsafe fn music_cx(hwnd: HWND) -> i32 {
+    let (mut c, mut b): (RECT, RECT) = (zeroed(), zeroed());
+    GetClientRect(hwnd, &mut c);
+    GetWindowRect(hwnd, &mut b);
+    b.left + as_dock(hwnd, |_| mac::music_x(&crate::layout(c.right)) + mac::music_w() / 2)
+}
+
+/// The pointer is on the music icon of the dock `hwnd`.
+pub(crate) fn hot_music(hwnd: HWND) -> bool {
+    HOT.get() == (hwnd, crate::MUSIC)
+}
+
 /// Where the tray icon `index` (into TAPPS) is drawn, None when only the flyout shows it.
 pub(super) unsafe fn tray_rect(hwnd: HWND, index: usize) -> Option<RECT> {
     let mut c: RECT = zeroed();
@@ -246,7 +259,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     });
 }
 
-fn state_rest(under: (bool, [i32; 4])) -> State {
+fn state_rest(under: mac::Under) -> State {
     State { under, ..State::default() }
 }
 
@@ -273,6 +286,23 @@ pub(super) unsafe fn refresh(hwnd: HWND) {
     InvalidateRect(hwnd, null(), 0);
 }
 
+/// What lies under the dock `w` now, and whether its glass has to look again.
+unsafe fn look(w: HWND) -> (mac::Under, bool) {
+    let mut now = STATES.with_borrow(|s| s.get(&(w as isize)).map(|s| s.under)).unwrap_or_default();
+    let look = now.look(w);
+    STATES.with_borrow_mut(|s| s.entry(w as isize).or_default().under = now);
+    (now, look)
+}
+
+/// As `mac::look_under`, for the other monitors' docks.
+pub(crate) unsafe fn look_under() {
+    for (w, _) in bars() {
+        if IsWindowVisible(w) != 0 && !super::dock_anim::is_sliding(w) && look(w).1 {
+            refresh(w);
+        }
+    }
+}
+
 /// Once a second, as `mac::tick` for the main dock: the glass is made anew when what lies under it moved.
 pub(crate) unsafe fn tick() {
     if own::changed() {
@@ -280,7 +310,6 @@ pub(crate) unsafe fn tick() {
         liquid::sync_gpu();
         bars().into_iter().for_each(|(w, _)| refresh(w));
     }
-    let fg = GetForegroundWindow();
     let age = AGE.get().wrapping_add(1);
     AGE.set(age);
     for (w, m) in bars() {
@@ -288,10 +317,9 @@ pub(crate) unsafe fn tick() {
             continue;
         }
         let every = own::lend(own::id_of(m), |_, _| i18n::style::glass_cfg().look as u32);
-        let now = mac::under(fg, w);
-        let was = STATES.with_borrow_mut(|s| std::mem::replace(&mut s.entry(w as isize).or_default().under, now));
-        let due = now.0 && every > 0 && age.is_multiple_of(every) && HOT.get().1 == NONE && !fly::any_open();
-        if due || now.0 != was.0 || (now.0 && now.1 != was.1) {
+        let (now, look) = look(w);
+        let due = now.front && every > 0 && age.is_multiple_of(every) && HOT.get().1 == NONE && !fly::any_open();
+        if due || look {
             refresh(w);
         }
     }

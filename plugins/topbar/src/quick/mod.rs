@@ -32,6 +32,7 @@ mod radios;
 mod system;
 mod night_light;
 mod media;
+pub(crate) mod cover;
 mod vpn;
 mod hdr;
 

@@ -229,7 +229,9 @@ pub(crate) fn nav_rect(idx: usize) -> [i32; 4] {
 }
 
 pub(crate) fn reset_scope_rect(cw_log: i32) -> [i32; 4] {
-    [cw_log - 184, 16, cw_log - 24, 46]
+    // one bar: beside the window buttons, in the middle of their row
+    let (right, top) = if !cfg!(test) && winrust_common::style::one_bar() { (cw_log - winrust_common::style::buttons_width(3) - 14, 11) } else { (cw_log - 24, 16) };
+    [right - 160, top, right, top + 30]
 }
 
 pub(crate) fn rec_cancel_rect(right_x: i32, top: i32, bot: i32) -> [i32; 4] {

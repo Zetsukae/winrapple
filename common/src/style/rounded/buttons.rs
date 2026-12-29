@@ -57,9 +57,48 @@ pub fn paint_button(dc: HDC, r: &RECT, sign: Sign, ink: u32, (hot, held): (bool,
     // the last button answers up to the edge, its circle stands where the others' do
     let x = r.left + (GAP * dpi / 96) / 2;
     let y = r.top + (r.bottom - r.top - size) / 2;
+    let fill = match (hot, held) {
+        (true, true) => 0.24,
+        (true, false) => 0.12,
+        _ => 0.0,
+    };
+    let line = if hot { 1.0 } else if active { 0.72 } else { 0.38 };
+    let middle = size as f32 / 2.0;
+    // a level line between two rows of pixels would be a blur over both
+    let level = if sign == Sign::Minimize && size % 2 == 0 { 0.5 } else { 0.0 };
+    blend(dc, RECT { left: x, top: y, right: x + size, bottom: y + size }, ink, |x, y| {
+        let at = (x - middle, y - middle);
+        let circle = (middle - at.0.hypot(at.1) + 0.5).clamp(0.0, 1.0) * fill;
+        let half = 0.6 * k; // of the line's width
+        let mark = (half - sign_distance(sign, (at.0 / k, (at.1 + level) / k)) * k + 0.5).clamp(0.0, 1.0) * line;
+        circle + mark * (1.0 - circle)
+    });
+}
+
+/// A capsule of `ink`, `share` strong, over what is there: what lies under a chosen menu's name.
+pub(super) fn paint_capsule(dc: HDC, r: RECT, ink: u32, share: f32) {
+    paint_round(dc, r, ink, share, i32::MAX);
+}
+
+/// The same with corners of this radius, px.
+pub fn paint_round(dc: HDC, r: RECT, ink: u32, share: f32, radius: i32) {
+    let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
+    let end = (w.min(h) / 2.0).min(radius as f32);
+    blend(dc, r, ink, |x, y| {
+        let (dx, dy) = (((x - w / 2.0).abs() - w / 2.0 + end).max(0.0), ((y - h / 2.0).abs() - h / 2.0 + end).max(0.0));
+        (end - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) * share
+    });
+}
+
+/// Lays `ink` over the picture in `r`, as strong at each pixel's middle as `share` says.
+fn blend(dc: HDC, r: RECT, ink: u32, share: impl Fn(f32, f32) -> f32) {
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if w <= 0 || h <= 0 {
+        return;
+    }
     unsafe {
         let mut info: BITMAPINFO = std::mem::zeroed();
-        info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: size, biHeight: -size, biPlanes: 1, biBitCount: 32, ..info.bmiHeader };
+        info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..info.bmiHeader };
         let mut bits = null_mut();
         let bmp = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
         if bmp.is_null() {
@@ -67,32 +106,18 @@ pub fn paint_button(dc: HDC, r: &RECT, sign: Sign, ink: u32, (hot, held): (bool,
         }
         let mem = CreateCompatibleDC(dc);
         let old = SelectObject(mem, bmp);
-        BitBlt(mem, 0, 0, size, size, dc, x, y, SRCCOPY);
+        BitBlt(mem, 0, 0, w, h, dc, r.left, r.top, SRCCOPY);
         GdiFlush();
-        let fill = match (hot, held) {
-            (true, true) => 0.24,
-            (true, false) => 0.12,
-            _ => 0.0,
-        };
-        let line = if hot { 1.0 } else if active { 0.72 } else { 0.38 };
         let ink = (ink & 0xFF) << 16 | ink & 0xFF00 | ink >> 16 & 0xFF; // COLORREF to the bitmap's order
-        let px = std::slice::from_raw_parts_mut(bits as *mut u32, (size * size) as usize);
-        let middle = size as f32 / 2.0;
-        // a level line between two rows of pixels would be a blur over both
-        let level = if sign == Sign::Minimize && size % 2 == 0 { 0.5 } else { 0.0 };
-        for (i, px) in px.iter_mut().enumerate() {
-            let at = ((i as i32 % size) as f32 + 0.5 - middle, (i as i32 / size) as f32 + 0.5 - middle);
-            let circle = (middle - at.0.hypot(at.1) + 0.5).clamp(0.0, 1.0) * fill;
-            let half = 0.6 * k; // of the line's width
-            let mark = (half - sign_distance(sign, (at.0 / k, (at.1 + level) / k)) * k + 0.5).clamp(0.0, 1.0) * line;
-            let a = circle + mark * (1.0 - circle);
+        for (i, px) in std::slice::from_raw_parts_mut(bits as *mut u32, (w * h) as usize).iter_mut().enumerate() {
+            let a = share((i as i32 % w) as f32 + 0.5, (i as i32 / w) as f32 + 0.5);
             let c = |s: u32| {
                 let (from, to) = ((*px >> s & 255) as f32, (ink >> s & 255) as f32);
                 ((from + (to - from) * a).round() as u32) << s
             };
             *px = *px & 0xFF000000 | c(16) | c(8) | c(0);
         }
-        BitBlt(dc, x, y, size, size, mem, 0, 0, SRCCOPY);
+        BitBlt(dc, r.left, r.top, w, h, mem, 0, 0, SRCCOPY);
         SelectObject(mem, old);
         DeleteDC(mem);
         DeleteObject(bmp);

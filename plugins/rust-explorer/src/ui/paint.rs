@@ -148,15 +148,16 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     // where a dragged tab would land: the halo in that gap (also while a tab from another explorer is over this window),
     // and a ghost of a locally dragged tab following the pointer
     let local = drag.filter(|d| !d.outside && l.tabs.len() > 1);
-    if let Some(slot) = local.map(|d| d.slot).or(REMOTE_HOVER.get()) {
+    if let Some(slot) = local.map(|d| d.slot).or(REMOTE_HOVER.get()).filter(|_| !finder::one_bar() || l.tabs.len() > 1) {
         let gx = tab_gap_x(&l.tabs, slot, sc(12), sc(2));
-        fill(dc, rc(gx - sc(5), sc(12), gx + sc(5), sc(32)), mix(pal().bg, pal().accent, 0.28), sc(5));
+        let dy = finder::tabs_dy();
+        fill(dc, rc(gx - sc(5), dy + sc(12), gx + sc(5), dy + sc(32)), mix(pal().bg, pal().accent, 0.28), sc(5));
     }
     if let Some(d) = local {
         if let (Some(from_t), Some(from_label)) = (l.tabs.get(d.from), labels.get(d.from)) {
             let gw = (from_t.right - from_t.left).clamp(sc(76), sc(180));
             let gl = (d.x - gw / 2).clamp(sc(8), (cr.right - sc(8) - gw).max(sc(8)));
-            let g = rc(gl, sc(11), gl + gw, sc(33));
+            let g = rc(gl, finder::tabs_dy() + sc(11), gl + gw, finder::tabs_dy() + sc(33));
             fill(dc, g, pal().accent, sc(8));
             fill(dc, rc(g.left + 1, g.top + 1, g.right - 1, g.bottom - 1), mix(pal().active, pal().accent, 0.10), sc(7));
             SelectObject(dc, f_txt);
@@ -272,6 +273,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     CRUMBS.set(crumbs);
 
     fill(dc, rc(0, cr.bottom - 1, cr.right, cr.bottom), pal().line, 0); // hairline under the chrome
+    winrust_common::style::paint_top(GetParent(hwnd), dc);
     FRAME.with(|f| f.show(wdc, &cr));
     SelectObject(dc, of);
     if BUSY.get() { winrust_common::frames::next(hwnd, 4); } else { KillTimer(hwnd, 4); }

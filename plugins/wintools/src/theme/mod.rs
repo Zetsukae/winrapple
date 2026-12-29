@@ -53,6 +53,23 @@ fn brush() -> HBRUSH {
     brush
 }
 
+/// Whether a program with tools at its top has them in the title bar's place.
+pub fn one_bar() -> bool {
+    style::one_bar()
+}
+
+/// How wide a text is in the interface font.
+pub fn text_width(s: &str) -> i32 {
+    unsafe {
+        let dc = GetDC(null_mut());
+        let old = SelectObject(dc, ui_font());
+        let (cx, _) = winrust_common::dwrite::measure_text(dc, s, 0, DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(dc, old);
+        ReleaseDC(null_mut(), dc);
+        cx
+    }
+}
+
 /// The darker band behind notepad's tabs; the title bar takes it too.
 /// Whether a tab this wide has its closing cross: a narrow one would be little else, so there only the current one has it.
 pub fn tab_cross(width: i32, active: bool) -> bool {
@@ -205,7 +222,11 @@ fn apply(main: HWND) {
         for (attr, value) in [(20, dark as u32), (35, caption), (36, p.text)] {
             DwmSetWindowAttribute(main, attr, (&value as *const u32).cast(), 4);
         }
-        style::round_window(main, caption, p.text, false);
+        if GetPropW(main, w("wr-top").as_ptr()).is_null() {
+            style::round_window(main, caption, p.text, false);
+        } else {
+            style::one_bar_window(main, caption, p.text, |_, _, _| true); // the controls in the bar answer themselves
+        }
         EnumChildWindows(main, Some(style_child), 0);
         let bar = GetMenu(main);
         if !bar.is_null() {

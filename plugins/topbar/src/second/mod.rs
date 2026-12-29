@@ -16,10 +16,11 @@ mod dock_mouse;
 mod drag;
 mod notch;
 mod own; // the settings a dock has of its own
-pub(crate) use dock::{hides, icon_for, lent, tick};
+pub(crate) use dock::{hides, icon_for, lent, look_under, tick};
 pub(crate) use dock_anim::is_sliding as dock_sliding;
 pub(crate) use dock_mouse::fly_pos;
 pub(crate) use notch::{notch, notches};
+pub(crate) use dock::{hot_music, music_cx};
 pub(crate) use own::{any_bell, any_liquid};
 
 thread_local! {

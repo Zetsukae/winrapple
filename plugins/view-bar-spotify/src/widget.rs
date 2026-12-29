@@ -209,7 +209,7 @@ impl Widget {
     }
 
     pub fn place(&mut self, app: &mut App) {
-        let bar = if self.shown && self.allowed() && !app.hidden { bars::get(self.index) } else { None };
+        let bar = if self.shown && self.allowed() && !app.hidden { bars::get(self.index).filter(|b| !bars::dock(b)) } else { None }; // the dock has a music icon of its own
         let show = if self.shown { bar.is_some_and(|b| b.usable) } else { self.visible && self.root.now() > 0.01 };
         if !show {
             app.close_card(self.index);

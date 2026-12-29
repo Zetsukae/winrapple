@@ -36,7 +36,7 @@ thread_local! {
 }
 
 pub(crate) use desktops::run_box;
-pub(crate) use synth::{allow_fg, is_stock_start, launcher_hwnd, suppressing_stock_start, update_remote_fg};
+pub(crate) use synth::{allow_fg, is_stock_start, launcher_hwnd, suppressing_stock_start, update_remote_fg, win_used};
 pub(crate) use desktops::{default_desktop_name, desktops_menu, index_in, step_desktops};
 pub(crate) use hook::kb_hook;
 

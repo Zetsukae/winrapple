@@ -14,6 +14,7 @@ Task Manager opens this one. Test with `scripts\check.ps1 -p rtaskmgr-win32`. Us
 | `res.rs` | icons, description and publisher of exes (background thread, cached) |
 | `startup/` (`mod`, `sources`, `apps`, `switch`, `boot_log`) | Run keys, Startup folders, Store apps, scheduled tasks, services, StartupApproved toggle (`switch`: in the background, through an elevated copy `--startup-set` when it takes administrator rights), and boot log impact |
 | `boost/` (`mod`, `profiles`, `shell`) | the "Boost" page: Game / Work profiles, memory cache, extra shell processes |
+| `top.rs` | the one bar of the Apple look: the page's header in the title bar's place, with the window's buttons and what drags the window |
 | `suspect.rs` | hints about suspicious processes: attention hints, not an antivirus |
 | `restart.rs` | "Restart" for the shell's explorer.exe: when it is offered, end and start again in the background |
 | `store.rs` | settings, rules and history as plain text under `%APPDATA%\rtaskmgr` |

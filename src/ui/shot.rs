@@ -41,6 +41,11 @@ fn installer_pictures() {
         GdiplusStartup(&mut token, &input, null_mut());
         reset_selection(); // INSTALLED stays all false: a PC without WinRust
         picture(dir.join("first.bmp"));
+        toggle_only_taskbar();
+        HOVER.set(Some(ID_ONLY));
+        picture(dir.join("only.bmp"));
+        reset_selection();
+        HOVER.set(None);
         let panel = |name: &str| PLUGINS.iter().position(|p| p.name == name);
         SETTINGS.set(panel("wintools"));
         picture(dir.join("apps.bmp"));

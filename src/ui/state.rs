@@ -15,6 +15,7 @@ pub(crate) const ID_TRY: usize = 13; // "try without installing" on the first pa
 pub(crate) const ID_UPD_PAGE: usize = 15; // "Update" picks among the installed components (#539)
 pub(crate) const ID_SHORTCUTS: usize = 16; // opens rust-shortcuts.exe when installed
 pub(crate) const ID_DEFAULT_APPS: usize = 17; // done page: opens Default apps for WinRust Notepad
+pub(crate) const ID_ONLY: usize = 18; // the switch "Only replace the taskbar"
 pub(crate) const ID_GEAR: usize = 50; // + plugin index: its settings panel
 pub(crate) const ID_CHECK: usize = 100; // + plugin index: the whole window toggles it
 pub(crate) const STARTING: usize = usize::MAX - 1; // JOB before apply() picks its first step
@@ -147,6 +148,28 @@ pub(crate) fn reset_selection() {
         let st = WtUiState::init(on_disk, wt_installed_selection());
         SELECTED[wt].store(st.bundle_checked(), Relaxed);
         *WT_UI.lock().unwrap() = st;
+    }
+}
+
+/// Whether the taskbar alone is picked.
+pub(crate) fn only_taskbar() -> bool {
+    rows().all(|i| SELECTED[i].load(Relaxed) == taskbar_only(PLUGINS[i].name, PLUGINS[i].group == CLEANUP, INSTALLED[i].load(Relaxed)))
+}
+
+/// Picks the taskbar alone, or goes back to what the window started with.
+pub(crate) fn toggle_only_taskbar() {
+    if only_taskbar() {
+        reset_selection();
+        if only_taskbar() {
+            // nothing else is installed: the tools that replace nothing are offered, as on a new system
+            rows().filter(|&i| replaces_nothing(PLUGINS[i].name)).for_each(|i| SELECTED[i].store(true, Relaxed));
+        }
+        return;
+    }
+    DRAGGED.set(None);
+    WT_UI.lock().unwrap().clear_all();
+    for i in rows() {
+        SELECTED[i].store(taskbar_only(PLUGINS[i].name, PLUGINS[i].group == CLEANUP, INSTALLED[i].load(Relaxed)), Relaxed);
     }
 }
 

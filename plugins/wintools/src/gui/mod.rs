@@ -229,6 +229,8 @@ pub fn menu(h: HWND, items: &[(&str, &[Item])]) {
         }
         SetMenu(h, bar);
     }
+    let names: Vec<&str> = items.iter().map(|i| i.0).collect();
+    winrust_common::style::title_menu(h, &names); // in the round Apple look they stand in the title bar
 }
 
 /// A right-click menu at `pt` (screen) made of commands of the window's menu bar, with the labels they have there; 0 = separator.

@@ -28,6 +28,9 @@ pub(crate) fn place(name: &str) -> Option<[f32; 4]> {
     Some([l, t, l + w, t + h])
 }
 
+/// The switch "Only replace the taskbar", in the free place under the middle windows.
+pub(crate) const ONLY: [f32; 4] = [290.0, 396.0, 690.0, 436.0];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,6 +56,9 @@ mod tests {
     #[test]
     fn windows_stay_on_the_desktop_and_apart() {
         let all: Vec<_> = plugin_names().into_iter().filter_map(|n| Some((n, place(n)?))).collect();
+        for (n, a) in &all {
+            assert!(a[2] <= ONLY[0] || ONLY[2] <= a[0] || a[3] <= ONLY[1] || ONLY[3] <= a[1], "{n} covers the switch");
+        }
         for (k, (n, a)) in all.iter().enumerate() {
             assert!(a[0] >= 0.0 && a[1] >= 0.0 && a[2] <= DESK_W && a[3] <= SAY_T, "{n} leaves the desktop");
             for (m, b) in &all[k + 1..] {

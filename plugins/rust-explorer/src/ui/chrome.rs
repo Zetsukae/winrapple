@@ -11,7 +11,7 @@ unsafe fn overflow(h: HWND, l: &Layout) -> i32 {
         (BACK, l.back, "\u{E72B}", back), (FWD, l.fwd, "\u{E72A}", fwd),
         (UP, l.up, "\u{E74A}", true), (RELOAD, l.reload, "\u{E72C}", true),
         (NEW, l.new, "\u{E710}", new), (SEARCH, l.search, "\u{E721}", true),
-        (VIEW, l.view, "\u{E8FD}", true), (SIDE, l.side, "\u{E946}", true),
+        (VIEW, l.view, "\u{E8FD}", true), (SIDE, l.side, "\u{E946}", true), (PLUS, l.plus, "\u{E710}", finder::one_bar()),
     ];
     let mut hidden = items.into_iter().filter(|(_, r, _, enabled)| *enabled && r.right <= r.left).peekable();
     let commands = !ST.with_borrow(|s| this_pc(&s.dir)) && l.cmds.len() < CMD_GLYPHS.len();
@@ -42,6 +42,13 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
     };
     match m {
         WM_PAINT => paint_chrome(h),
+        // the window's own buttons, its top edge and the free places of the bar belong to the window under this one
+        WM_NCHITTEST if finder::one_bar() => {
+            let mut p = POINT { x, y };
+            ScreenToClient(h, &mut p);
+            let frame = winrust_common::style::top_part(GetParent(h), p.x, p.y) != 0;
+            return if TABDRAG.get().is_none() && (frame || finder::free(h, p.x, p.y)) { HTTRANSPARENT as LRESULT } else { HTCLIENT as LRESULT };
+        }
         WM_ERASEBKGND => return 1,
         WM_SIZE => { hide_tip(h); place_edit(h); InvalidateRect(h, ptr::null(), 0); } // the pill and the tabs re-flow: repaint it all
         WM_TIMER if wp == 4 => { InvalidateRect(h, ptr::null(), 0); }
@@ -55,7 +62,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                     GetClientRect(h, &mut cr);
                     d.x = x;
                     d.slot = tab_gap(&l.tabs, x);
-                    d.outside = x < 0 || x >= cr.right || y < 0 || y >= sc(40);
+                    d.outside = x < 0 || x >= cr.right || y < 0 || y >= finder::tabs_end(l.tabs.len());
                     // over another explorer window? then that window shows the gap and takes the tab on release
                     let mut sp = POINT { x, y };
                     ClientToScreen(h, &mut sp);
@@ -152,7 +159,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             if wp & 0x0008 != 0 { return 0; } // Ctrl+wheel zooms the folder view
             let mut pt = POINT { x, y };
             ScreenToClient(h, &mut pt);
-            if pt.y < 0 || pt.y >= sc(40) { return 0; }
+            if pt.y < 0 || pt.y >= finder::tabs_end(finder::tab_count()) { return 0; }
             let mut cr: RECT = std::mem::zeroed();
             GetClientRect(h, &mut cr);
             let (n, active) = ST.with(|c| c.try_borrow().map_or((1, 0), |s| (s.tabs.len(), s.active)));
@@ -189,7 +196,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                 let l = layout_now();
                 let mut cr: RECT = std::mem::zeroed();
                 GetClientRect(h, &mut cr);
-                let outside = x < 0 || x >= cr.right || y < 0 || y >= sc(40);
+                let outside = x < 0 || x >= cr.right || y < 0 || y >= finder::tabs_end(l.tabs.len());
                 if outside {
                     // pulled out of the tab bar: the tab opens in a new explorer window
                     if l.tabs.len() > 1 { PostMessageW(GetParent(h), WM_UI, 28, d.from as isize); }
@@ -213,7 +220,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_RBUTTONUP => {
             // unused toolbar space (not a button, a tab or the address pill): the current folder's own menu
             let l = layout_now();
-            if y >= sc(40) && hit(&l, x, y) == NONE && !inside(&l.pill, x, y) {
+            if !finder::one_bar() && y >= sc(40) && hit(&l, x, y) == NONE && !inside(&l.pill, x, y) {
                 PostMessageW(GetParent(h), WM_UI, 23, 0);
             }
         }
