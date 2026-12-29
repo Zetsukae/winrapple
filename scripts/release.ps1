@@ -2,12 +2,13 @@
 #   release.ps1 v0.2.0 [-Notes "text"]
 # Rebuilds everything (build-all.ps1), pushes pending changes, tags, uploads the exe.
 # For the auto-updater (src/update) it also uploads manifest.txt and manifest.sig, signed with the
-# private key in %USERPROFILE%\.winrust\update-signing.key (tools/winrust-sign). Without that key the release stops.
+# private key in %USERPROFILE%\.zetsukae\winrapple-update-signing.key (tools/winrust-sign). Without that key the release stops.
 # Finally it points bucket/winrust.json (Scoop) at the new release.
 param([Parameter(Mandatory)][string]$Version, [string]$Notes)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 Set-Location $root
+$env:WINRUST_SIGNING_KEY = "$env:USERPROFILE\.zetsukae\winrapple-update-signing.key"
 if ($Version -notmatch '^v\d+\.\d+\.\d+$') { throw 'version must look like v0.2.0' }
 # the installer shows its own version (CARGO_PKG_VERSION) and compares it with the latest release
 $toml = Get-Content "$root\Cargo.toml" -Raw
@@ -29,7 +30,7 @@ $lines = @('winrust-manifest 1', "version $Version", "$(& $sha $exe) WinRust.exe
 $manifest = Join-Path $dir 'manifest.txt'
 [IO.File]::WriteAllText($manifest, ($lines -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
 & "$root\target\release\winrust-sign.exe" sign $manifest (Join-Path $dir 'manifest.sig')
-if ($LASTEXITCODE) { throw 'signing failed: is the key in %USERPROFILE%\.winrust\update-signing.key?' }
+if ($LASTEXITCODE) { throw 'signing failed: is the key in %USERPROFILE%\.zetsukae\winrapple-update-signing.key?' }
 $assets = @(Get-ChildItem $dir | ForEach-Object FullName)
 & "$PSScriptRoot\publish.ps1" -Message "Release $Version"
 # publish.ps1 fails without stopping this script (main moved while we built): never tag a commit main does not have
@@ -41,10 +42,10 @@ if ($Notes) {
     # through a file: Windows PowerShell mangles double quotes inside a multi-line argument to a native exe
     $nf = Join-Path $env:TEMP "winrust-notes-$Version.md"
     [IO.File]::WriteAllText($nf, $Notes, (New-Object Text.UTF8Encoding $false))
-    gh release create $Version @assets --repo Zetsukae/winrapple --title "WinRust $Version" --notes-file $nf
+    gh release create $Version @assets --repo Zetsukae/winrapple --title "winrapple $Version" --notes-file $nf
     Remove-Item $nf
 }
-else { gh release create $Version @assets --repo Zetsukae/winrapple --title "WinRust $Version" --generate-notes }
+else { gh release create $Version @assets --repo Zetsukae/winrapple --title "winrapple $Version" --generate-notes }
 if ($LASTEXITCODE) { throw "gh release create failed (the tag $Version is already pushed: rerun only this step)" }
 # Scoop bucket (bucket/winrust.json): point it at the release that now exists
 $bucket = "$root\bucket\winrust.json"

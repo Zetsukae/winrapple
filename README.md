@@ -10,7 +10,7 @@
 winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept and its contributors: a taskbar, a file manager, file search, a task manager and small tools for Windows, written in Rust. All the hard work underneath is theirs. I only change how it looks. The full guide to the programs is in [their README](docs/WINRUST-README.md).
 
 > [!WARNING]
-> There is no release of winrapple yet, you build it yourself. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
+> winrapple is new and has not been tested as a real taskbar and shell yet. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
 
 ## What is different
 
@@ -25,6 +25,10 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - Updates and problem reports point to this fork.
 
 The dock is WinRust's glass dock with bigger icons, small round dots and a plain grid for Start. The installer is dark, in the same blue.
+
+## Download
+
+[WinRust.exe](https://github.com/Zetsukae/winrapple/releases/latest) from the latest release is the winrapple installer, for 64-bit Windows 10 and 11, the round corners only on 11 (the file keeps WinRust's name because its updater looks for it). It is not signed with a paid certificate, so Windows may warn you. You choose which programs to install.
 
 ## Build it
 
