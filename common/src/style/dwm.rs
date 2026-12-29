@@ -29,6 +29,7 @@ pub const fn dark_title_bar_attr(build: u32) -> Option<u32> {
 /// In the Apple style the title bar has the window's own colour, so both read as one surface (Windows 11; ignored before).
 /// Leaving the style gives the caption back to Windows.
 pub fn apple_caption(hwnd: HWND) {
+    super::round_window(hwnd, super::pal().bg, super::pal().text, false);
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT};
     static OURS: AtomicBool = AtomicBool::new(false);

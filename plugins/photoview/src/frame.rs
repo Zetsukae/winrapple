@@ -18,6 +18,8 @@ pub(super) fn apply(hwnd: HWND) {
     // Older Windows without explicit caption colors retains its own native frame.
     set(DWMWA_CAPTION_COLOR, caption);
     set(DWMWA_TEXT_COLOR, text);
+    let p = winrust_common::style::pal();
+    winrust_common::style::round_window(hwnd, p.bg, p.text, false);
     winrust_common::style::menus(); // the right-click menu follows too
 }
 

@@ -9,6 +9,7 @@ extern crate winrust_common;
 mod paint;
 mod rows;
 mod state;
+mod thumb;
 mod wndproc;
 
 use paint::{frame, refresh_fonts};
@@ -93,7 +94,7 @@ fn main() {
             0,
             cls.as_ptr(),
             title.as_ptr(),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL,
+            WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             960 * dpi / 96,

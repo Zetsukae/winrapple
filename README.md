@@ -19,6 +19,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - **File manager**: one calm toolbar with the path in it, blue folders, striped rows, a solid blue selection. New, cut, copy and the other file commands are under the three dots and in the right-click menu.
 - **Task manager**: plain striped rows, blue only behind what really works.
 - **Calculator**: round keys, orange operators, a large number without a box. The history opens from its menu (Ctrl+H).
+- **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
 - **Icons**: one family for all programs, a rounded tile with a colour and a plain white symbol. They are drawn by code in [scripts/icons/tiles.js](scripts/icons/tiles.js).
 - Refresh rate and Night light have their names back on the overview of Settings.
 - Updates and problem reports point to this fork.

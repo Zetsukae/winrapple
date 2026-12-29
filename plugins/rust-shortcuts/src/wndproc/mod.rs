@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     System::DataExchange::COPYDATASTRUCT,
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
-use winrust_common::shortcuts::{self as sc, TOOLS};
+use winrust_common::shortcuts as sc;
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
@@ -92,6 +92,10 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
             let mut rc: RECT = zeroed();
             GetClientRect(hwnd, &mut rc);
+            if APP.with_borrow_mut(|a| crate::thumb::drag(a, rc.right, rc.bottom, y)) {
+                InvalidateRect(hwnd, null(), 0);
+                return 0;
+            }
             let changed = APP.with_borrow_mut(|a| {
                 let s = a.dpi as f64 / 96.0;
                 let h = hit_test(a, (rc.right as f64 / s).round() as i32, (rc.bottom as f64 / s).round() as i32, (x as f64 / s).round() as i32, (y as f64 / s).round() as i32);
@@ -125,21 +129,23 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             scroll_list(hwnd, |pos, _| pos - d / 3);
             0
         }
-        WM_VSCROLL => {
-            match (wp & 0xffff) as i32 {
-                SB_LINEUP => scroll_list(hwnd, |pos, _| pos - ROW_H),
-                SB_LINEDOWN => scroll_list(hwnd, |pos, _| pos + ROW_H),
-                SB_PAGEUP => scroll_list(hwnd, |pos, page| pos - page),
-                SB_PAGEDOWN => scroll_list(hwnd, |pos, page| pos + page),
-                SB_TOP => scroll_list(hwnd, |_, _| 0),
-                SB_BOTTOM => scroll_list(hwnd, |_, _| i32::MAX),
-                SB_THUMBTRACK | SB_THUMBPOSITION => {
-                    // The complete list fits the 16-bit position carried by both notifications.
-                    const { assert!(sc::ALL.len() * ROW_H as usize + TOOLS.len() * GROUP_H as usize <= u16::MAX as usize) };
-                    scroll_list(hwnd, |_, _| i32::from((wp >> 16) as u16));
-                }
-                _ => {}
+        WM_LBUTTONDOWN => {
+            let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
+            let mut rc: RECT = zeroed();
+            GetClientRect(hwnd, &mut rc);
+            if APP.with_borrow_mut(|a| crate::thumb::press(a, rc.right, rc.bottom, x, y)) {
+                SetCapture(hwnd); // the release belongs to the thumb, wherever it happens
+                InvalidateRect(hwnd, null(), 0);
             }
+            0
+        }
+        WM_LBUTTONUP if GetCapture() == hwnd => {
+            ReleaseCapture();
+            0
+        }
+        WM_CAPTURECHANGED => {
+            APP.with_borrow_mut(|a| a.thumb = None);
+            InvalidateRect(hwnd, null(), 0);
             0
         }
         winrust_common::touch::WM_GESTURENOTIFY => {

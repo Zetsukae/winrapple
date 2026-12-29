@@ -38,6 +38,7 @@ pub(crate) struct App {
     pub search_anim: f32,
     pub search_caret_on: bool,
     pub scroll: i32,
+    pub thumb: Option<i32>, // the held scroll thumb: how far below its top it was taken
     pub hover: Option<Hit>,
     pub row: Option<Action>, // picked with the keyboard
     pub recording: Option<Action>,
@@ -63,6 +64,7 @@ impl Default for App {
             search_anim: 0.0,
             search_caret_on: false,
             scroll: 0,
+            thumb: None,
             hover: None,
             row: None,
             recording: None,

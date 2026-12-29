@@ -205,6 +205,7 @@ fn apply(main: HWND) {
         for (attr, value) in [(20, dark as u32), (35, caption), (36, p.text)] {
             DwmSetWindowAttribute(main, attr, (&value as *const u32).cast(), 4);
         }
+        style::round_window(main, caption, p.text, false);
         EnumChildWindows(main, Some(style_child), 0);
         let bar = GetMenu(main);
         if !bar.is_null() {

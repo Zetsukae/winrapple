@@ -25,6 +25,31 @@ public static class HiddenShot {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+    [DllImport("user32.dll")] static extern int GetWindowRgn(IntPtr h, IntPtr r);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+    [DllImport("gdi32.dll")] static extern bool PtInRegion(IntPtr r, int x, int y);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    static string Class(IntPtr h) { var s = new StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
+    // Distance to a rounded box, and with it the rim and shadow of common/src/style/rounded/edge.rs: PrintWindow drops a picture's transparency.
+    static double Far(double x, double y, double w, double h, double r) {
+        double dx = Math.Abs(x + .5 - w / 2) - (w / 2 - r), dy = Math.Abs(y + .5 - h / 2) - (h / 2 - r);
+        return Math.Min(Math.Max(dx, dy), 0) + Math.Sqrt(Math.Pow(Math.Max(dx, 0), 2) + Math.Pow(Math.Max(dy, 0), 2)) - r;
+    }
+    static double In01(double v) { return Math.Max(0, Math.Min(1, v)); }
+    static Bitmap Rounded(IntPtr h, Bitmap b, RECT r, IntPtr shade) {
+        RECT q; GetWindowRect(shade, out q); int w = q.R - q.L, t = q.B - q.T, m = r.T - q.T, R = m * 18 / 30, vw = w - 2 * m, vh = t - 2 * m, side = q.L + m - r.L;
+        var all = new Bitmap(w, t); IntPtr rgn = CreateRectRgn(0, 0, 0, 0); GetWindowRgn(h, rgn); Color bg = b.GetPixel(side + R + 4, 3); bool light = bg.R + bg.G + bg.B > 384;
+        for (int y = 0; y < t; y++) for (int x = 0; x < w; x++) {
+            double d = Far(x - m, y - m, vw, vh, R), cover = In01(.5 - d), rim = cover * In01(d + 1.5) * (light ? .16 : .2), body = d > -.5 ? cover : 0;
+            double near = Math.Max(0, Far(x - m, y - m - m / 4, vw, vh, R)) / (m - m / 4), dark = Math.Pow(In01(1 - near), 3) * .34 * (1 - cover) * (1 - rim), line = light ? 0 : 255;
+            bool own = PtInRegion(rgn, x - m + side, y - m); Color c = own ? b.GetPixel(x - m + side, y - m) : bg; if (own) body = 1 - rim; else body *= 1 - rim;
+            double a = rim + body + dark; if (a < .002) continue; Func<int, int> mix = v => (int)Math.Min(255, (line * rim + v * body) / a);
+            all.SetPixel(x, y, Color.FromArgb((int)Math.Min(255, a * 255), mix(c.R), mix(c.G), mix(c.B)));
+        }
+        DeleteObject(rgn); return all;
+    }
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
@@ -57,7 +82,7 @@ public static class HiddenShot {
                     Thread.Sleep(100);
                     EnumDesktopWindows(desk, (h, l) => {
                         int pid; GetWindowThreadProcessId(h, out pid); RECT q;
-                        if (pid == pi.pid && IsWindowVisible(h) && GetWindowRect(h, out q)) { long a = (long)(q.R - q.L) * (q.B - q.T); if (a > area) { area = a; best = h; } }
+                        if (pid == pi.pid && IsWindowVisible(h) && !Class(h).StartsWith("winrapple-") && GetWindowRect(h, out q)) { long a = (long)(q.R - q.L) * (q.B - q.T); if (a > area) { area = a; best = h; } }
                         return true; }, IntPtr.Zero);
                     if (area > 40000) break;
                 }
@@ -75,6 +100,8 @@ public static class HiddenShot {
                         if (c.R > 0 && c.B > 0) using (var inside = new Bitmap(c.R, c.B, System.Drawing.Imaging.PixelFormat.Format32bppRgb)) {
                             using (var ig = Graphics.FromImage(inside)) { IntPtr idc = ig.GetHdc(); PrintWindow(best, idc, 1); ig.ReleaseHdc(idc); }
                             g.DrawImageUnscaled(inside, at.X - r.L, at.Y - r.T); } }
+                    IntPtr shade = IntPtr.Zero; EnumDesktopWindows(desk, (h, l) => { if (GetWindow(h, 4) == best && Class(h) == "winrapple-shade" && IsWindowVisible(h)) shade = h; return true; }, IntPtr.Zero);
+                    if (shade != IntPtr.Zero) { using (var c = Rounded(best, b, r, shade)) { c.Save(png); said = c.Width + "x" + c.Height + " with its shadow"; } return; }
                     using (var c = b.Clone(new Rectangle(f.L - r.L, f.T - r.T, f.R - f.L, f.B - f.T), b.PixelFormat)) { c.Save(png); said = c.Width + "x" + c.Height; }
                 }
             } finally { TerminateProcess(pi.process, 0); CloseHandle(pi.process); CloseHandle(pi.thread); }

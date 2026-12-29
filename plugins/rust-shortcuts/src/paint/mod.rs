@@ -4,7 +4,7 @@ use std::{mem::zeroed, ptr::null_mut};
 use windows_sys::Win32::{
     Foundation::{HWND, RECT},
     Graphics::{Dwm::DwmSetWindowAttribute, Gdi::*, GdiPlus::*},
-    UI::{Controls::SetScrollInfo, WindowsAndMessaging::{GetClientRect, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_POS, SIF_RANGE}},
+    UI::WindowsAndMessaging::GetClientRect,
 };
 use winrust_common::style::{mix, rgb, Pal};
 
@@ -108,12 +108,11 @@ pub(crate) unsafe fn frame(hwnd: HWND) {
         DwmSetWindowAttribute(hwnd, attr, &v as *const u32 as *const _, 4);
     };
     set(20, !winrust_common::style::style().light() as u32);
-    let bars = if winrust_common::style::style().light() { "Explorer" } else { "DarkMode_Explorer" }; // the scroll bar is Windows' own
-    windows_sys::Win32::UI::Controls::SetWindowTheme(hwnd, wide(bars).as_ptr(), std::ptr::null());
     set(35, t.side);
     set(36, t.fg);
     set(34, t.sep);
     set(33, if t.square { 1 } else { 2 });
+    winrust_common::style::round_window(hwnd, t.side, t.fg, false);
 }
 
 pub(crate) fn refresh_fonts() {
@@ -152,18 +151,14 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     refresh_fonts();
     let mut rc: RECT = zeroed();
     GetClientRect(hwnd, &mut rc);
-    let (items, info) = APP.with_borrow_mut(|a| {
+    let items = APP.with_borrow_mut(|a| {
         let items = visible_items(a);
-        let (page, limit) = scroll_bounds(&items, (rc.bottom as f64 * 96.0 / a.dpi as f64).round() as i32);
+        let (_, limit) = scroll_bounds(&items, (rc.bottom as f64 * 96.0 / a.dpi as f64).round() as i32);
         a.scroll = a.scroll.clamp(0, limit);
-        (items, SCROLLINFO { cbSize: size_of::<SCROLLINFO>() as u32, fMask: SIF_RANGE | SIF_PAGE | SIF_POS,
-            nMax: limit + page - 1, nPage: page as u32, nPos: a.scroll, ..Default::default() })
+        items
     });
-    // Changing scrollbar visibility changes the client width and can re-enter the window proc.
-    SetScrollInfo(hwnd, SB_VERT, &info, 1);
     let mut ps: PAINTSTRUCT = zeroed();
     let hdc = BeginPaint(hwnd, &mut ps);
-    GetClientRect(hwnd, &mut rc);
     let (cw, ch) = (rc.right, rc.bottom);
     let mem = CreateCompatibleDC(hdc);
     let bmp = CreateCompatibleBitmap(hdc, cw, ch);
@@ -182,6 +177,9 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         sections::draw_header(mem, a, &t, &items, cw_log);
         sections::draw_list(mem, a, &t, on_accent, &items, cw, ch, cw_log);
         sections::draw_footer(mem, a, &t, cw, ch);
+        if let Some(r) = crate::thumb::rect(a, cw, ch) {
+            shape(mem, r, mix(t.bg, t.fg, if a.thumb.is_some() { 0.5 } else { 0.3 }), if t.square { 0 } else { r.right - r.left });
+        }
     });
 
     BitBlt(hdc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);

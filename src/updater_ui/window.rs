@@ -229,6 +229,7 @@ pub(crate) fn run(#[cfg_attr(not(debug_assertions), allow(unused_variables))] de
         winrust_common::icons::apply(hwnd, 1);
         DwmSetWindowAttribute(hwnd, 20, &1i32 as *const i32 as *const _, 4);
         DwmSetWindowAttribute(hwnd, 35, &BG as *const u32 as *const _, 4);
+        winrust_common::style::round_window(hwnd, BG, 0xFFFFFF, true);
         #[cfg(debug_assertions)]
         let skip_auto_check = demo;
         #[cfg(not(debug_assertions))]
