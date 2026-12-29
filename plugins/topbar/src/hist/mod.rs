@@ -154,3 +154,27 @@ pub(crate) use clipboard::{get_text_capped, open as open_clipboard, set_text};
 use clipboard::PANEL_HW;
 use pack::Packed;
 pub use panel::show;
+
+#[cfg(test)]
+fn invent() {
+    HIST.with_borrow_mut(|v| {
+        v.clear();
+        for s in ["https://github.com/Zetsukae/winrapple", "Milk, bread, two lemons\nand the good coffee", "Copied a moment ago"] {
+            store::push(v, Content::Text(s.into()));
+        }
+        v[2].pinned = true;
+    });
+}
+
+#[cfg(test)]
+pub(crate) unsafe fn picture_size() -> (i32, i32) {
+    invent();
+    (crate::sc(PANEL_W), crate::sc(HIST.with_borrow(|v| layout::content_and_panel_h(v)).1))
+}
+
+#[cfg(test)]
+pub(crate) unsafe fn picture(dc: HDC, rc: RECT) {
+    let shown = HIST.with_borrow(|v| search::visible(v, ""));
+    PANEL.set(Some(PanelState { hwnd: null_mut(), bar: null_mut(), target: null_mut(), scroll: 0, sel: 0, hover: None, tracking: false, dragging: false, query: String::new(), shown }));
+    draw::draw(dc, rc);
+}

@@ -1,9 +1,29 @@
 //! A picture of a panel of the Apple look with invented contents, for people; nothing appears on the screen.
-//!   WINRUST_STYLE=mac WINRUST_APPEARANCE=light|dark PANEL_SHOT=out.bmp PANEL=cal|screens PANEL_ICONS=a.exe;b.exe
+//!   WINRUST_STYLE=mac WINRUST_APPEARANCE=light|dark PANEL_SHOT=out.bmp PANEL=cal|screens|cast|clip|emoji PANEL_ICONS=a.exe;b.exe
 //!   cargo test -p topbar panel_picture -- --ignored
 
 use super::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::PrivateExtractIconsW;
+
+/// A panel without glass, written as a picture with its round corners.
+unsafe fn flat(out: std::ffi::OsString, w: i32, h: i32, draw: impl Fn(HDC, RECT)) {
+    let mut bi: BITMAPINFO = zeroed();
+    bi.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..zeroed() };
+    let (dc, mut bits) = (CreateCompatibleDC(null_mut()), null_mut());
+    let bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+    let old = SelectObject(dc, bmp as _);
+    draw(dc, RECT { left: 0, top: 0, right: w, bottom: h });
+    GdiFlush();
+    let px = std::slice::from_raw_parts_mut(bits as *mut u8, (w * h * 4) as usize);
+    crate::mac::round_panel::cut(px, w as usize, sc(crate::mac::round_panel::RADIUS) as f32, crate::mac::round_panel::rim());
+    let mut file = vec![b'B', b'M'];
+    for v in [54 + px.len() as i32, 0, 54, 40, w, -h, 0x20_0001, 0, px.len() as i32, 0, 0, 0, 0] { file.extend(v.to_le_bytes()); }
+    file.extend_from_slice(px);
+    std::fs::write(out, file).unwrap();
+    SelectObject(dc, old);
+    DeleteObject(bmp as _);
+    DeleteDC(dc);
+}
 
 #[test]
 #[ignore = "makes a picture for people, checks nothing"]
@@ -16,6 +36,11 @@ fn panel_picture() {
         winrust_common::style::load_private_fonts();
         init(GetModuleHandleW(null()));
         PREVIEW.store(true, Relaxed);
+        let panel = std::env::var("PANEL").unwrap_or_default();
+        if panel == "clip" || panel == "emoji" {
+            let (w, h) = if panel == "clip" { crate::hist::picture_size() } else { crate::emoji::picture_size() };
+            return flat(out, w, h, |dc, rc| if panel == "clip" { crate::hist::picture(dc, rc) } else { crate::emoji::picture(dc, rc) });
+        }
         let _ = crate::liquid::PICTURE.set(out.into());
         let names = ["Serein", "Claude", "Files", "Unknown app"];
         TAPPS.with_borrow_mut(|list| {
@@ -26,7 +51,7 @@ fn panel_picture() {
                 if !ic.is_null() { list.push(crate::TIcon { hwnd: null_mut(), uid: 0, guid: [0; 16], pid: 0, icon: ic, cb: 0, ver: 0, hidden: false, standard_tip: false, tip: String::new(), overflow_key: String::new(), key: name.into() }); }
             }
         });
-        let kind = if std::env::var("PANEL").is_ok_and(|p| p == "screens") { Kind::Screens } else { Kind::Cal };
+        let kind = match panel.as_str() { "screens" => Kind::Screens, "cast" => Kind::Cast, _ => Kind::Cal };
         if kind == Kind::Cal { CAL.set((cal_today().0, cal_today().1)); }
         toggle(kind);
         if kind == Kind::Cal {
@@ -47,5 +72,32 @@ fn panel_picture() {
             std::thread::sleep(std::time::Duration::from_millis(30));
         }
         close_now();
+    }
+}
+
+/// Opens the clipboard and the emoji panel for real: they become round windows and are painted again when asked.
+#[test]
+#[ignore = "opens windows: run it on a desktop of its own"]
+fn panels_without_glass_open_round() {
+    unsafe {
+        let pump = || for _ in 0..20 {
+            let mut m: MSG = zeroed();
+            while PeekMessageW(&mut m, null_mut(), 0, 0, PM_REMOVE) != 0 { DispatchMessageW(&m); }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        for (class, open) in [("WinRustClipboard", (|| crate::hist::show(null_mut(), 0)) as fn()), ("topbar_emoji", || crate::emoji::show())] {
+            open();
+            let hw = FindWindowW(wide(class).as_ptr(), null());
+            assert!(!hw.is_null(), "{class} opens");
+            RedrawWindow(hw, null(), null_mut(), RDW_INVALIDATE | RDW_UPDATENOW);
+            assert_eq!(GetWindowLongPtrW(hw, GWL_EXSTYLE) & WS_EX_LAYERED as isize != 0, crate::mac(), "{class}");
+            InvalidateRect(hw, null(), 0);
+            pump();
+            assert_eq!(GetUpdateRect(hw, null_mut(), 0), 0, "{class} is painted again");
+            println!("{class} ok, visible {}", IsWindowVisible(hw));
+            open(); // the same key closes it
+            pump();
+            assert!(!crate::hist::is_open() && !crate::emoji::is_open());
+        }
     }
 }

@@ -40,6 +40,8 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/rem_rows.rs` | which reminders of the picked day are in view, and the wheel over them. |
 | `fly/draw/mac/cal.rs` | the calendar of the Apple look: round days, a group for the reminders, notifications as cards. |
 | `fly/screens.rs` | Win+P in the Apple look: which screens are used. |
+| `fly/cast.rs` | Win+K in the Apple look: the screens in use, the way to Win+P's modes, and whether a wireless screen can be reached. |
+| `mac/round_panel.rs` | Round corners and a rim for the panels without glass (clipboard, emoji). |
 | `fly/draw.rs` | drawing the flyouts. |
 | `fly/glide.rs` | how a flyout rises out of the bar and fades away. |
 | `liquid/veil.rs` | how far a glass window has faded in or out; Windows mixes the finished picture. |

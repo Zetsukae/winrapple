@@ -61,7 +61,14 @@ unsafe fn paint(hw: HWND) {
     let hdc = BeginPaint(hw, &mut ps);
     let mut rc: RECT = zeroed();
     GetClientRect(hw, &mut rc);
+    mac::round_panel::show(hw, hdc, rc, |dc, rc| draw(dc, rc));
+    EndPaint(hw, &ps);
+}
+
+/// The whole panel, `rc` large, onto `hdc`; what can be clicked goes into `HITS`.
+unsafe fn draw(hdc: HDC, rc: RECT) {
     let (w, h) = (rc.right, rc.bottom);
+    let apple = mac(); // one control for the two modes, a round search field, round marks instead of underlines
 
     let mem = CreateCompatibleDC(hdc);
     let mut bi: BITMAPINFO = zeroed();
@@ -103,11 +110,13 @@ unsafe fn paint(hw: HWND) {
     push_hit(RECT { left: 0, top: 0, right: w - sc(36), bottom: sc(20) }, Hit::Grip);
 
     let close_r = RECT { left: w - sc(32), top: sc(6), right: w - sc(8), bottom: sc(28) };
-    if hov == Some(Hit::Close) {
+    if apple {
+        fill(mem, RECT { left: close_r.right - sc(22), ..close_r }, mix(p.bg, p.text, if hov == Some(Hit::Close) { 0.2 } else { 0.1 }), sc(22));
+    } else if hov == Some(Hit::Close) {
         fill(mem, close_r, p.hover, sc(6));
     }
     SelectObject(mem, f_ui as _);
-    text(mem, "✕", close_r, p.dim, DT_CENTER);
+    text(mem, "✕", if apple { RECT { left: close_r.right - sc(22), ..close_r } } else { close_r }, p.dim, DT_CENTER);
     push_hit(close_r, Hit::Close);
 
     let mut color_draws: Vec<(&str, RECT, bool, u32)> = Vec::new();
@@ -118,10 +127,13 @@ unsafe fn paint(hw: HWND) {
     let tab_w = sc(92);
     let t1 = RECT { left: w / 2 - tab_w - sc(4), top: tab_y, right: w / 2 - sc(4), bottom: tab_y + tab_h };
     let t2 = RECT { left: w / 2 + sc(4), top: tab_y, right: w / 2 + tab_w + sc(4), bottom: tab_y + tab_h };
+    if apple { fill(mem, RECT { right: t2.right, ..t1 }, mix(p.bg, p.text, 0.08), sc(28)); }
     for (r, is_sym) in [(t1, false), (t2, true)] {
         let active = sym_mode == is_sym;
         let col = if active { p.text } else { p.dim };
-        if hov == Some(Hit::Mode(is_sym)) {
+        if apple {
+            if active { fill(mem, RECT { left: r.left + sc(2), top: r.top + sc(2), right: r.right - sc(2), bottom: r.bottom - sc(2) }, if style().light() { rgb(255, 255, 255) } else { mix(p.bg, p.text, 0.24) }, sc(24)); }
+        } else if hov == Some(Hit::Mode(is_sym)) {
             fill(mem, r, p.hover, sc(6));
         }
         SelectObject(mem, f_ui as _);
@@ -133,7 +145,7 @@ unsafe fn paint(hw: HWND) {
         } else {
             text(mem, t!("Ω  Символы", "Ω  Symbols", ar: "Ω  الرموز", zh: "Ω  符号", es: "Ω  Símbolos", tw: "Ω  符號", uk: "Ω  Символи", fr: "Ω  Symboles", de: "Ω  Symbole", tr: "Ω  Simgeler", pl: "Ω  Symbole"), r, col, DT_CENTER);
         }
-        if active {
+        if active && !apple {
             let pill = RECT { left: (r.left + r.right) / 2 - sc(10), top: r.bottom - sc(3), right: (r.left + r.right) / 2 + sc(10), bottom: r.bottom };
             fill(mem, pill, p.accent, sc(3));
         }
@@ -142,14 +154,14 @@ unsafe fn paint(hw: HWND) {
 
     // WinUI 3 Search Box (subtle hairline + 2px accent bottom stroke + caret/selection)
     let sr = RECT { left: sc(12), top: sc(58), right: w - sc(12), bottom: sc(88) };
-    fill(mem, sr, mix(p.bg, p.text, 0.06), sc(6));
+    fill(mem, sr, mix(p.bg, p.text, if apple { 0.09 } else { 0.06 }), sc(if apple { 30 } else { 6 }));
     let accent_line = RECT { left: sr.left + sc(2), top: sr.bottom - sc(2), right: sr.right - sc(2), bottom: sr.bottom };
-    fill(mem, accent_line, p.accent, sc(2));
+    if !apple { fill(mem, accent_line, p.accent, sc(2)); }
     push_hit(sr, Hit::Search);
     SelectObject(mem, f_ui as _);
     let sel_all = SEL_ALL.get();
     QUERY.with_borrow(|q| {
-        let txt_r = RECT { left: sr.left + sc(10), top: sr.top, right: sr.right - sc(28), bottom: sr.bottom - sc(2) };
+        let txt_r = RECT { left: sr.left + sc(if apple { 14 } else { 10 }), top: sr.top, right: sr.right - sc(28), bottom: sr.bottom - sc(2) };
         let caret_top = sr.top + sc(6);
         let caret_bot = sr.bottom - sc(7);
         if q.is_empty() {
@@ -227,7 +239,7 @@ unsafe fn paint(hw: HWND) {
             let cy = y + row as i32 * cell_h;
             let cr = RECT { left: cx, top: cy, right: cx + cell_w, bottom: cy + cell_h };
             if idx == sel || hov == Some(Hit::Pick(idx)) {
-                fill(mem, cr, p.hover, sc(6));
+                fill(mem, cr, p.hover, sc(if apple { 20 } else { 6 }));
             }
             if sym_mode {
                 text(mem, ch, cr, p.text, DT_CENTER);
@@ -255,18 +267,21 @@ unsafe fn paint(hw: HWND) {
     // Bottom category strip (Emoji mode)
     if !sym_mode {
         let strip = RECT { left: 0, top: strip_top, right: w, bottom: h };
-        fill(mem, strip, mix(p.bg, p.text, 0.03), 0);
+        if !apple { fill(mem, strip, mix(p.bg, p.text, 0.03), 0); }
         let cw = (w - sc(16)) / CATS.len() as i32;
         SelectObject(mem, f_tab as _);
         for (i, (icon, _)) in CATS.iter().enumerate() {
             let ci = i as u8;
             let r = RECT { left: sc(8) + i as i32 * cw, top: strip_top + sc(4), right: sc(8) + (i as i32 + 1) * cw, bottom: h - sc(4) };
             let active = query_empty && cat == ci;
-            if hov == Some(Hit::Cat(ci)) {
+            if apple && (active || hov == Some(Hit::Cat(ci))) {
+                let (d, x) = (r.bottom - r.top, (r.left + r.right) / 2);
+                fill(mem, RECT { left: x - d / 2, right: x - d / 2 + d, ..r }, mix(p.bg, p.text, if active { 0.18 } else { 0.08 }), d);
+            } else if !apple && hov == Some(Hit::Cat(ci)) {
                 fill(mem, r, p.hover, sc(6));
             }
             color_draws.push((icon, r, true, if active { p.text } else { p.dim }));
-            if active {
+            if active && !apple {
                 let pill = RECT { left: (r.left + r.right) / 2 - sc(8), top: r.bottom - sc(3), right: (r.left + r.right) / 2 + sc(8), bottom: r.bottom };
                 fill(mem, pill, p.accent, sc(3));
             }
@@ -288,7 +303,16 @@ unsafe fn paint(hw: HWND) {
     for f in [f_ui, f_sec, f_sym, f_emoji, f_tab] {
         DeleteObject(f as _);
     }
-    EndPaint(hw, &ps);
+}
+
+#[cfg(test)]
+pub(crate) fn picture_size() -> (i32, i32) { (sc(W_DP), sc(H_DP)) }
+
+#[cfg(test)]
+pub(crate) unsafe fn picture(dc: HDC, rc: RECT) {
+    MRU.with_borrow_mut(|m| *m = vec!["🔥", "👍", "🎉", "🦀", "🍕"]);
+    CAT.set(1);
+    draw(dc, rc);
 }
 
 #[cfg(test)]

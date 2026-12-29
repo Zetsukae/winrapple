@@ -16,6 +16,7 @@ mod draw;
 mod icons;
 mod labels;
 mod plate;
+pub(crate) mod round_panel;
 mod shapes;
 #[cfg(test)]
 mod shot;

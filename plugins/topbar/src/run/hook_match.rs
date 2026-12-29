@@ -173,10 +173,13 @@ pub(super) fn matches_bar_toggle(table: &i18n::shortcuts::Table, cur: u32, vk: u
 }
 
 /// Win+A / Win+G / Win+N / Win+P when Explorer is absent (or Win was swallowed over a protected game). In the Apple look
-/// (`apple`) the ones with a panel of ours are always taken: Windows' own would open in another style.
+/// (`apple`) the ones with a panel of ours are always taken, and Win+K and Win+Ctrl+V (sound) with them: Windows' own
+/// would open in another style.
 /// Leaves Explorer's own bindings and any explicit global remap alone.
 pub(super) fn panel_key(table: &sc::Table, mods: u32, vk: u32, shell_sees_win: bool, apple: bool) -> bool {
-    (!shell_sees_win || apple && vk != 0x47) && mods == sc::MOD_WIN && matches!(vk, 0x41 | 0x47 | 0x4E | 0x50)
+    const WIN_CTRL: u32 = sc::MOD_WIN | sc::MOD_CONTROL;
+    let shared = mods == sc::MOD_WIN && matches!(vk, 0x41 | 0x47 | 0x4E | 0x50) && (!shell_sees_win || apple && vk != 0x47);
+    (shared || apple && matches!((mods, vk), (sc::MOD_WIN, 0x4B) | (WIN_CTRL, 0x56)))
         && !sc::ALL.iter().any(|a| a.global() && table[*a as usize].matches(mods, vk))
 }
 

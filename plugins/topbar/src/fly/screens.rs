@@ -20,7 +20,7 @@ thread_local! {
     static NOW: Cell<(Option<usize>, bool)> = const { Cell::new((None, false)) };
 }
 
-unsafe fn query(flags: u32) -> Option<(Vec<DISPLAYCONFIG_PATH_INFO>, i32)> {
+pub(super) unsafe fn query(flags: u32) -> Option<(Vec<DISPLAYCONFIG_PATH_INFO>, i32)> {
     for _ in 0..2 {
         let (mut paths_n, mut modes_n, mut mode) = (0, 0, 0);
         if GetDisplayConfigBufferSizes(flags, &mut paths_n, &mut modes_n) != 0 { return None; }

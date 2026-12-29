@@ -142,6 +142,8 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             0x47 => open_game_bar(),
             0x4E => { fly::toggle(fly::Kind::Cal); dim::wake(hwnd); }
             0x50 => fly::project(),
+            0x4B => { fly::toggle(fly::Kind::Cast); dim::wake(hwnd); }
+            0x56 => { fly::toggle(fly::Kind::Mixer); dim::wake(hwnd); }
             _ => {}
         },
         WIN_EMOJI => { emoji::show(); dim::wake(hwnd); }

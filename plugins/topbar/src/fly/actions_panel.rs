@@ -62,6 +62,7 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
             REM_PAST.set(false);
         }
         Act::Screens(i) => screens::choose(i as usize),
+        Act::Modes => toggle(Kind::Screens),
         Act::RemEvery => {
             use crate::rem::Every;
             REM_PAST.set(false);

@@ -224,7 +224,8 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
     }
     // Win+V: clipboard history is Explorer's; without it, ours (#171)
     // (a shortcut of the user's own is ours also while Explorer runs: Explorer does not know it)
-    if (!EXPLORER_UP.load(Relaxed) || sc::cached(Action::BarClip) != Action::BarClip.default()) && is(Action::BarClip) {
+    let explorer_has = EXPLORER_UP.load(Relaxed) && !mac(); // in the Apple look these panels are always ours
+    if (!explorer_has || sc::cached(Action::BarClip) != Action::BarClip.default()) && is(Action::BarClip) {
         if first_press(&WIN_HELD, k.vkCode, down0) {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, WIN_V, 0, 0);
@@ -233,7 +234,7 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
     }
     // Win+. / Win+;: emoji picker is Explorer's; without it, ours (#581)
     // (a shortcut of the user's own is ours also while Explorer runs: Explorer does not know it)
-    if matches_emoji_hook(&sc::cached_table(), cur, k.vkCode, EXPLORER_UP.load(Relaxed), opt(Opt::NoEmoji) != 0) {
+    if matches_emoji_hook(&sc::cached_table(), cur, k.vkCode, explorer_has, opt(Opt::NoEmoji) != 0) {
         if first_press(&WIN_HELD, k.vkCode, down0) {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, WIN_EMOJI, 0, 0);
@@ -252,7 +253,7 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         return true;
     }
     // Win+Tab: Task View lives in Explorer; without it, our window grid, like the bar's button (#1424)
-    if !EXPLORER_UP.load(Relaxed) && k.vkCode == VK_TAB as u32 && held_win() && !held(VK_CONTROL) && !held(VK_MENU) {
+    if !explorer_has && k.vkCode == VK_TAB as u32 && held_win() && !held(VK_CONTROL) && !held(VK_MENU) {
         if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, WIN_TAB, 0, 0);
@@ -274,7 +275,7 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
     }
     // Win+A / Win+G / Win+N / Win+P while the shell is absent (or Win was swallowed over a protected game). Ignore auto-repeat.
     let shell_sees_win = EXPLORER_UP.load(Relaxed) && SWALLOWED_WIN.load(Relaxed) == 0;
-    if cur == sc::MOD_WIN && panel_key(&sc::cached_table(), cur, k.vkCode, shell_sees_win, mac()) {
+    if panel_key(&sc::cached_table(), cur, k.vkCode, shell_sees_win, mac()) {
         if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
             eat_win();
             SWALLOWED_KEYS.with_borrow_mut(|keys| if !keys.contains(&k.vkCode) { keys.push(k.vkCode); });

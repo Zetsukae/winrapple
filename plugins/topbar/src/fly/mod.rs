@@ -33,6 +33,7 @@ mod open; mod own_click;
 mod panel;
 mod panel_keys;
 mod pos;
+mod cast;
 mod screens;
 mod start_bar;
 mod state;
@@ -96,6 +97,7 @@ pub enum Kind {
     Start,
     Menu, // right-click menu of the bar
     Screens, // Win+P in the Apple look: which screens are used
+    Cast, // Win+K in the Apple look: what is connected, and wireless screens
     Tools, // Win7: the dropdown strip of Search, Task View, Recycle Bin and the gear
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -158,6 +160,7 @@ enum Act {
     PowerGo(u8), // the question that follows a power button: yes
     PowerNo,     // ...and no
     Screens(u8), // Win+P: a mode, its place in screens::MODES
+    Modes, // Win+K: on to Win+P's modes
     Media(u8),  // quick settings' player: 0 previous, 1 play / pause, 2 next
     Keyboard,   // the on-screen keyboard button in the Start search field
     Store,      // the mod store banner, always at the top of Start

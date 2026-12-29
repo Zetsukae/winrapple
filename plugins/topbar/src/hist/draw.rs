@@ -47,7 +47,14 @@ pub(super) unsafe fn paint(hw: HWND) {
     let wdc = BeginPaint(hw, &mut ps);
     let mut cr: RECT = zeroed();
     GetClientRect(hw, &mut cr);
+    crate::mac::round_panel::show(hw, wdc, cr, |dc, rc| draw(dc, rc));
+    EndPaint(hw, &ps);
+}
+
+/// The whole panel, `cr` large, onto `wdc`.
+pub(super) unsafe fn draw(wdc: HDC, cr: RECT) {
     let (w, h) = (cr.right.max(1), cr.bottom.max(1));
+    let apple = crate::mac(); // filled cards without a frame, round buttons
 
     let dc = CreateCompatibleDC(wdc);
     let bmp = CreateCompatibleBitmap(wdc, w, h);
@@ -60,9 +67,9 @@ pub(super) unsafe fn paint(hw: HWND) {
     let bg = p.bg;
     let card_bg = winrust_common::style::card();
     let card_hover = if light { crate::mix(card_bg, p.accent, 0.06) } else { crate::mix(card_bg, p.text, 0.05) };
-    let card_edge = if light { crate::mix(bg, p.line, 0.9) } else { crate::mix(card_bg, p.text, 0.08) };
+    let card_edge = if apple { card_bg } else if light { crate::mix(bg, p.line, 0.9) } else { crate::mix(card_bg, p.text, 0.08) };
 
-    let outer_edge = if light { crate::mix(bg, p.dim, 0.3) } else { crate::mix(bg, p.text, 0.12) };
+    let outer_edge = if apple { bg } else if light { crate::mix(bg, p.dim, 0.3) } else { crate::mix(bg, p.text, 0.12) };
     crate::fill(dc, cr, outer_edge, 0);
     let inner_cr = RECT { left: 1, top: 1, right: (w - 1).max(1), bottom: (h - 1).max(1) };
     crate::fill(dc, inner_cr, bg, 0);
@@ -85,19 +92,25 @@ pub(super) unsafe fn paint(hw: HWND) {
 
     // Close × button at top-right.
     let close_rc = close_btn_rect();
-    if hover == Some(Hit::Close) {
+    if apple {
+        let d = crate::sc(22);
+        let c = RECT { left: close_rc.right - d, right: close_rc.right, top: close_rc.top, bottom: close_rc.top + d };
+        crate::fill(dc, c, crate::mix(bg, p.text, if hover == Some(Hit::Close) { 0.2 } else { 0.1 }), d);
+    } else if hover == Some(Hit::Close) {
         crate::fill(dc, close_rc, crate::mix(bg, p.text, 0.10), crate::sc(6));
     }
     SelectObject(dc, f_glyph);
-    crate::text(dc, "\u{E711}", close_rc, if hover == Some(Hit::Close) { p.text } else { p.dim }, DT_CENTER);
+    let close_at = if apple { RECT { left: close_rc.right - crate::sc(22), bottom: close_rc.top + crate::sc(22), ..close_rc } } else { close_rc };
+    crate::text(dc, "\u{E711}", close_at, if hover == Some(Hit::Close) { p.text } else { p.dim }, DT_CENTER);
 
     // Header row: Clipboard icon + title on left, "Clear all" flush with card right edge. While a search is typed
     // (#3397) its text stands where the title is, under a magnifier.
     SelectObject(dc, f_glyph_lg);
-    crate::text(dc, if query.is_empty() { "\u{E77F}" } else { "\u{E721}" }, rc(PAD_X, 30, PAD_X + 22, 56), p.accent, DT_CENTER);
+    let bare = apple && query.is_empty(); // the title alone
+    if !bare { crate::text(dc, if query.is_empty() { "\u{E77F}" } else { "\u{E721}" }, rc(PAD_X, 30, PAD_X + 22, 56), p.accent, DT_CENTER); }
     SelectObject(dc, f_title);
     let title = winrust_common::t!("Буфер обмена", "Clipboard", ar: "الحافظة", ja: "クリップボード", pt: "Área de transferência", zh: "剪贴板", es: "Portapapeles", de: "Zwischenablage", fr: "Presse-papiers", tr: "Pano", tw: "剪貼簿", uk: "Буфер обміну", pl: "Schowek");
-    crate::text(dc, if query.is_empty() { title } else { &query }, rc(PAD_X + 26, 30, PANEL_W - PAD_X - 96, 56), p.text, DT_LEFT | DT_END_ELLIPSIS);
+    crate::text(dc, if query.is_empty() { title } else { &query }, rc(PAD_X + if bare { 4 } else { 26 }, 30, PANEL_W - PAD_X - 96, 56), p.text, DT_LEFT | DT_END_ELLIPSIS);
 
     search::with_view(|v| {
         if !v.is_empty() {
@@ -106,7 +119,7 @@ pub(super) unsafe fn paint(hw: HWND) {
             let clr_label = winrust_common::t!("Очистить всё", "Clear all", ar: "مسح الكل", ja: "すべてクリア", pt: "Limpar tudo", zh: "全部清除", es: "Borrar todo", de: "Alle löschen", fr: "Tout effacer", tr: "Hepsini temizle", tw: "全部清除", uk: "Очистити все", pl: "Wyczyść wszystko");
             let hot = has_unpinned && hover == Some(Hit::Clear);
             let cfill = if hot { crate::mix(card_bg, p.text, 0.08) } else { card_bg };
-            draw_card_border(dc, clr_rc, cfill, card_edge, 1, crate::sc(6));
+            draw_card_border(dc, clr_rc, cfill, card_edge, 1, crate::sc(if apple { 26 } else { 6 }));
             SelectObject(dc, f_btn);
             crate::text(dc, clr_label, clr_rc, if has_unpinned { p.text } else { p.dim }, DT_CENTER);
         }
@@ -149,7 +162,7 @@ pub(super) unsafe fn paint(hw: HWND) {
             let is_hot = matches!(hover, Some(Hit::Card(j) | Hit::Remove(j) | Hit::Pin(j) | Hit::Protect(j)) if j == i);
             let bg_c = if is_hot { card_hover } else { card_bg };
             let (b_col, b_px) = if is_sel { (p.accent, crate::sc(2).max(2)) } else { (card_edge, 1) };
-            draw_card_border(dc, card, bg_c, b_col, b_px, crate::sc(10));
+            draw_card_border(dc, card, bg_c, b_col, b_px, crate::sc(if apple { 24 } else { 10 }));
 
             let content_r = RECT {
                 left: card.left + crate::sc(12),
@@ -184,27 +197,29 @@ pub(super) unsafe fn paint(hw: HWND) {
             }
 
             // Right-column action buttons: Remove (×) on top, Pin on bottom (matching Win11 layout).
+            let near = !apple || is_hot || is_sel;
+            let br = crate::sc(if apple { BTN_SZ } else { 6 });
             let rem_hot = hover == Some(Hit::Remove(i));
             if rem_hot {
-                crate::fill(dc, rem_rc, crate::mix(bg_c, crate::BAD, 0.22), crate::sc(6));
+                crate::fill(dc, rem_rc, crate::mix(bg_c, crate::BAD, 0.22), br);
             }
             SelectObject(dc, f_glyph);
-            crate::text(dc, "\u{E711}", rem_rc, if rem_hot { crate::BAD } else { p.dim }, DT_CENTER);
+            if near { crate::text(dc, "\u{E711}", rem_rc, if rem_hot { crate::BAD } else { p.dim }, DT_CENTER); }
 
             let pin_hot = hover == Some(Hit::Pin(i));
             if entry.pinned {
-                crate::fill(dc, pin_rc, crate::mix(bg_c, p.accent, if pin_hot { 0.28 } else { 0.16 }), crate::sc(6));
+                crate::fill(dc, pin_rc, crate::mix(bg_c, p.accent, if pin_hot { 0.28 } else { 0.16 }), br);
             } else if pin_hot {
-                crate::fill(dc, pin_rc, crate::mix(bg_c, p.text, 0.10), crate::sc(6));
+                crate::fill(dc, pin_rc, crate::mix(bg_c, p.text, 0.10), br);
             }
             // \u{E718} = Pin (angled), \u{E840} = Pinned (solid/upright) in Segoe MDL2 / Fluent Icons.
-            crate::text(dc, if entry.pinned { "\u{E840}" } else { "\u{E718}" }, pin_rc, if entry.pinned { p.accent } else if pin_hot { p.text } else { p.dim }, DT_CENTER);
+            if near || entry.pinned { crate::text(dc, if entry.pinned { "\u{E840}" } else { "\u{E718}" }, pin_rc, if entry.pinned { p.accent } else if pin_hot { p.text } else { p.dim }, DT_CENTER); }
         let lock_hot = hover == Some(Hit::Protect(i));
         if entry.protected || lock_hot {
-            crate::fill(dc, lock_rc, crate::mix(bg_c, p.accent, if lock_hot { 0.28 } else { 0.16 }), crate::sc(6));
+            crate::fill(dc, lock_rc, crate::mix(bg_c, p.accent, if lock_hot { 0.28 } else { 0.16 }), br);
         }
         let lock = if entry.protected { "\u{E72E}" } else { "\u{E785}" };
-        crate::text(dc, lock, lock_rc, if entry.protected { p.accent } else { p.dim }, DT_CENTER);
+        if near || entry.protected { crate::text(dc, lock, lock_rc, if entry.protected { p.accent } else { p.dim }, DT_CENTER); }
         if lock_hot || pin_hot {
             let label = if lock_hot {
                 winrust_common::t!("Защита от очистки", "Keep on clear", ar: "الاحتفاظ عند المسح", zh: "防清空，保留原位", tw: "清除時保留", ja: "クリア時に残す", pt: "Manter ao limpar", cs: "Ponechat při vymazání", es: "Conservar al borrar", de: "Beim Leeren behalten", fr: "Garder à l’effacement", tr: "Temizlerken koru", ko: "지울 때 유지", uk: "Захист від очищення", pl: "Zachowaj przy czyszczeniu")
@@ -242,6 +257,5 @@ pub(super) unsafe fn paint(hw: HWND) {
     SelectObject(dc, old_bmp);
     DeleteObject(bmp);
     DeleteDC(dc);
-    EndPaint(hw, &ps);
 }
 

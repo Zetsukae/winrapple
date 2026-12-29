@@ -544,6 +544,11 @@ fn panel_keys_include_game_bar_and_yield_to_explorer_and_remaps() {
         assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_ALT, key, false, false));
         assert!(!panel_key(&table, sc::MOD_WIN | sc::MOD_CONTROL, key, false, false));
     }
+    for (mods, key) in [(sc::MOD_WIN, 0x4B), (sc::MOD_WIN | sc::MOD_CONTROL, 0x56)] {
+        assert!(panel_key(&table, mods, key, true, true), "casting and sound in the Apple look");
+        assert!(!panel_key(&table, mods, key, false, false), "else Windows' own");
+        assert!(!panel_key(&table, mods | sc::MOD_SHIFT, key, true, true));
+    }
     table[Action::BarClip as usize] = Shortcut::new(sc::MOD_WIN, 0x41);
     assert!(!panel_key(&table, sc::MOD_WIN, 0x41, false, false));
     table[Action::BarEmoji as usize] = Shortcut::new(sc::MOD_WIN, 0x47);
