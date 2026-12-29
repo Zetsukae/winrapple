@@ -113,6 +113,20 @@ pub fn run_prefix(prefix: &str) -> usize {
     started
 }
 
+/// Ends and removes every root-folder task whose name starts with `prefix`.
+pub fn delete_prefix(prefix: &str) -> Result<(), String> {
+    let names = unsafe {
+        let tasks = root()?.GetTasks(1).map_err(|e| e.to_string())?; // 1: hidden ones too
+        let count = tasks.Count().map_err(|e| e.to_string())?;
+        (1..=count).filter_map(|i| tasks.get_Item(&VARIANT::from(i)).and_then(|t| t.Name()).ok()).map(|n| n.to_string()).collect::<Vec<_>>()
+    };
+    for name in names.iter().filter(|n| n.starts_with(prefix)) {
+        let _ = stop(name); // not running
+        delete(name)?;
+    }
+    Ok(())
+}
+
 /// Ends the running copies of a task: `delete` leaves them running (#1569).
 pub fn stop(name: &str) -> Result<(), String> {
     unsafe { root()?.GetTask(&BSTR::from(name)).and_then(|t| t.Stop(0)) }.map_err(|e| format!("task {name}: {e}"))
@@ -160,10 +174,12 @@ mod tests {
         let _ = delete(&name);
         let again = start().map(|_| running(true));
         let deleted = delete(&name).map(|_| !running(false));
+        let by_prefix = start().map(|_| running(true)).and_then(|_| delete_prefix(&name)).map(|_| root().is_ok_and(|f| unsafe { f.GetTask(&BSTR::from(&name)) }.is_err()));
         let _ = std::process::Command::new("taskkill").args(["/f", "/im", &format!("{name}.exe")]).output();
         running(false);
         let _ = std::fs::remove_file(&exe);
         assert_eq!((first, stopped), (Ok(true), Ok(true)), "stop ends the program");
+        assert_eq!(by_prefix, Ok(true), "gone by its first letters");
         assert_eq!((again, deleted), (Ok(true), Ok(true)), "delete alone does not");
     }
 

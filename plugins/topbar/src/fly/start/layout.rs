@@ -101,8 +101,9 @@ pub(in crate::fly) fn start_kbd_rect(w: i32) -> RECT {
 
 pub(in crate::fly) fn start_top() -> i32 { if show_start_search() { 66 } else { 14 } }
 
+/// The banner opens the store in the search card: without the search it would lead nowhere.
 pub(in crate::fly) fn store_on() -> bool {
-    crate::store_shown()
+    crate::store_shown() && std::path::Path::new(&winrust_common::launch::program_files_dir()).join(r"rs-search\rs-launcher.exe").is_file()
 }
 /// Height of Start's favourites row in the macOS style (0 when it is off, a search is typed, or nothing qualifies).
 pub(in crate::fly) fn fav_h() -> i32 { if fav_on() { fav_full() } else { 0 } }

@@ -14,7 +14,7 @@ fn plugin_index(name: &str) -> Option<usize> {
 }
 
 fn install_indices<'a>(names: &[&'a str]) -> Result<Vec<usize>, &'a str> {
-    install_order(names, || ready().filter(|&i| selected_by_default(PLUGINS[i].name, false)), plugin_index)
+    install_order(names, || ready().filter(|&i| offered(PLUGINS[i].name) && selected_by_default(PLUGINS[i].name, false)), plugin_index)
 }
 
 fn unknown_plugin(n: &str) -> String {
@@ -137,7 +137,7 @@ pub(crate) fn cli(args: &[String]) -> i32 {
     let usage = t!("использование: plugin-launcher list | install <плагин>...|all [--wintools <список>] --yes | update <плагин>|all [--wintools <список>] | uninstall <плагин> | rollback --yes [--settings] | try [минут] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", "usage: plugin-launcher list | install <plugin>...|all [--wintools <list>] --yes | update <plugin>|all [--wintools <list>] | uninstall <plugin> | rollback --yes [--settings] | try [minutes] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", ar: "الاستخدام: plugin-launcher list | install <plugin>...|all [--wintools <list>] --yes | update <plugin>|all [--wintools <list>] | uninstall <plugin> | rollback --yes [--settings] | try [minutes] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", ja: "使い方: plugin-launcher list | install <プラグイン>...|all [--wintools <一覧>] --yes | update <プラグイン>|all | uninstall <プラグイン> | rollback --yes [--settings] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", pt: "uso: plugin-launcher list | install <plugin>...|all [--wintools <lista>] --yes | update <plugin>|all | uninstall <plugin> | rollback --yes [--settings] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", zh: "用法：plugin-launcher list | install <插件>...|all [--wintools <列表>] --yes | update <插件>|all | uninstall <插件> | rollback --yes [--settings] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", es: "uso: plugin-launcher list | install <plugin>...|all [--wintools <lista>] --yes | update <plugin>|all | uninstall <plugin> | rollback --yes [--settings] | try [minutos] [--lang en|ru|ja|pt|zh|cs|es|uk|ar|pl]", de: "Verwendung: plugin-launcher list | install <Plugin>...|all [--wintools <Liste>] --yes | update <Plugin>|all [--wintools <Liste>] | uninstall <Plugin> | rollback --yes [--settings] | try [Minuten] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", tw: "用法：plugin-launcher list | install <外掛程式>...|all [--wintools <清單>] --yes | update <外掛程式>|all [--wintools <清單>] | uninstall <外掛程式> | rollback --yes [--settings] | try [分鐘] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", uk: "використання: plugin-launcher list | install <плагін>...|all [--wintools <список>] --yes | update <плагін>|all [--wintools <список>] | uninstall <плагін> | rollback --yes [--settings] | try [хвилин] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]", pl: "użycie: plugin-launcher list | install <plugin>...|all [--wintools <lista>] --yes | update <plugin>|all [--wintools <lista>] | uninstall <plugin> | rollback --yes [--settings] | try [minuty] [--lang en|ru|ja|pt|zh|cs|es|de|fr|tr|zh-TW|ko|uk|ar|pl]");
     let result = match words.as_slice() {
         ["list"] => {
-            let rows: Vec<(&str, &str)> = PLUGINS.iter().map(|p| {
+            let rows: Vec<(&str, &str)> = PLUGINS.iter().filter(|p| offered(p.name) || (p.installed)()).map(|p| {
                 let status = if p.actions.is_none() {
                     t!("заглушка", "stub", ar: "بديل مؤقت", ja: "未実装", pt: "esboço", zh: "占位", es: "provisional", de: "Platzhalter", fr: "non implémenté", tw: "預留位置", uk: "заглушка", pl: "atrapa")
                 } else if (p.installed)() {
@@ -191,7 +191,7 @@ pub(crate) fn cli(args: &[String]) -> i32 {
         // every installed non-cleanup plugin in table order (one UAC prompt for all); cleanup tools like purge/debloat are skipped
         ["update", "all"] => {
             let mut failed = false;
-            for i in updatable_all((0..PLUGINS.len()).map(|i| (i, PLUGINS[i].actions.is_some(), PLUGINS[i].group != CLEANUP, (PLUGINS[i].installed)()))) {
+            for i in updatable_all((0..PLUGINS.len()).map(|i| (i, PLUGINS[i].actions.is_some() && offered(PLUGINS[i].name), PLUGINS[i].group != CLEANUP, (PLUGINS[i].installed)()))) {
                 match install_plugin(i) {
                     Ok(m) => say(&m),
                     Err(e) => {

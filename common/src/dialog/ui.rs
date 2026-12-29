@@ -90,13 +90,13 @@ unsafe extern "system" fn dlg_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             };
             let (x, y) = center_rect(owner_rc, st.work, ww, wh);
             SetWindowPos(h, null_mut(), x, y, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
-            crate::style::set_dark_title_bar(h, !st.colors.light);
             let corner: i32 = if st.colors.square { 1 } else { 2 };
             DwmSetWindowAttribute(h, 33, (&corner as *const i32).cast(), 4);
             let border = if st.themed { mix(st.colors.bg, st.colors.text, if st.colors.light { 0.2 } else { 0.32 }) } else { st.colors.line };
             DwmSetWindowAttribute(h, 34, (&border as *const u32).cast(), 4);
             DwmSetWindowAttribute(h, 35, (&st.colors.bg as *const u32).cast(), 4);
             DwmSetWindowAttribute(h, 36, (&st.colors.text as *const u32).cast(), 4);
+            crate::style::set_dark_title_bar(h, !st.colors.light); // after the corners: it rounds the window
             if st.themed {
                 let (mut small, mut big) = (0usize, 0usize);
                 if !st.owner.is_null() && IsWindow(st.owner) != 0 {

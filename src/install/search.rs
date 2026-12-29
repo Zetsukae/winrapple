@@ -17,6 +17,17 @@ pub(crate) fn prog_dir() -> PathBuf {
     program_files().join("rs-search")
 }
 
+/// Whether this installer holds the search (payload.txt). One without it never offers the search, leaves an installed one
+/// alone on updates, and can still remove it.
+pub(crate) fn carried() -> bool {
+    PAYLOAD.iter().any(|(name, _)| *name == "rs.exe")
+}
+
+/// Without a copy to put back, a search whose exe an antivirus took still counts: its switch is the way to remove it.
+pub(crate) fn search_installed() -> bool {
+    prog_dir().join("rs.exe").is_file() || (!carried() && leftovers("rust-search"))
+}
+
 /// What this plugin changed in the system (journal.rs). An install by an older launcher is read from STATE: the Windows
 /// defaults where it saved nothing.
 pub(crate) fn journal() -> Result<Journal, String> {
@@ -59,7 +70,7 @@ pub(crate) fn kept_text(plugin: &str) -> Option<&'static str> {
 /// last: after an error the switch stands where it was and the same click tries again.
 pub(crate) fn set_keep_windows_search(keep: bool) -> Result<(), String> {
     WARN.lock().unwrap().clear();
-    if prog_dir().join("rs.exe").is_file() {
+    if search_installed() {
         init()?; // whose taskbar setting it is
         let j = journal()?;
         // the launcher looks for the SearchHost block only when it starts, and from then on ends SearchHost
@@ -133,6 +144,19 @@ pub(crate) fn install() -> Result<(), String> {
     })
 }
 
+/// The drives' indexes: index-C.bin, and index-C.bin.tmp while one is written.
+fn index_files(dir: &Path) -> Vec<PathBuf> {
+    let ours = |name: &str| {
+        let name = name.to_ascii_lowercase();
+        name.strip_suffix(".tmp").unwrap_or(&name).strip_prefix("index-").and_then(|s| s.strip_suffix(".bin"))
+            .is_some_and(|drive| drive.len() == 1 && drive.as_bytes()[0].is_ascii_lowercase())
+    };
+    fs::read_dir(dir).into_iter().flatten().flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()) && e.file_name().to_str().is_some_and(ours))
+        .map(|e| e.path())
+        .collect()
+}
+
 pub(crate) fn uninstall() -> Result<(), String> {
     // Restore Windows Search before removing the launcher, keeping an empty journal until rs.exe is gone so a
     // retry never mistakes the already-restored install for a pre-journal one and replays legacy defaults (#3315).
@@ -142,8 +166,15 @@ pub(crate) fn uninstall() -> Result<(), String> {
     let _ = reg_del_val(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "rs-launcher");
     let _ = crate::task::delete("rs-launcher");
     start_wsearch();
-    // run the unpacked copy: an exe cannot delete itself, so the installed one would leave its folder behind
-    let files = with_payload(&["rs.exe"], |src| run(src.join("rs.exe").to_str().unwrap(), &["--uninstall"]));
+    let files = if carried() {
+        // run the unpacked copy: an exe cannot delete itself, so the installed one would leave its folder behind
+        with_payload(&["rs.exe"], |src| run(src.join("rs.exe").to_str().unwrap(), &["--uninstall"]))
+    } else {
+        crate::task::delete_prefix("rs-search").and_then(|()| {
+            let cache = PathBuf::from(winrust_common::launch::windows_dir()).join(r"System32\config\systemprofile\AppData\Local\rs-search");
+            super::owned::remove(&cache, &index_files(&cache))
+        })
+    };
     // Also reached on first-install rollback, even if no executable was ever copied.
     let cleanup = tool_files("rust-search").and_then(|paths| super::owned::remove(&prog_dir(), &paths));
     let files = files.and(cleanup);
@@ -153,4 +184,62 @@ pub(crate) fn uninstall() -> Result<(), String> {
     }
     j.finish_if(files.is_ok() && !prog_dir().join("rs.exe").is_file());
     files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_index_files_go_with_the_search() {
+        let dir = env::temp_dir().join(format!("winrapple-index-{}", std::process::id()));
+        fs::create_dir_all(dir.join("index-D.bin")).unwrap(); // a folder is not ours
+        let ours = ["index-C.bin", "index-E.bin.tmp"];
+        for name in ours.iter().chain(&["index-AB.bin", "index-1.bin", "index-C.bin.bak", "content.bin", "rs.exe"]) {
+            fs::write(dir.join(name), b"x").unwrap();
+        }
+        let mut found: Vec<_> = index_files(&dir).iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
+        found.sort();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, ours);
+        assert!(index_files(&dir).is_empty()); // no folder: nothing to remove
+    }
+
+    #[test]
+    fn a_search_that_is_not_carried_is_not_offered() {
+        let names = || PLUGINS.iter().filter(|p| offered(p.name)).map(|p| p.name);
+        assert_eq!(names().any(|n| n == "rust-search"), carried());
+        assert_eq!(names().count(), PLUGINS.len() - usize::from(!carried()));
+        // both programs or neither: an install unpacks the two
+        assert_eq!(carried(), PAYLOAD.iter().any(|(n, _)| *n == "rs-launcher.exe"));
+    }
+    /// 1.0.0 installed the search. The update must renew the rest and touch neither a working search nor what is left of one.
+    #[test]
+    fn an_update_without_the_search_leaves_it_as_it_is() {
+        if carried() {
+            return;
+        }
+        let payload: Vec<(&str, &[u8])> = PAYLOAD.iter().map(|(name, _)| (*name, b"new".as_slice())).collect();
+        for before in [&["rs.exe", "rs-launcher.exe"][..], &["rs-launcher.exe"], &[]] {
+            let dir = env::temp_dir().join(format!("winrapple-update-{}-{}", std::process::id(), before.len()));
+            let (work, pf) = (dir.join("work"), dir.join("pf"));
+            fs::create_dir_all(&work).unwrap();
+            fs::create_dir_all(&pf).unwrap();
+            for name in before.iter().chain(&["topbar.exe"]) {
+                fs::write(pf.join(name), b"old").unwrap();
+            }
+            let done = crate::update::engine::apply_embedded(
+                &work, "v1.0.1", &payload, |name| vec![pf.join(name)].into_iter().filter(|p| p.is_file()).collect(),
+                &|from, to| fs::copy(from, to).map(|_| ()).map_err(|e| e.to_string()), || Some(Ok(false)), || Ok(()),
+            );
+            let kept = before.iter().all(|n| fs::read(pf.join(n)).is_ok_and(|b| b == b"old"));
+            let read = |name: &str| fs::read(pf.join(name)).ok();
+            let (bar, search) = (read("topbar.exe"), ["rs.exe", "rs-launcher.exe"].map(read));
+            fs::remove_dir_all(&dir).unwrap();
+            assert!(done.is_ok_and(|m| m.contains("topbar.exe") && !m.contains("rs.exe")));
+            assert_eq!(bar.as_deref(), Some(&b"new"[..]));
+            assert_eq!(search.map(|f| f.is_some()), ["rs.exe", "rs-launcher.exe"].map(|n| before.contains(&n)));
+            assert!(kept, "the search was changed");
+        }
+    }
 }

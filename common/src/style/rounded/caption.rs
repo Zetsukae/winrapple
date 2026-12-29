@@ -29,7 +29,15 @@ pub(super) unsafe fn rest(h: HWND, f: impl FnOnce(WPARAM) -> LRESULT) {
     unsafe {
         let r = &p.seen;
         let region = CreateRectRgn(p.win.left + r.left + 1, p.win.top + p.caption, p.win.left + r.right - 1, p.win.top + r.bottom - 1);
-        f(region as WPARAM);
+        // never over the page: a program that draws its own top would get Windows' old title bar there
+        let (mut at, mut page): (POINT, RECT) = std::mem::zeroed();
+        GetClientRect(h, &mut page);
+        ClientToScreen(h, &mut at);
+        let inside = CreateRectRgn(at.x, at.y, at.x + page.right, at.y + page.bottom);
+        if CombineRgn(region, region, inside, RGN_DIFF) > NULLREGION {
+            f(region as WPARAM);
+        }
+        DeleteObject(inside);
         DeleteObject(region);
     }
 }

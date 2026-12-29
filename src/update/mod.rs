@@ -8,7 +8,7 @@
 //! A running exe cannot be overwritten but can be renamed: the old one becomes `<name>.exe.old` (deleted on the next run)
 //! and the new one is used from the program's next start (sign-in, reboot, or when rs-shell restarts it).
 use crate::*;
-mod engine;
+pub(crate) mod engine;
 mod manifest;
 mod schedule;
 mod swap;

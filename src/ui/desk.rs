@@ -77,7 +77,16 @@ pub(super) fn part_at(inside: impl Fn(Box4) -> bool) -> Option<usize> {
 }
 
 pub(crate) fn part_box(name: &str) -> Box4 {
-    place(name).unwrap_or(if name == "topbar" { [0.0, BAR_T, DESK_W, DESK_H] } else { [0.0; 4] })
+    // without the search between them, its two neighbours share the free space
+    let middle = |x: f32, side: usize| place(name).filter(|_| !rows().any(|i| PLUGINS[i].name == "rust-search")).map(|mut b| {
+        b[side] = x;
+        b
+    });
+    match name {
+        "rust-explorer-app" => middle(506.0, 2),
+        "wiztree" => middle(522.0, 0),
+        _ => None,
+    }.or(place(name)).unwrap_or(if name == "topbar" { [0.0, BAR_T, DESK_W, DESK_H] } else { [0.0; 4] })
 }
 
 /// The settings gear: at the right end of the taskbar, in a window's caption before the tick.

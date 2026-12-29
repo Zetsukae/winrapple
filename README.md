@@ -45,6 +45,12 @@ oxid-settings.exe
 WinRust.exe
 ```
 
+### File search
+
+1.0.1 comes without the file search, and without the mod store and the mods, which are part of it. Windows Defender removes its program, `rs.exe`, as `Trojan:Win32/Bearfoos.A!ml`: a machine-learning guess, which I think is a false alarm. I sent it to Microsoft, and the search comes back if they clear it. Until then Start finds your apps, and Windows Search stays as it is.
+
+If you installed 1.0.0 with the search, the update leaves it as it is. To remove it and turn Windows Search back on, open `WinRust.exe` and switch "File search" off.
+
 ## Build it
 
 You need Rust and the Visual Studio C++ build tools.

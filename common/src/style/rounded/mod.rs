@@ -3,7 +3,7 @@
 //! Maximized, snapped and full-screen windows, the other styles, high contrast and Windows 10 keep Windows' own frame.
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::Threading::GetCurrentThreadId, UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*}};
+use windows_sys::Win32::{Foundation::*, Graphics::{Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DwmSetWindowAttribute}, Gdi::*}, System::Threading::GetCurrentThreadId, UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*}};
 
 mod caption;
 mod edge;
@@ -106,6 +106,13 @@ fn place(h: HWND) -> Place {
     }
 }
 
+/// With its own small corners on, Windows draws a second frame and shadow around the whole rectangle, behind the round window.
+/// Programs that set the corners themselves must do it before `round_window`.
+fn windows_corners(h: HWND, on: bool) {
+    let corners: u32 = if on { 2 } else { 1 }; // DWMWCP_ROUND, DWMWCP_DONOTROUND
+    unsafe { DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE as u32, (&raw const corners).cast(), 4) };
+}
+
 fn refresh(h: HWND, colours: bool) {
     let Some(s) = get(h) else { return };
     if s.busy || unsafe { IsIconic(h) } != 0 {
@@ -113,6 +120,7 @@ fn refresh(h: HWND, colours: bool) {
     }
     change(h, |s| s.busy = true);
     if wanted(h, &s) {
+        windows_corners(h, false);
         let p = place(h);
         let r = RADIUS * p.dpi / 96;
         let cut = (p.win.right - p.win.left, p.win.bottom - p.win.top, r);
@@ -130,6 +138,8 @@ fn refresh(h: HWND, colours: bool) {
     } else if s.on {
         change(h, |s| (s.on, s.cut, s.edge) = (false, (0, 0, 0), edge::Edge::default()));
         s.edge.destroy();
+        let framed = unsafe { GetWindowLongW(h, GWL_STYLE) } as u32 & WS_CAPTION == WS_CAPTION;
+        windows_corners(h, framed && (s.always || !super::style().square()));
         unsafe { SetWindowRgn(h, null_mut(), 1) };
     }
     change(h, |s| s.busy = false);
