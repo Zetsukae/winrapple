@@ -183,6 +183,9 @@ pub(crate) fn current_quns() -> Option<i32> {
     (unsafe { windows_sys::Win32::UI::Shell::SHQueryUserNotificationState(&mut quns) } >= 0).then_some(quns)
 }
 
+/// Whether Windows let us read its notifications the last time we asked.
+pub(crate) fn readable() -> bool { LAST_ACCESS_OK.load(Relaxed) }
+
 pub fn welcome() -> bool { !crate::quiet::on() && quns_allows_toast(current_quns()) }
 
 fn poll_inner(pop: bool, from_event: bool, src: &'static str, origin: Instant) -> PollOutcome {

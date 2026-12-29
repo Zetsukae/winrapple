@@ -104,3 +104,43 @@ fn a_card_slides_in_at_the_top_right_and_leaves_again() {
         super::frost::with(|f| assert!(f.is_none()));
     }
 }
+
+/// Sends one silent message through Windows: our card shows it and Windows' own pop-up is never seen. By hand only, on
+/// the real desktop (`TOAST_LIVE` is a script that sends the message): it shows a card, without mouse or focus.
+#[test]
+#[ignore = "shows a card on the screen"]
+fn our_card_takes_the_place_of_the_popup_of_windows() {
+    let Some(script) = std::env::var_os("TOAST_LIVE") else { return };
+    if !mac() { return; }
+    unsafe {
+        let (mut tok, mut inp): (usize, crate::GdiplusStartupInput) = (0, zeroed());
+        inp.GdiplusVersion = 1;
+        assert_eq!(crate::GdiplusStartup(&mut tok, &inp, null_mut()), 0);
+        crate::SCALE.set(1.0);
+        notif::poll(true); // what is there already counts as seen
+        let t0 = std::time::Instant::now();
+        let (mut sent, mut card_at, mut drawn, mut polled) = (None, None, 0, 0);
+        let popup = || FindWindowW(wide("Windows.UI.Core.CoreWindow").as_ptr(), wide("New notification").as_ptr());
+        while t0.elapsed().as_secs() < 13 {
+            let mut m: MSG = zeroed();
+            while PeekMessageW(&mut m, null_mut(), 0, 0, 1) != 0 { TranslateMessage(&m); DispatchMessageW(&m); }
+            if sent.is_none() && t0.elapsed().as_secs() >= 2 {
+                assert!(notif::readable(), "Windows lets us read its messages");
+                crate::buttons::watch_native_toasts();
+                sent = Some(std::process::Command::new("powershell").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script).spawn().unwrap());
+            }
+            let ms = t0.elapsed().as_millis();
+            if sent.is_some() && ms / 250 != polled { polled = ms / 250; notif::poll(true); super::api::drain_and_show(); }
+            let w = popup();
+            let (mut r, mut cloaked): (RECT, u32) = (zeroed(), 0);
+            GetWindowRect(w, &mut r);
+            windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute(w, 14, &mut cloaked as *mut _ as _, 4);
+            if !w.is_null() && IsWindowVisible(w) != 0 && cloaked == 0 && r.bottom > r.top { drawn += 1; }
+            if card_at.is_none() && super::wnd::HOST.with_borrow(|h| h.queue.visible.iter().any(|c| c.title == "winrapple test")) { card_at = Some(ms); }
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        sent.unwrap().wait().unwrap();
+        println!("card after {card_at:?} ms, looks at which the popup of Windows could be seen: {drawn}");
+        assert!(card_at.is_some() && drawn == 0);
+    }
+}

@@ -73,6 +73,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `mac/mod.rs` | macOS dock sizing, the split into two docks, status layout, bell, width animation, and submodule re-exports. |
 | `mac/shapes.rs` | macOS dock rounded primitives and vector glyphs. |
 | `mac/system.rs` | macOS dock welcome page, user avatar, DIB helper, and update-aware power actions. |
+| `buttons/toast_window.rs` | Hides Windows' own notification pop-up while the cards of the Apple look take its place. |
 | `notify_ui/apple.rs`, `notify_ui/frost.rs` | The pop-up cards of the Apple look (layout, painting, hits) and the blurred screen behind them. `notify_ui/card_shot.rs` makes a picture of them. |
 | `notif.rs` | The notifications under the calendar (#126): Windows keeps them, UserNotificationListener reads and dismisses |
 | `options.rs` | the settings files and use counters. |

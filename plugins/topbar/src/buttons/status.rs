@@ -144,7 +144,10 @@ pub(crate) fn refresh_status() {
         } else if !was_up && up {
             hide_taskbar_if_shown();
         }
-        let pop = should_pop_toasts(up, tray_vis, shell_exp, native_host, toast_mode_from_opt(opt(Opt::NoToasts)));
+        let mode = toast_mode_from_opt(opt(Opt::NoToasts));
+        watch_native_toasts();
+        // the Apple look: our cards always, Windows' own pop-up stays hidden (toast_window.rs)
+        let pop = toasts_ours(mac(), mode) || should_pop_toasts(up, tray_vis, shell_exp, native_host, mode);
         let mac_bell = mac_dock() && i18n::style::glass_cfg().bell;
         notif::set_pop_allowed(pop);
         if should_poll_notifs(pop, mac_bell) {

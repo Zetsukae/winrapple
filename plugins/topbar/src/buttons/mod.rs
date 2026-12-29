@@ -17,6 +17,7 @@ mod build;
 mod order;
 mod status;
 mod toast_gate;
+mod toast_window;
 mod drag;
 mod layout;
 
@@ -25,6 +26,7 @@ pub(crate) use build::{refresh_buttons, in_seen_order, mon_id, primary_n};
 pub(crate) use build::by_monitor;
 pub(crate) use status::{on_power_broadcast, refresh, refresh_windows, refresh_status, prune_eject_icons};
 pub(crate) use status::win_meta;
+pub(crate) use toast_window::{ours as toasts_ours, watch as watch_native_toasts};
 pub(crate) use toast_gate::{ToastMode, detect_native_toast_host, should_poll_native_toast_host, should_poll_notifs, should_pop_toasts, toast_enabled, toast_mode_from_opt};
 
 /// Reads an already-cached window icon by lower-case AUMID without querying COM or window messages.
