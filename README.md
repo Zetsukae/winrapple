@@ -30,6 +30,21 @@ The dock is WinRust's glass dock with bigger icons, small round dots and a plain
 
 [WinRust.exe](https://github.com/Zetsukae/winrapple/releases/latest) from the latest release is the winrapple installer, for 64-bit Windows 10 and 11, the round corners only on 11 (the file keeps WinRust's name because its updater looks for it). It is not signed with a paid certificate, so Windows may warn you. You choose which programs to install.
 
+### If you use Windhawk
+
+The mod **Translucent Windows** makes winrapple's windows see-through as well, which leaves grey text hard to read and can put a black strip behind scroll bars. In Windhawk, open the mod, go to **Advanced**, paste these names into **Custom process exclusion list**, save, and open the windows again:
+
+```text
+rust-explorer.exe
+rust-settings.exe
+rust-shortcuts.exe
+rtaskmgr-win32.exe
+wintools.exe
+photoview.exe
+oxid-settings.exe
+WinRust.exe
+```
+
 ## Build it
 
 You need Rust and the Visual Studio C++ build tools.
