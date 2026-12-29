@@ -24,6 +24,7 @@ fn detach_active() -> HWND {
         Some(Kind::Start) => start_changed(),
         Some(Kind::Menu) => { MPICK.take(); MBACK.take(); } // release a pin's shell context menu even on dismissal
         Some(Kind::Mixer) => unsafe { mixer::on_close(); },
+        Some(Kind::Layouts) => unsafe { layouts::on_close(); },
         _ => {}
     }
     START_HW.store(0, Release);

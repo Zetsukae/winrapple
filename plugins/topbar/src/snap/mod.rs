@@ -201,5 +201,7 @@ thread_local! {
 
 
 mod arrow;
+mod zone;
 
 pub(crate) use arrow::{win_arrow, min_windows};
+pub(crate) use zone::{to_zone, window_to_arrange};

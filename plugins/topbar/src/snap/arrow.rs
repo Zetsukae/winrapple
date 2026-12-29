@@ -1,11 +1,11 @@
 use super::*;
 
-fn arr(r: RECT) -> [i32; 4] {
+pub(super) fn arr(r: RECT) -> [i32; 4] {
     [r.left, r.top, r.right, r.bottom]
 }
 
 /// The windows that have a button on the bars (the bar's own filter), front first; never the desktop.
-unsafe fn app_windows() -> Vec<HWND> {
+pub(super) unsafe fn app_windows() -> Vec<HWND> {
     let mut v: Vec<HWND> = Vec::new();
     EnumWindows(Some(collect), &mut v as *mut _ as LPARAM);
     v.retain(|&w| {
@@ -17,7 +17,7 @@ unsafe fn app_windows() -> Vec<HWND> {
 }
 
 /// The work area and monitor bounds of all monitors and the one `w` is on.
-unsafe fn work_areas_of(w: HWND) -> Option<([i32; 4], [i32; 4], Vec<([i32; 4], [i32; 4])>)> {
+pub(super) unsafe fn work_areas_of(w: HWND) -> Option<([i32; 4], [i32; 4], Vec<([i32; 4], [i32; 4])>)> {
     unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, lp: LPARAM) -> i32 {
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
@@ -38,7 +38,7 @@ unsafe fn work_areas_of(w: HWND) -> Option<([i32; 4], [i32; 4], Vec<([i32; 4], [
 
 /// Puts the visible frame of `w` at `target`. Twice: a move onto a monitor with another DPI makes the app resize itself
 /// (WM_DPICHANGED) and changes its invisible border, the second pass corrects for both.
-unsafe fn place_frame(w: HWND, target: [i32; 4]) {
+pub(super) unsafe fn place_frame(w: HWND, target: [i32; 4]) {
     if IsZoomed(w) != 0 || IsIconic(w) != 0 {
         ShowWindow(w, SW_RESTORE);
     }
@@ -125,7 +125,7 @@ unsafe fn to_monitor(w: HWND, state: crate::winkeys::State, from: [i32; 4], to: 
 }
 
 /// Keeps the rectangle a window had before the first Win+arrow snap or maximize, for the way back.
-unsafe fn remember(w: HWND) {
+pub(super) unsafe fn remember(w: HWND) {
     let mut r: RECT = zeroed();
     GetWindowRect(w, &mut r);
     remember_rect(w, r);
@@ -157,7 +157,7 @@ unsafe fn remember_rect(w: HWND, r: RECT) {
 }
 
 /// The mouse can pull the window off again: it then gets the size from before the first snap back.
-unsafe fn tell_drag(w: HWND) {
+pub(super) unsafe fn tell_drag(w: HWND) {
     if let Some(r) = BEFORE_SNAP.with_borrow(|v| v.iter().find(|&&(x, _)| x == w).map(|&(_, r)| r)) {
         unsnap::snapped(w, r);
     }

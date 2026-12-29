@@ -105,6 +105,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 Some(Kind::Start) => start_changed(),
                 Some(Kind::Menu) => { MPICK.take(); MBACK.take(); }
                 Some(Kind::Mixer) => mixer::on_close(),
+                Some(Kind::Layouts) => layouts::on_close(),
                 _ => {}
             }
             unfocused_unwatch();

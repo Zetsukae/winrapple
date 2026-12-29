@@ -137,6 +137,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
         }
         Kind::Screens => screens::rects(),
         Kind::Cast => cast::rects(),
+        Kind::Layouts => layouts::rects(),
         Kind::Music => music::rects(),
         Kind::Tools => crate::tools_keys().iter().enumerate().map(|(i, &key)| (win7::tool_rect(i), Act::Tool(key))).collect(),
         Kind::Start => {

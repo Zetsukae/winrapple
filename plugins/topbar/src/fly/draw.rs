@@ -188,6 +188,7 @@ unsafe fn paint_panel(hw: HWND, k: Kind, canvas: &mut crate::surface::Surface, c
         Kind::Mixer => paint_mixer(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Menu => paint_menu(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Screens => screens::paint(dc, w, [f_small, f_glyph, f_title, f_semi]),
+        Kind::Layouts => layouts::paint(dc, w, [f_small, f_glyph, f_title, f_semi]),
         Kind::Cast => cast::paint(dc, w, [f_small, f_glyph, f_title, f_semi]),
         Kind::Music => music::paint(dc, &hot, [f_small, f_glyph, f_semi, f_tiny]),
         Kind::Tools => paint_tools(dc, w, h, f_glyph),

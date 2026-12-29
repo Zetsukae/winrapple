@@ -203,6 +203,7 @@ mod overlay;
 mod window;
 pub(crate) mod windows_own;
 
+pub(crate) use overlay::{peek, unpeek};
 pub(crate) use window::{edge_target, from, invalidate_monitors, moving, refresh_later, start, stop};
 #[cfg(test)]
 use overlay::{Pmv2, PREVIEW, show_at};

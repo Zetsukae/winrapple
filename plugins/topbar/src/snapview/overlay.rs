@@ -124,6 +124,15 @@ pub(super) unsafe fn show_at(w: HWND, r: RECT) {
     SHOWN.set(Some((w as isize, t(r))));
 }
 
+/// The pane shown for the panel `over` (Win+Z) without a drag: it grows out of it.
+pub(crate) unsafe fn peek(over: HWND, r: RECT) {
+    show_at(over, r);
+}
+
+pub(crate) unsafe fn unpeek() {
+    hide(PREVIEW.get());
+}
+
 /// The Windows accent colour (COLORREF), or a neutral grey when DWM has none.
 unsafe fn accent() -> u32 {
     let (mut c, mut opaque) = (0u32, 0);

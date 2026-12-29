@@ -107,6 +107,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             Kind::Mixer => mixer::on_open(),
             Kind::Screens => screens::on_open(),
             Kind::Cast => cast::on_open(),
+            Kind::Layouts => layouts::on_open(),
             Kind::Quick => {
                 read_volume();
                 // a refusal that came back after the last panel closed is old news: do not open Settings for it now
@@ -188,6 +189,11 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             };
             // in the middle, as the window switcher: it belongs to no button
             let (x, fy) = if matches!(k, Kind::Screens | Kind::Cast) { (ml + (sw - w) / 2, mt + (sh - h) / 2) } else { (x, fy) };
+            let (x, fy) = match layouts::monitor().filter(|_| k == Kind::Layouts) {
+                Some([l, t, r, b]) => (l + (r - l - w) / 2, t + (b - t - h) / 2), // on the window's screen
+                None if k == Kind::Layouts => (ml + (sw - w) / 2, mt + (sh - h) / 2),
+                None => (x, fy),
+            };
             let hw = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | if glass { 0 } else { WS_EX_LAYERED }, class.as_ptr(), null(), WS_POPUP, x, fy, w, h, null_mut(), null_mut(), GetModuleHandleW(null()), null());
             if hw.is_null() { return null_mut(); }
             if quiet {

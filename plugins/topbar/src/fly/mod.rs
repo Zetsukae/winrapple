@@ -34,6 +34,7 @@ mod panel;
 mod panel_keys;
 mod pos;
 mod cast;
+mod layouts;
 mod music;
 mod screens;
 mod start_bar;
@@ -100,6 +101,7 @@ pub enum Kind {
     Menu, // right-click menu of the bar
     Screens, // Win+P in the Apple look: which screens are used
     Cast, // Win+K in the Apple look: what is connected, and wireless screens
+    Layouts, // Win+Z in the Apple look: the parts of the screen a window can take
     Music, // the Apple dock's music icon: the track and its controls
     Tools, // Win7: the dropdown strip of Search, Task View, Recycle Bin and the gear
 }
@@ -162,6 +164,7 @@ enum Act {
     PowerMenuClose, // Win7 Start: a click beside the open power menu closes it
     PowerGo(u8), // the question that follows a power button: yes
     PowerNo,     // ...and no
+    Layout(u8), // Win+Z: a part of a layout, see layouts.rs
     Screens(u8), // Win+P: a mode, its place in screens::MODES
     Modes, // Win+K: on to Win+P's modes
     Media(u8),  // quick settings' player: 0 previous, 1 play / pause, 2 next

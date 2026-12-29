@@ -1,5 +1,5 @@
 //! A picture of a panel of the Apple look with invented contents, for people; nothing appears on the screen.
-//!   WINRUST_STYLE=mac WINRUST_APPEARANCE=light|dark PANEL_SHOT=out.bmp PANEL=cal|screens|cast|music|clip|emoji PANEL_ICONS=a.exe;b.exe
+//!   WINRUST_STYLE=mac WINRUST_APPEARANCE=light|dark PANEL_SHOT=out.bmp PANEL=cal|screens|cast|layouts|music|clip|emoji PANEL_ICONS=a.exe;b.exe
 //!   cargo test -p topbar panel_picture -- --ignored
 
 use super::*;
@@ -51,10 +51,11 @@ fn panel_picture() {
                 if !ic.is_null() { list.push(crate::TIcon { hwnd: null_mut(), uid: 0, guid: [0; 16], pid: 0, icon: ic, cb: 0, ver: 0, hidden: false, standard_tip: false, tip: String::new(), overflow_key: String::new(), key: name.into() }); }
             }
         });
-        let kind = match panel.as_str() { "screens" => Kind::Screens, "cast" => Kind::Cast, "music" => Kind::Music, _ => Kind::Cal };
+        let kind = match panel.as_str() { "screens" => Kind::Screens, "cast" => Kind::Cast, "layouts" => Kind::Layouts, "music" => Kind::Music, _ => Kind::Cal };
         if kind == Kind::Cal { CAL.set((cal_today().0, cal_today().1)); }
         if kind == Kind::Music { music::invent(std::env::var_os("PANEL_COVER")); }
         toggle(kind);
+        if let Some(n) = std::env::var("PANEL_OVER").ok().and_then(|v| v.parse().ok()).filter(|_| kind == Kind::Layouts) { OVER.set(Some(Act::Layout(n))); }
         if kind == Kind::Cal {
             let texts = [("HavocOG", "Help with what"), ("Pop-up fix pushed", "Both cards appear and nothing else is on the screen."), ("", "The copy is done: 24 items in Documents.")];
             let notes: Vec<_> = texts.iter().zip(names).enumerate().map(|(i, ((title, body), app))| {
