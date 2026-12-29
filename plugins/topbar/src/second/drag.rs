@@ -5,6 +5,11 @@ thread_local! {
     static HELD: RefCell<Option<(HWND, ButtonDrag)>> = const { RefCell::new(None) };
 }
 
+/// A button of one of these bars is being moved.
+pub(crate) fn moving() -> bool {
+    HELD.with_borrow(|h| h.as_ref().is_some_and(|(_, d)| d.moved))
+}
+
 pub(super) unsafe fn begin(hwnd: HWND, hit: i32, x: i32, y: i32, wp: WPARAM) -> bool {
     let Some(button) = button_key(hit) else { return false };
     if fly::any_open() { fly::close(); }

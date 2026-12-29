@@ -21,6 +21,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - **Calculator**: round keys, orange operators, a large number without a box. The history opens from its menu (Ctrl+H).
 - **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
 - **Music**: while something plays, a music icon stands on the dock. Hover or click it for the cover, the title and the controls. Settings, Taskbar, "Buttons & widgets" has a switch for it.
+- **Magnification**: the app icons grow out of the dock under the pointer and their neighbours move aside. The dock keeps its size. Settings, Taskbar, "Position & size" sets how much they grow, or turns it off.
 - **Moving a window**: hold Win and drag it from anywhere inside, not only by its top. At a screen edge or corner a pane of glass shows the half, the quarter or the whole screen it will fill; pulled away again, the window gets its old size back. A window dragged by its top does the same; while winrapple runs, the preview of Windows is off, and your Windows setting comes back when it closes.
 - **Animations**: a minimized window flows into its dock icon and comes back out of it, the windows of winrapple grow and shrink smoothly. Settings, Personalization has a switch that turns all animations of winrapple off.
 - **Font**: [Inter](https://rsms.me/inter/) (SIL Open Font License), for a text that reads calmly on both light and dark.

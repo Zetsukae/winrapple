@@ -2,8 +2,8 @@
 
 use super::*;
 
-/// Paints the bar over its glass.
-pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
+/// Paints the bar `hwnd` over its glass. True: its app icons stand in the layer above it (see `settled`).
+pub(crate) unsafe fn paint(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) -> bool {
     let [f_txt, f_small, f_glyph, _] = fonts;
     let h = cr.bottom;
     winrust_common::dwrite::begin_text_frame(dc, cr.right, h); // one pass for all the labels: each on its own cost 2 ms
@@ -64,7 +64,14 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     } else {
         let air = (sc(12) as f32 * l.bw as f32 / cell().max(1) as f32).round().clamp(sc(4) as f32, sc(12) as f32);
         rest.min((l.bw as f32 - air).max(sc(10) as f32))
-    } * 0.93; // a tile fills its whole square: a little air around it
+    } * AIR;
+    let count = PRIMARY_N.get() as i32;
+    let zoom = super::zoom::frame(hwnd, (1..count).contains(&hot), app_rest, l.bw);
+    let layer = match &zoom {
+        Some(z) => Some(super::zoom::Layer::new(z, a0, (a0 + (count - 1) * l.bw).min(apps_limit), h)),
+        None => None,
+    };
+    let (to, dx, dy) = layer.as_ref().map_or((dc, 0.0, 0.0), |l| (l.dc, l.dx, l.dy));
     let saved = SaveDC(dc);
     IntersectClipRect(dc, a0, 0, apps_limit, h);
     BTNS.with_borrow(|btns| {
@@ -75,12 +82,15 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
                 break;
             }
             let cx = x as f32 + l.bw as f32 / 2.0;
+            let (cx, grow) = zoom.map_or((cx, 1.0), |z| z.of(cx));
             let act = b.wins.contains(&fg);
             let tp = press_t(k);
             let key = b.pin.map(|p| -(p as isize) - 1).or_else(|| b.wins.first().map(|&w| w as isize)).unwrap_or(0);
             let att = !act && flash_phase() && flashing_in(&b.wins);
             let grown = (app_rest * 1.14).min(h as f32 - sc(5) as f32).min(l.bw as f32).max(app_rest);
-            let s = ((app_rest + (grown - app_rest) * hv(k, hot == k)) * (0.7 + 0.3 * appear(key))).round();
+            let alone = hv(k, hot == k && zoom.is_none() && super::zoom_percent() > 0); // without the zoom only this one grows, inside the dock
+            let still = ((app_rest + (grown - app_rest) * alone) * (0.7 + 0.3 * appear(key))).round();
+            let s = still * grow;
             let lift = hop(key, !b.wins.is_empty(), att && attention_mode() == attention::Mode::Blink) * sc(4) as f32;
             let ic = match b.pin {
                 Some(p) => PINS.with_borrow(|pins| pins.get(p).map_or(null_mut(), |p| p.icon)),
@@ -89,8 +99,11 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let ic = if ic.is_null() { b.wins.first().map_or(ic, |&w| icon_of(w)) } else { ic };
             let ic = second::icon_for(b, ic);
             if !ic.is_null() {
-                draw_app(dc, ic, (cx - s / 2.0).round(), ((h as f32 - s) / 2.0 - sc(1) as f32 - lift).round(), s, app_rest, tp);
-                progress::paint(dc, (cx - s / 2.0).round() as i32, ((h as f32 - s) / 2.0 - sc(1) as f32 - lift).round() as i32, s as i32, &b.wins, true);
+                let (mut ix, mut iy) = (cx - s / 2.0 + dx, (h as f32 - still) / 2.0 - sc(1) as f32 - (s - still) - lift + dy);
+                if zoom.is_none() { (ix, iy) = (ix.round(), iy.round()); } // at rest on whole pixels
+                if let Some(z) = &zoom { z.shadow(to, ix, iy, s, grow); }
+                draw_app(to, ic, ix, iy, s, zoom.map_or(app_rest, |z| z.tile()), tp);
+                progress::paint(to, ix.round() as i32, iy.round() as i32, s as i32, &b.wins, true);
             }
             if !b.wins.is_empty() && i18n::style::glass_cfg().dots {
                 let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
@@ -101,6 +114,8 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         }
     });
     RestoreDC(dc, saved);
+    let zoomed = layer.is_some();
+    if let Some(l) = layer { l.show(hwnd); }
 
     drop(_a);
     let _r = liquid::Span::new("    right");
@@ -220,11 +235,13 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     }
     // the clock: the time and the date on one line
     if opt(Opt::NoClock) != 0 || second::hides().clock {
-        return winrust_common::dwrite::finish_text_frame();
+        winrust_common::dwrite::finish_text_frame();
+        return zoomed;
     }
     let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
     wash(dc, cb, lit(CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only()), sc(8));
     SelectObject(dc, f_txt);
     text(dc, &clock_line(), cb, ink, DT_CENTER);
     winrust_common::dwrite::finish_text_frame();
+    zoomed
 }

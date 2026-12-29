@@ -92,14 +92,14 @@ unsafe fn layout_with_media(pv: HWND, cards: Vec<PreviewCard>, cx: i32, media: V
     release_pv(&mut old);
     SetWindowRgn(pv, CreateRoundRectRgn(0, 0, w + 1, h + 1, rr(18), rr(18)), 1);
     if let Some((bar, _)) = other {
-        let (x, y) = crate::second::preview_pos([ml, mt, ml + scw, mt + sch], [bar.left, bar.top, bar.right, bar.bottom], w, h, cx, sc(6), sc(4), crate::second::current_edge());
+        let (x, y) = crate::second::preview_pos([ml, mt, ml + scw, mt + sch], [bar.left, bar.top, bar.right, bar.bottom], w, h, cx, sc(6) + crate::mac::rise(), sc(4), crate::second::current_edge());
         SetWindowPos(pv, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else if vert() {
         let y = (cx - h / 2).min(mt + sch - h - sc(4)).max(mt + sc(4));
         SetWindowPos(pv, HWND_TOPMOST, side_x(w), y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         let x = (cx - w / 2).min(ml + scw - w - sc(4)).max(ml + sc(4));
-        SetWindowPos(pv, HWND_TOPMOST, x, if at_top() { mt + bar_h() - bar_off() + sc(6) } else { bar_top() + bar_off() - h - sc(6) }, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(pv, HWND_TOPMOST, x, if at_top() { mt + bar_h() - bar_off() + sc(6) } else { bar_top() + bar_off() - h - sc(6) - crate::mac::rise() }, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     let (thumbs, icons) = register_pv_cards(pv, &cards, &rects, &media);
     if PV_GEN.get() == epoch {

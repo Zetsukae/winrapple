@@ -77,6 +77,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `mac/mod.rs` | macOS dock sizing, the split into two docks, status layout, bell, width animation, and submodule re-exports. |
 | `mac/shapes.rs` | macOS dock rounded primitives and vector glyphs. |
 | `mac/system.rs` | macOS dock welcome page, user avatar, DIB helper, and update-aware power actions. |
+| `mac/zoom.rs` | The dock icons that grow under the pointer: sizes and places (tested), and the click-through window they are painted into over the dock. |
 | `buttons/toast_window.rs` | Hides Windows' own notification pop-up while the cards of the Apple look take its place. |
 | `toast_acts/` | The buttons and reply field an app put on its message (Apple look): `store.rs` reads that one message from wpndatabase.db, read only; `parse.rs` its actions; `send.rs` hands a click to the app, from an elevated bar through `topbar --toast-act <pipe>`. |
 | `notify_ui/reply.rs`, `notify_ui/draft.rs`, `notify_ui/field.rs` | What those buttons do on a card, snoozing, and the reply: typing, text line, painting. |

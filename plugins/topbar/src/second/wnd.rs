@@ -190,6 +190,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
             TrackMouseEvent(&mut tme);
             let now = (hwnd, over());
+            if crate::mac::pointed(hwnd, x, now.1 >= 1) { winrust_common::frames::next(hwnd, dock::FRAME_TIMER); }
             if HOT.replace(now) != now {
                 tray::hover::leave(hwnd);
                 if crate::mac_dock() { crate::mac::music_point(hwnd, now.1 == crate::MUSIC); }

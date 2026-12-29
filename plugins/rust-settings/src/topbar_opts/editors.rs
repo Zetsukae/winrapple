@@ -118,6 +118,9 @@ pub(crate) fn extra_toggle_flag(id: u8) {
     reload_topbar(0);
 }
 
+/// What the bar's file holds for each growth of the dock's icons: 1 off, 0 the normal 30 %, else the percent.
+const DOCK_ZOOM: [u32; 5] = [1, 15, 0, 45, 60];
+
 pub(super) fn extra_choices(id: u8) -> Option<(Vec<String>, Option<usize>)> {
     match id {
         26 => {
@@ -143,6 +146,10 @@ pub(super) fn extra_choices(id: u8) -> Option<(Vec<String>, Option<usize>)> {
             labels.extend(st::OPACITIES.iter().map(|v| format!("{v} %")));
             Some((labels, island_opacity_index(read_opt(ISLAND_OPACITY_FILE))))
         }
+        35 => {
+            let labels = DOCK_ZOOM.map(|v| match v { 1 => t!("Выключено", "Off", ar: "إيقاف", ja: "オフ", pt: "Desligado", zh: "关", cs: "Vypnuto", es: "Apagado", fr: "Désactivé", tr: "Kapalı", tw: "關閉", ko: "끄기", de: "Aus", uk: "Вимкнено", pl: "Wył.").into(), 0 => "30 %".into(), v => format!("{v} %") });
+            Some((labels.into(), DOCK_ZOOM.iter().position(|&v| v == read_opt("topbar-dock-zoom.txt"))))
+        }
         33 => {
             let mut labels = vec![t!("Основной монитор", "Main monitor", ar: "الشاشة الرئيسية", ja: "メイン モニター", pt: "Monitor principal", zh: "主显示器", cs: "Hlavní monitor", es: "Monitor principal", de: "Hauptmonitor", fr: "Écran principal", tr: "Ana ekran", tw: "主要顯示器", ko: "주 모니터", uk: "Основний монітор", pl: "Główny monitor").into()];
             labels.extend(display::monitor_names());
@@ -159,6 +166,7 @@ pub(super) fn extra_choose(id: u8, i: usize) -> bool {
         27 => if let Some(&v) = DIM_DELAYS.get(i) { write_opt("topbar-dim-delay.txt", v, 0); },
         28 => write_opt("topbar-widget-network.txt", i.min(3) as u32, 0),
         31 => if i == 0 { write_opt(ISLAND_OPACITY_FILE, 0, 0); } else if let Some(&v) = st::OPACITIES.get(i - 1) { write_opt(ISLAND_OPACITY_FILE, encode_island_opacity(Some(v)), 0); },
+        35 => if let Some(&v) = DOCK_ZOOM.get(i) { write_opt("topbar-dock-zoom.txt", v, 0); },
         33 => {
             if let Some(f) = appdata_dir().map(|d| d.join(BAR_MONITOR_FILE)) {
                 let _ = match bar_monitor_text(i, &display_devices()) { Some(d) => std::fs::write(f, d), None => std::fs::remove_file(f) };
@@ -204,7 +212,7 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
                     "topbar-island.txt", "topbar-island-quiet.txt", "topbar-island-notch.txt", "topbar-island-rest.txt",
                     "topbar-island-slim.txt", "topbar-island-keep-open.txt", "topbar-island-alert-size.txt", "topbar-island-speed.txt",
                     "topbar-island-delay.txt", "topbar-island-opacity.txt", "topbar-hide-delay.txt", "topbar-hide-slide.txt", "topbar-navigation-icon-px.txt", "topbar-tray-icon-px.txt",
-                    "topbar-app-icon-px.txt", "topbar-spacing.txt", "topbar-attention.txt", "topbar-indicator-style.txt",
+                    "topbar-app-icon-px.txt", "topbar-dock-zoom.txt", "topbar-spacing.txt", "topbar-attention.txt", "topbar-indicator-style.txt",
                     "topbar-font-percent.txt", "topbar-widget-cpu.txt", "topbar-widget-network.txt", "topbar-start-recent.txt", "topbar-power-order.txt",
                     "topbar-preview-delay.txt", "topbar-group-click.txt", "topbar-mid-click.txt", "topbar-drag-cancel.txt",
                     "topbar-shot-color-rgb.txt", "topbar-shot-hint.txt", "topbar-shot-format.txt", "topbar-shot-quality.txt",

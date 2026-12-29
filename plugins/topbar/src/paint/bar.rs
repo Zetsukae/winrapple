@@ -42,6 +42,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let [f_txt, f_small, f_glyph, f_bold] = bar_fonts();
     let of = SelectObject(dc, f_txt);
 
+    let mut zoomed = false;
     'horiz: {
 
     if vert() {
@@ -51,7 +52,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     if mac_dock() {
         {
             let _c = liquid::Span::new("  bar-content");
-            mac::paint(dc, cr, [f_txt, f_small, f_glyph, f_bold]);
+            zoomed = mac::paint(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
         }
         let _w = liquid::Span::new("  bar-follow");
         mac::follow_width(hwnd);
@@ -227,6 +228,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
 
     if style().glass() {
         liquid::present(hwnd, dc, bits, cr.right, h);
+        mac::settled(hwnd, zoomed);
     } else if per_pixel {
         present(hwnd, wdc, dc, bits, &bg, cr, alpha, per_pixel, crate::dim::amount(hwnd)); BG_SNAP.set(bg);
     } else {

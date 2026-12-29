@@ -1,6 +1,6 @@
 // The macOS style: two slim docks of Liquid Glass (liquid.rs) side by side, as wide as what is on them: Start (and search,
 // when it is switched on) with the apps, a small dot under each running one; then the tray and status icons with the time
-// and date on one line. Both are one window with nothing between them (`split`). No rim, no shadow: an app's icon grows a little under the pointer, the
+// and date on one line. Both are one window with nothing between them (`split`). No rim, no shadow: an app's icon grows out of the dock under the pointer (zoom.rs), the
 // other pieces light a tile. App icons are scaled smoothly from hi-res sources by GDI+.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
@@ -22,6 +22,7 @@ mod shapes;
 #[cfg(test)]
 mod shot;
 mod system;
+mod zoom;
 
 pub(crate) use anim::{LOOK_TIMER, Under, bounce, look_soon, look_under, release_unused, tick};
 pub(crate) use bell::{badge_label, bell_layout, bell_w, bell_x};
@@ -36,6 +37,8 @@ pub(crate) use music::{TIMER as MUSIC_TIMER, draw_cover, draw_transport, music_c
 pub(crate) use music::{Playing, music_show};
 pub(crate) use shapes::{field, fill_round, hair, wash};
 pub(crate) use system::{dib, draw_avatar, power_with_update, radius, update_waits, user_name, welcome};
+
+pub(crate) use zoom::{ZOOM, pointed, rise, settled, zoom_percent};
 
 use anim::hop;
 use labels::button_app;
@@ -65,6 +68,9 @@ unsafe fn appear(key: isize) -> f32 {
     BUSY.set(true);
     ease(t)
 }
+
+/// Of an icon's square its tile fills this much: a little air around it.
+const AIR: f32 = 0.93;
 
 fn size_step() -> i32 {
     [-4, 0, 6, -8][i18n::style::bar_size() as usize % 4]

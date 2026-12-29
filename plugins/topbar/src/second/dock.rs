@@ -99,7 +99,7 @@ pub(super) unsafe fn place_of(m: [i32; 4], id: isize) -> [i32; 4] {
 }
 
 /// Paints a dock: its glass, then `content` over it.
-unsafe fn glass_bar(hwnd: HWND, content: impl FnOnce(HDC, RECT, [HFONT; 4])) {
+unsafe fn glass_bar(hwnd: HWND, content: impl FnOnce(HDC, RECT, [HFONT; 4]) -> bool) {
     let mut ps: PAINTSTRUCT = zeroed();
     let wdc = BeginPaint(hwnd, &mut ps);
     let mut cr: RECT = zeroed();
@@ -122,8 +122,9 @@ unsafe fn glass_bar(hwnd: HWND, content: impl FnOnce(HDC, RECT, [HFONT; 4])) {
         SetBkMode(dc, TRANSPARENT as i32);
         let fonts = bar_fonts();
         let of = SelectObject(dc, fonts[0]);
-        content(dc, cr, fonts);
+        let zoomed = content(dc, cr, fonts);
         liquid::present(hwnd, dc, bits, w, h);
+        mac::settled(hwnd, zoomed);
         SelectObject(dc, of);
         super::dock_anim::note_painted(hwnd);
     }
@@ -239,7 +240,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         let state = STATES.with_borrow_mut(|s| s.remove(&(hwnd as isize))).unwrap_or_default();
         let key = if hot >= 0 { list.iter().position(|&i| i as i32 == hot).map_or(NONE, |k| k as i32) } else { hot };
         let main = (crate::HOT.replace(key), HV.replace(state.hv), PRESS.replace(state.press), crate::BUSY.replace(false));
-        glass_bar(hwnd, |dc, cr, fonts| mac::paint(dc, cr, fonts));
+        glass_bar(hwnd, |dc, cr, fonts| mac::paint(hwnd, dc, cr, fonts));
         let mut c: RECT = zeroed();
         GetClientRect(hwnd, &mut c);
         let room = bars().iter().find(|b| b.0 == hwnd).map_or(0, |b| b.1[2] - b.1[0]);

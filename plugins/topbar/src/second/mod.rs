@@ -18,6 +18,7 @@ mod notch;
 mod own; // the settings a dock has of its own
 pub(crate) use dock::{hides, icon_for, lent, look_under, tick};
 pub(crate) use dock_anim::is_sliding as dock_sliding;
+pub(crate) use drag::moving as button_moving;
 pub(crate) use dock_mouse::fly_pos;
 pub(crate) use notch::{notch, notches};
 pub(crate) use dock::{hot_music, music_cx};

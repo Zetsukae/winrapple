@@ -88,6 +88,7 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             }
             let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
             TrackMouseEvent(&mut tme);
+            if mac::pointed(hwnd, x, h >= 1) { winrust_common::frames::next(hwnd, 4); } // a fast mouse moves many times per frame
             if HOT.replace(h) != h {
                 HOT_TASKVIEW.store(h == TASKVIEW, Relaxed);
                 tray::hover::leave(hwnd);

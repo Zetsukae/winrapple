@@ -35,6 +35,10 @@ fn dock_picture() {
         BTNS.set(btns);
         if let Some(k) = std::env::var("DOCK_HOT").ok().and_then(|v| v.parse().ok()) {
             HOT.set(k);
+            // DOCK_ZOOM: the growth in percent
+            if let Some(v) = std::env::var("DOCK_ZOOM").ok().and_then(|v| v.parse().ok()) { crate::opt_vals()[Opt::DockZoom as usize].store(v, Relaxed); }
+            // DOCK_X: the pointer, in tenths of a cell from the first app
+            if let Some(x) = std::env::var("DOCK_X").ok().and_then(|v| v.parse::<i32>().ok()) { pointed(null_mut(), apps_x0() + x * cell() / 10, true); }
         }
         if std::env::var_os("DOCK_MUSIC").is_some() { music_show(Playing::On); }
         let (w, h) = (fitted_w(4000), bar_height());
@@ -78,9 +82,21 @@ fn dock_picture() {
             }
             let _frame = liquid::frame(dc, bits, w, h);
             SetBkMode(dc, TRANSPARENT as i32);
-            paint(dc, RECT { left: 0, top: 0, right: w, bottom: h }, bar_fonts());
+            paint(null_mut(), dc, RECT { left: 0, top: 0, right: w, bottom: h }, bar_fonts());
             windows_sys::Win32::Graphics::Gdi::GdiFlush();
             std::thread::sleep(std::time::Duration::from_millis(45));
+        }
+        // the icons that stand above it
+        let top = sc(60);
+        let (dock, h) = (px.to_vec(), h + top);
+        let mut px: Vec<u32> = (0..w * h).map(|i| if i / w >= top { dock[(i - top * w) as usize] } else { wall(i % w, i / w - top).iter().fold(0xFF, |a, &c| a << 8 | c as u32) }).collect();
+        let (lw, lx, ly, over) = super::zoom::tests::LAST.take();
+        for (i, &p) in over.iter().enumerate() {
+            let (x, y) = (i as i32 % lw + lx, i as i32 / lw + ly + top);
+            if (0..w).contains(&x) && (0..h).contains(&y) {
+                let to = &mut px[(y * w + x) as usize];
+                *to = [16, 8, 0].iter().fold(0xFF, |a, k| a << 8 | ((p >> k & 255) + (*to >> k & 255) * (255 - (p >> 24)) / 255).min(255));
+            }
         }
         let mut file = b"BM".to_vec();
         for v in [54 + w * h * 4, 0, 54, 40, w, -h, 32 << 16 | 1, 0, 0, 0, 0, 0, 0] { file.extend(v.to_le_bytes()); }

@@ -21,6 +21,7 @@ pub(super) unsafe fn position_rows() -> Vec<Row> {
         (3, t!("Шире", "Wide", ar: "واسع", ja: "広い", pt: "Largo", zh: "宽", es: "Amplio", de: "Weit", fr: "Large", tr: "Geniş", tw: "寬", ko: "넓게", uk: "Ширше", pl: "Szeroko")),
         (4, t!("Очень широко", "Very wide", ar: "واسع جدًا", ja: "とても広い", pt: "Muito largo", zh: "很宽", es: "Muy amplio", de: "Sehr weit", fr: "Très large", tr: "Çok geniş", tw: "很寬", ko: "아주 넓게", uk: "Дуже широко", pl: "Bardzo szeroko")),
     ].into_iter().map(|(v, n)| (v, n.to_string())).collect();
+    let zoom = [0, 15, 30, 45, 60].map(|v| (v, if v == 0 { t!("Выключено", "Off", ar: "إيقاف", ja: "オフ", pt: "Desligado", zh: "关", cs: "Vypnuto", es: "Apagado", fr: "Désactivé", tr: "Kapalı", tw: "關閉", ko: "끄기", de: "Aus", uk: "Вимкнено", pl: "Wył.").to_string() } else { format!("{v} %") }));
     let mut rows = vec![
         head(t!("Положение", "Position", ar: "الموضع", ja: "位置", pt: "Posição", zh: "位置", es: "Posición", tr: "Konum", tw: "位置", ko: "위치", uk: "Положення", fr: "Position", de: "Position", tr: "Konum", pl: "Położenie")),
         Row::new(String::new(), Kind::PosPicker, move |k| {
@@ -91,6 +92,7 @@ pub(super) unsafe fn position_rows() -> Vec<Row> {
             second::invalidate();
             relook(false);
         }),
+        choice(t!("Увеличение значков", "Magnification", ar: "التكبير", ja: "拡大", pt: "Ampliação", zh: "放大", cs: "Zvětšení", es: "Aumento", de: "Vergrößerung", fr: "Agrandissement", tr: "Büyütme", tw: "放大", ko: "확대", uk: "Збільшення значків", pl: "Powiększenie"), &zoom, crate::mac::zoom_percent(), |v| { crate::set_opt(Opt::DockZoom, match v { 0 => 1, crate::mac::ZOOM => 0, v => v }); crate::refresh_buttons(); }).hint(t!("под указателем", "under the pointer", ar: "تحت المؤشر", ja: "ポインターの下", pt: "sob o ponteiro", zh: "指针下", cs: "pod ukazatelem", es: "bajo el puntero", de: "unter dem Zeiger", fr: "sous le pointeur", tr: "imlecin altında", tw: "指標下", ko: "포인터 아래", uk: "під вказівником", pl: "pod wskaźnikiem")),
         toggle(t!("Коррекция контраста значков", "Icon contrast correction", ar: "تصحيح تباين الأيقونات", ja: "アイコンのコントラスト補正", pt: "Correção de contraste dos ícones", zh: "图标对比度校正", es: "Corrección de contraste de iconos", de: "Kontrastkorrektur für Symbole", fr: "Correction du contraste des icônes", tr: "Simge kontrast düzeltmesi", tw: "圖示對比度校正", ko: "아이콘 대비 보정", uk: "Корекція контрасту значків", pl: "Korekcja kontrastu ikon"), crate::opt(Opt::NoIconContrast) == 0, || {
             flip(Opt::NoIconContrast);
             second::invalidate();
