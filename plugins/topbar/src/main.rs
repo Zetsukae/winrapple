@@ -95,6 +95,7 @@ mod geometry;
 mod options;
 mod popups;
 mod outside_click;
+mod spaces; // virtual desktops of our own, without Explorer
 mod switcher;
 mod switcher_hover; // when an Alt+Tab hover may take the selection
 mod taskbar;

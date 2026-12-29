@@ -41,6 +41,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/draw/mac/cal.rs` | the calendar of the Apple look: round days, a group for the reminders, notifications as cards. |
 | `fly/screens.rs` | Win+P in the Apple look: which screens are used. |
 | `fly/layouts.rs`, `snap/zone.rs` | Win+Z in the Apple look: the panel with the layouts (geometry tested), and the window put into the part that was picked. |
+| `spaces.rs`, `switcher/desks.rs` | Virtual desktops of our own in the Apple look without Explorer: windows of the other desktops are hidden and carry their desktop as a window property, so the next start or `--restore` finds them all (tested on a Windows desktop of its own). The row above the Win+Tab grid, with dragging; while Explorer runs it shows Windows' desktops. |
 | `fly/cast.rs` | Win+K in the Apple look: the screens in use, the way to Win+P's modes, and whether a wireless screen can be reached. |
 | `mac/round_panel.rs` | Round corners and a rim for the panels without glass (clipboard, emoji). |
 | `fly/draw.rs` | drawing the flyouts. |

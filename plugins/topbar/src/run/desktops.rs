@@ -3,6 +3,7 @@
 use super::*;
 
 fn desktops() -> Option<(usize, usize)> {
+    if spaces::ours() { return Some(spaces::at()); }
     use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
     let key = wide(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops");
     let get = |name: &str| -> Option<Vec<u8>> {
@@ -55,19 +56,28 @@ pub(crate) unsafe fn desktops_menu(x: i32) {
     if count > 1 {
         items.push(fly::MItem::new(t!("Закрыть этот рабочий стол", "Close this desktop", ar: "إغلاق سطح المكتب هذا", ja: "このデスクトップを閉じる", pt: "Fechar esta área de trabalho", zh: "关闭此桌面", es: "Cerrar este escritorio", de: "Diesen Desktop schließen", fr: "Fermer ce bureau", tr: "Bu masaüstünü kapat", tw: "關閉此桌面", ko: "이 데스크톱 닫기", uk: "Закрити цей робочий стіл", pl: "Zamknij ten pulpit")).hint("Ctrl+Win+F4"));
     }
-    items.push(fly::MItem::new(t!("Представление задач", "Task View", ar: "عرض المهام", ja: "タスク ビュー", pt: "Visão de Tarefas", zh: "任务视图", es: "Vista de tareas", de: "Aktive Anwendungen", fr: "Affichage des tâches", tr: "Görev Görünümü", tw: "工作檢視", ko: "작업 보기", uk: "Подання завдань", pl: "Widok zadań")).hint("Win+Tab").sep());
+    if !spaces::ours() { items.push(fly::MItem::new(t!("Представление задач", "Task View", ar: "عرض المهام", ja: "タスク ビュー", pt: "Visão de Tarefas", zh: "任务视图", es: "Vista de tareas", de: "Aktive Anwendungen", fr: "Affichage des tâches", tr: "Görev Görünümü", tw: "工作檢視", ko: "작업 보기", uk: "Подання завдань", pl: "Widok zadań")).hint(if mac() { "" } else { "Win+Tab" }).sep()); }
     let title = t!("Рабочие столы", "Desktops", ar: "أسطح المكتب", ja: "デスクトップ", pt: "Áreas de trabalho", zh: "桌面", es: "Escritorios", de: "Desktops", fr: "Bureaux", tr: "Masaüstleri", tw: "桌面", ko: "데스크톱", uk: "Робочі столи", pl: "Pulpity");
     let sub = t!("Колесо мыши на кнопке тоже переключает", "The mouse wheel on the button switches too", ar: "عجلة الماوس على الزر تبدّل أيضًا", ja: "ボタン上のホイールでも切り替え", pt: "A roda do mouse no botão também alterna", zh: "在按钮上滚动滚轮也可切换", es: "La rueda del ratón en el botón también cambia", de: "Auch per Mausrad auf der Schaltfläche wechseln", fr: "La molette sur le bouton change aussi de bureau", tr: "Düğme üzerinde fare tekerleği de geçiş yapar", tw: "在按鈕上捲動滾輪也可切換", ko: "버튼 위에서 마우스 휠로도 전환", uk: "Коліщатко миші на кнопці також перемикає", pl: "Kółko myszy na przycisku też przełącza");
     fly::menu(x, Some((null_mut(), "\u{E7C4}", title.to_string(), sub.to_string())), items, move |i| match i {
         i if i < count => step_desktops(i as isize - cur as isize),
+        i if spaces::ours() => if i == count { spaces::go(spaces::add()) } else { spaces::close(cur) },
         i if i == count => keys(&[VK_CONTROL, VK_LWIN, b'D' as u16]),
         i if i == count + 1 && count > 1 => keys(&[VK_CONTROL, VK_LWIN, VK_F4]),
-        _ => keys(&[VK_LWIN, VK_TAB]),
+        _ => { // Windows' own, also in the Apple look: the tag keeps our hook from taking it for a touchpad swipe
+            let seq = [(VK_LWIN, 0), (VK_TAB, 0), (VK_TAB, KEYEVENTF_KEYUP), (VK_LWIN, KEYEVENTF_KEYUP)].map(|(vk, up)| key_input(vk, up, PROBE_TAG));
+            SendInput(seq.len() as u32, seq.as_ptr(), size_of::<INPUT>() as i32);
+        }
     });
 }
 
-/// Moves `by` virtual desktops to the right (left when negative) with Ctrl+Win+arrow, which needs Explorer.
+/// Moves `by` virtual desktops to the right (left when negative) with Ctrl+Win+arrow, which needs Explorer; without it
+/// through ours.
 pub(crate) unsafe fn step_desktops(by: isize) {
+    if spaces::ours() {
+        let (cur, n) = spaces::at();
+        return spaces::go(cur.saturating_add_signed(by).min(n - 1));
+    }
     for _ in 0..by.unsigned_abs() {
         keys(&[VK_CONTROL, VK_LWIN, if by > 0 { VK_RIGHT } else { VK_LEFT }]);
     }

@@ -3,6 +3,7 @@
 
 use super::*;
 
+pub(super) mod desks; // the virtual desktops above the cards (Win+Tab)
 mod navigation;
 pub(super) mod recent;
 mod load; // the cards' icons and previews, one at a time
@@ -71,7 +72,7 @@ pub(super) unsafe fn alt_tab(back: bool, by_row: bool) {
             }
         }
         let n = v.len();
-        if n == 0 {
+        if n == 0 && !desks::shown() {
             if GetAsyncKeyState(VK_MENU as i32) < 0 {
                 keys(&[0xE8]); // the hook ate the Tab: a lone Alt release would open the active app's menu bar
             }
@@ -81,7 +82,7 @@ pub(super) unsafe fn alt_tab(back: bool, by_row: bool) {
         // windows that made the grid, then move overlays behind normal windows (#549).
         let with_topmost: Vec<_> = v.iter().map(|&w| (w, GetWindowLongW(w, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0)).collect();
         v = recent::order(&with_topmost, front);
-        SW.set((v, if n == 1 { 0 } else if back { n - 1 } else { 1 }));
+        SW.set((v, if n < 2 { 0 } else if back { n - 1 } else { 1 }));
         SW_MON.set(mon);
         // a game in mouse-look clips the pointer to a pixel at its center and re-clips it while it keeps the focus, so the
         // pointer snaps back the moment it leaves the cards. Take the focus (as the system switcher does) so the game lets
@@ -117,9 +118,13 @@ pub(super) unsafe fn sw_layout(sw: HWND) {
     let pad = sc(thumbs::GAP) + sc(4);
     let wins = SW.with_borrow(|(v, _)| v.clone());
     let k = if opt(Opt::BigAltTab) != 0 { 5 } else { 3 }; // halves: bigger than the hover previews (#190)
-    let (mut rects, tw, th) = thumbs::grid(wins.len(), scr * 9 / 10 - 2 * pad, sch * 8 / 10 - 2 * pad, sc(thumbs::CARD_W * k / 2), sc(thumbs::CARD_H * k / 2), sc(thumbs::GAP));
-    rects.iter_mut().for_each(|r| *r = RECT { left: r.left + pad, top: r.top + pad, right: r.right + pad, bottom: r.bottom + pad });
-    let (w, h) = (tw + 2 * pad, th + 2 * pad);
+    let (mut rects, tw, th) = thumbs::grid(wins.len(), scr * 9 / 10 - 2 * pad, sch * 8 / 10 - 2 * pad - desks::height(), sc(thumbs::CARD_W * k / 2), sc(thumbs::CARD_H * k / 2), sc(thumbs::GAP));
+    let row = desks::lay(sw, scr * 9 / 10 - 2 * pad);
+    let (x, y) = (pad + (row - tw).max(0) / 2, pad + desks::height());
+    rects.iter_mut().for_each(|r| *r = RECT { left: r.left + x, top: r.top + y, right: r.right + x, bottom: r.bottom + y });
+    // no window at all: room for the line that says so
+    let (w, h) = (if rects.is_empty() { tw.max(row).max(sc(300)) } else { tw.max(row) } + 2 * pad, if rects.is_empty() { sc(72) } else { th } + y + pad);
+    desks::put((w - row) / 2, pad);
     SW_CARDS.with_borrow_mut(|(_, ids)| thumbs::unregister(sw, ids));
     SetWindowRgn(sw, CreateRoundRectRgn(0, 0, w + 1, h + 1, rr(18), rr(18)), 1);
     SetWindowPos(sw, HWND_TOPMOST, mon.left + (scr - w) / 2, mon.top + (sch - h) / 2, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -144,10 +149,10 @@ pub(super) unsafe fn sw_remove_window(w: HWND) {
         *i = (*i - usize::from(index < *i)).min(v.len().saturating_sub(1));
         Some(v.is_empty())
     });
-    if empty == Some(true) {
+    if empty == Some(true) && !desks::shown() {
         SWITCHING.store(false, Relaxed);
         alt_done(true);
-    } else if empty == Some(false) {
+    } else if empty.is_some() {
         sw_layout(SWWND.get());
         InvalidateRect(SWWND.get(), null(), 0);
     }
@@ -193,6 +198,7 @@ pub(super) unsafe fn toggle_task_grid() {
         alt_done(true);
     } else {
         SWITCHING.store(true, Relaxed);
+        desks::load();
         alt_tab(false, false);
     }
 }
@@ -218,6 +224,7 @@ pub(super) unsafe fn alt_done(cancel: bool) {
     SW_ON_X.set(false);
     SW_CLOSE_PRESS.set(None);
     load::stop();
+    desks::clear();
     SW_CARDS.with_borrow_mut(|(r, ids)| {
         thumbs::unregister(sw, ids);
         r.clear();
@@ -244,11 +251,14 @@ pub(super) unsafe extern "system" fn sw_proc(hwnd: HWND, msg: u32, wp: WPARAM, l
         load::SW_LOAD => load::card(hwnd, wp, lp),
         WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
         WM_ACTIVATE if (wp & 0xffff) == WA_INACTIVE as usize => if SWITCHING.swap(false, Relaxed) && IsWindowVisible(hwnd) != 0 { alt_done(true); },
+        WM_CAPTURECHANGED => desks::let_go(hwnd),
         WM_MOUSEMOVE => {
+            if desks::drag(hwnd, x, y, wp & 1 != 0) { return 0; }
             if SW_PT.get().is_some_and(|p| nudged(p, cursor(), sc(10))) {
                 return 0;
             }
             SW_PT.set(None);
+            desks::moved(hwnd, Some((x, y)));
             let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
             TrackMouseEvent(&mut tme);
             let hit = at();
@@ -266,16 +276,19 @@ pub(super) unsafe extern "system" fn sw_proc(hwnd: HWND, msg: u32, wp: WPARAM, l
         }
         WM_MOUSELEAVE => {
             switcher_hover::left(hwnd);
+            desks::moved(hwnd, None);
             SW_ON_X.set(false);
             if let Some(old) = SW_HOVER.take() { invalidate_sw_cards(hwnd, &[Some(old)]); }
         }
         WM_LBUTTONDOWN => {
             let hit = at().filter(|&k| close_at(k) && close_shown(k));
             SW_CLOSE_PRESS.set(hit.and_then(|k| SW.with_borrow(|(v, _)| v.get(k).copied())));
+            if let Some(k) = at().filter(|_| hit.is_none()) { desks::press(k, x, y); }
         }
         WM_LBUTTONUP => {
             let pressed = SW_CLOSE_PRESS.take();
-            let Some(k) = at() else { return 0 };
+            if desks::drop(hwnd, x, y) { return 0; }
+            let Some(k) = at() else { if pressed.is_none() { desks::click(x, y) } return 0 };
             if let Some(w) = pressed {
                 if close_at(k) && SW.with_borrow(|(v, _)| v.get(k) == Some(&w)) {
                     alt_close(k);

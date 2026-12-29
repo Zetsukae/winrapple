@@ -179,7 +179,9 @@ pub(super) fn matches_bar_toggle(table: &i18n::shortcuts::Table, cur: u32, vk: u
 pub(super) fn panel_key(table: &sc::Table, mods: u32, vk: u32, shell_sees_win: bool, apple: bool) -> bool {
     const WIN_CTRL: u32 = sc::MOD_WIN | sc::MOD_CONTROL;
     let shared = mods == sc::MOD_WIN && matches!(vk, 0x41 | 0x47 | 0x4E | 0x50) && (!shell_sees_win || apple && vk != 0x47);
-    (shared || apple && matches!((mods, vk), (sc::MOD_WIN, 0x4B | 0x5A) | (WIN_CTRL, 0x56)))
+    // the desktops of our own (spaces.rs): Ctrl+Win+Left, Right, D and F4
+    let desktops = apple && !shell_sees_win && mods == WIN_CTRL && matches!(vk, 0x25 | 0x27 | 0x44 | 0x73);
+    (shared || desktops || apple && matches!((mods, vk), (sc::MOD_WIN, 0x4B | 0x5A) | (WIN_CTRL, 0x56)))
         && !sc::ALL.iter().any(|a| a.global() && table[*a as usize].matches(mods, vk))
 }
 

@@ -47,6 +47,7 @@ pub(super) fn run() {
         if winrust_common::launch::args().any(|a| a == "--restore") {
             init_dpi_awareness(); // monitor, bar and work-area rectangles in real pixels here too
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            spaces::release(); // windows a killed bar left hidden on its other desktops
             touchpad::give_back(); system_theme::restore(); snapview::windows_own::give_back(); // a killed bar left Windows' swipes, tray theme or snapping changed
             barmon::apply();
             restore_taskbar();
@@ -232,6 +233,7 @@ pub(super) fn run() {
         lang::init(hwnd); refresh_lang();
         listen_unlock(hwnd);
         place(hwnd);
+        spaces::release(); // of a bar that was killed
         tiler::load(); refresh(); // the tiler first: before the first look at the windows
         update_remote_fg(GetForegroundWindow());
         quick::refresh();

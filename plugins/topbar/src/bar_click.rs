@@ -36,10 +36,10 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
             }
         }
         // virtual desktops (#83). Task View lives in explorer's shell: without it Win+Tab does nothing (#120), so the button
-        // opens our window grid instead (the Alt+Tab one: click a card, arrows + Enter, Esc or the button again closes)
-        TASKVIEW if left && !find_other("Shell_TrayWnd").is_null() => keys(&[VK_LWIN, VK_TAB]),
+        // opens our window grid instead (the Alt+Tab one: click a card, arrows + Enter, Esc or the button again closes). In the Apple look it is always ours, with the desktops above the windows.
+        TASKVIEW if left && !mac() && !find_other("Shell_TrayWnd").is_null() => keys(&[VK_LWIN, VK_TAB]),
         // right click: the virtual desktops (#367). Windows' own shortcuts for them need Explorer, like Win+Tab above
-        TASKVIEW if !left && !mid && !find_other("Shell_TrayWnd").is_null() => desktops_menu(tip_cx(&bar_layout(BAR.load(Relaxed) as HWND), TASKVIEW)),
+        TASKVIEW if !left && !mid && (spaces::ours() || !find_other("Shell_TrayWnd").is_null()) => desktops_menu(tip_cx(&bar_layout(BAR.load(Relaxed) as HWND), TASKVIEW)),
         TASKVIEW if left => toggle_task_grid(),
         // left: the language picker; right: straight to the next one (Win+Space is taken by the bar when there is more
         // than one input method, and is gone under rs-shell)
@@ -154,7 +154,9 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
                             // the hidden instance and shows nothing.
                             let hidden = hidden_window_of(&target);
                             let tray = app_has_tray_icon(&target, 0);
-                            if hidden_pin_action(hidden.is_some(), tray, hidden.is_some_and(|(_, tray_main)| tray_main)) == PinAction::ShowHidden {
+                            if hidden.is_some_and(|(w, _)| spaces::visit(w)) {
+                                // it waits on another desktop, which is shown now
+                            } else if hidden_pin_action(hidden.is_some(), tray, hidden.is_some_and(|(_, tray_main)| tray_main)) == PinAction::ShowHidden {
                                 if let Some((w, _)) = hidden {
                                     let cmd = if IsIconic(w) != 0 { SW_RESTORE } else { SW_SHOW };
                                     ShowWindowAsync(w, cmd); // never wait for a busy app on the bar's thread

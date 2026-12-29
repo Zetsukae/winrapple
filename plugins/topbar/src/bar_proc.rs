@@ -147,6 +147,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             0x50 => fly::project(),
             0x4B => { fly::toggle(fly::Kind::Cast); dim::wake(hwnd); }
             0x5A => { fly::toggle(fly::Kind::Layouts); dim::wake(hwnd); }
+            0x25 | 0x27 => run::step_desktops(wp as isize - 0x26), // Ctrl+Win+Left / Right
+            0x44 => spaces::go(spaces::add()),
+            0x73 => spaces::close(spaces::at().0),
             0x56 => { fly::toggle(fly::Kind::Mixer); dim::wake(hwnd); }
             _ => {}
         },
@@ -248,8 +251,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         }
         WM_WTSSESSION_CHANGE => session_changed(hwnd, wp as u32),
         0x0218 if on_power_broadcast(hwnd, wp) => return 1, // WM_POWERBROADCAST
+        0x0011 => { spaces::release(); return 1; } // WM_QUERYENDSESSION: a program must be able to show what is not saved
         WM_DESTROY => {
-            snapview::stop(); snapview::windows_own::give_back();
+            spaces::release(); snapview::stop(); snapview::windows_own::give_back();
             tiler::close(); always_on_top::cleanup(); dim::shutdown(hwnd); outside_click::shutdown(); // the tiled windows go back where they were
             liquid::stop(); shelf::release(); mac::release_unused();
             lang::stop(); desk_icons::reset(); popups::stop_desktop_watch();

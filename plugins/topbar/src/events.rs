@@ -119,6 +119,7 @@ pub(super) unsafe extern "system" fn win_event(_: windows_sys::Win32::UI::Access
             GetWindowThreadProcessId(w, &mut pid);
             if w == GetForegroundWindow() {
                 switcher::recent::foreground(w);
+                spaces::foreground(w);
                 tray_foreground_changed(w, pid);
                 update_remote_fg(w);
                 drop_target::note_window(w, true); // the activation history a drag's bring picks from

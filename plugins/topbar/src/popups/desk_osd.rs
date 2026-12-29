@@ -132,6 +132,21 @@ fn read_desktop_name(guid: &[u8; 16]) -> Option<String> {
     resolve_desktop_name(custom.as_deref(), index)
 }
 
+/// Which virtual desktop is shown, and the names of all of them. Windows writes no list while there was only ever one.
+pub(crate) fn desktop_list() -> (usize, Vec<String>) {
+    let ids = reg_binary(VD_KEY, "VirtualDesktopIDs").unwrap_or_default();
+    let cur = read_current_guid(session_vd_key().as_deref(), false).and_then(|g| crate::run::index_in(&ids, &g)).map_or(0, |(i, _)| i);
+    let names: Vec<String> = ids.as_chunks::<16>().0.iter().enumerate()
+        .filter_map(|(i, g)| resolve_desktop_name(read_custom_name(g).as_deref(), Some(i))).collect();
+    (cur, if names.is_empty() { vec![crate::run::default_desktop_name(0)] } else { names })
+}
+
+/// Names the desktop that is shown now, as after a switch by Windows.
+pub(crate) unsafe fn say_desktop(name: String) {
+    if let Ok(mut slot) = PENDING_NAME.lock() { *slot = Some(name); }
+    PostMessageW(BAR.load(Relaxed) as HWND, DESKTOP_CHANGED, 0, 0);
+}
+
 unsafe fn open_notify_key(path: &str) -> HKEY {
     let mut h = null_mut();
     let w = wide(path);

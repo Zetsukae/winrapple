@@ -549,6 +549,12 @@ fn panel_keys_include_game_bar_and_yield_to_explorer_and_remaps() {
         assert!(!panel_key(&table, mods, key, false, false), "else Windows' own");
         assert!(!panel_key(&table, mods | sc::MOD_SHIFT, key, true, true));
     }
+    for key in [0x25, 0x27, 0x44, 0x73] {
+        let mods = sc::MOD_WIN | sc::MOD_CONTROL;
+        assert!(panel_key(&table, mods, key, false, true), "our own desktops");
+        assert!(!panel_key(&table, mods, key, true, true), "Windows' own while Explorer runs");
+        assert!(!panel_key(&table, mods, key, false, false) && !panel_key(&table, sc::MOD_WIN, key, false, true));
+    }
     table[Action::BarClip as usize] = Shortcut::new(sc::MOD_WIN, 0x41);
     assert!(!panel_key(&table, sc::MOD_WIN, 0x41, false, false));
     table[Action::BarEmoji as usize] = Shortcut::new(sc::MOD_WIN, 0x47);

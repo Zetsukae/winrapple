@@ -63,7 +63,7 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
         if k.flags & LLKHF_INJECTED != 0 {
             static SWALLOWED: AtomicU32 = AtomicU32::new(0);
             static MASK_WIN: AtomicBool = AtomicBool::new(false);
-            let g = match_touchpad_gesture(k.vkCode, held_mods(k), REMOTE_FG.load(Relaxed), EXPLORER_UP.load(Relaxed), k.dwExtraInfo == PROBE_TAG);
+            let g = match_touchpad_gesture(k.vkCode, held_mods(k), REMOTE_FG.load(Relaxed), EXPLORER_UP.load(Relaxed) && !mac(), k.dwExtraInfo == PROBE_TAG);
             match step_injected_gesture(&SWALLOWED, &MASK_WIN, k.vkCode, down0, g) {
                 InjectedAction::Trigger(g) => { dispatch_touchpad_gesture(g); return 1; }
                 InjectedAction::Swallow => return 1,

@@ -20,6 +20,9 @@ pub(crate) unsafe fn alt_tab_windows() -> Vec<HWND> {
     v
 }
 
+/// Whether Alt+Tab lists this window on this desktop.
+pub(crate) unsafe fn listed(w: HWND) -> bool { on_the_list(w, |_| false) }
+
 /// A cloaked window is not on screen. The shell also cloaks the windows of the other desktops: those count when asked for.
 pub(super) fn out_of_sight(cloaked: u32, elsewhere: impl FnOnce() -> bool) -> bool {
     const DWM_CLOAKED_SHELL: u32 = 2;

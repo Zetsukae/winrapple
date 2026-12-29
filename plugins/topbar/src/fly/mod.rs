@@ -47,6 +47,8 @@ mod wnd_mouse;
 #[cfg(test)]
 mod shot;
 #[cfg(test)]
+pub(crate) use shot::flat;
+#[cfg(test)]
 mod tests;
 use actions::*;
 use actions::launch; // ours, not the bar's of the same name

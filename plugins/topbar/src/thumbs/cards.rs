@@ -9,6 +9,12 @@ pub(crate) unsafe fn paint(host: HWND, wins: &[HWND], rects: &[RECT], ids: &[Opt
     paint_cards(host, wins, rects, ids, sel, hover, &[], None);
 }
 
+/// The grid without glass, for a picture of it.
+#[cfg(test)]
+pub(crate) unsafe fn paint_picture(host: HWND, dc: HDC, r: RECT, wins: &[HWND], rects: &[RECT], sel: usize) {
+    paint_cards_region(host, dc, r, r, false, wins, rects, &[], Some(sel), None, &[], None, |_, _| false);
+}
+
 /// `media` says which cards belong to the playing media session and carry the transport strip (#572).
 unsafe fn paint_cards(host: HWND, wins: &[HWND], rects: &[RECT], ids: &[Option<Thumbnail>], sel: Option<usize>, hover: Option<usize>, media: &[bool], media_hot: Option<(usize, u8)>) {
     let mut ps: PAINTSTRUCT = zeroed();
@@ -115,6 +121,7 @@ pub(super) unsafe fn paint_cards_region(
             DeleteObject(fg);
         }
     }
+    if host == SWWND.get() { crate::switcher::desks::paint(mem, r, paint, |r, round| frame.opaque(r, round)); }
     SelectObject(mem, of);
     DeleteObject(f);
     frame.present(dc);

@@ -20,6 +20,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - **Task manager**: plain striped rows, blue only behind what really works.
 - **Calculator**: round keys, orange operators, a large number without a box. The history opens from its menu (Ctrl+H).
 - **Window layouts**: Win+Z shows six ways to share the screen. Click a part and the window goes there; a glass pane shows the place first. On an upright screen the layouts turn with it.
+- **Desktops in Win+Tab**: your desktops stand in a row above the open windows. Click one to go there, drag a window onto one to move it, + makes a new one and × closes one; its windows move next door. Win + the mouse wheel goes through them; Ctrl+Win+Left, Right, D and F4 work too. winrapple has desktops of its own for this. While Windows' own taskbar runs, the row shows Windows' desktops instead, and windows are moved in its Task View.
 - **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
 - **Music**: while something plays, a music icon stands on the dock. Hover or click it for the cover, the title and the controls. Settings, Taskbar, "Buttons & widgets" has a switch for it.
 - **Magnification**: the app icons grow out of the dock under the pointer and their neighbours move aside. The dock keeps its size. Settings, Taskbar, "Position & size" sets how much they grow, or turns it off.

@@ -117,7 +117,7 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
         }
         // the wheel on the Task View button goes through the virtual desktops (#367), with Explorer's own shortcuts
         WM_MOUSEWHEEL => {
-            let desktops = HOT.get() == TASKVIEW && !find_other("Shell_TrayWnd").is_null();
+            let desktops = HOT.get() == TASKVIEW && (spaces::ours() || !find_other("Shell_TrayWnd").is_null());
             // on an app's button it works the app's window (#1927), when chosen; a pin that is not running has none
             let wins = if HOT.get() > 0 && opt(Opt::WheelWindow) != 0 { BTNS.with_borrow(|b| b.get(HOT.get() as usize).map(|b| b.wins.clone())).unwrap_or_default() } else { Vec::new() };
             let mut bar_rect: RECT = zeroed();

@@ -14,7 +14,7 @@ pub(crate) const GAP: i32 = 10;
 const TITLE: i32 = 28;
 const MEDIA_H: i32 = 34; // bottom transport strip for media-playing apps (#572)
 /// The close box glyph: U+E711 (ChromeClose) from the icon font, see `close_glyph`.
-const CLOSE_GLYPH: &str = "\u{E711}";
+pub(crate) const CLOSE_GLYPH: &str = "\u{E711}";
 const PV_MEDIA_REFRESH: u32 = WM_APP + 52; // background SMTC read finished while preview is open
 pub(crate) const CARD_ICON_READY: u32 = WM_APP + 53; // the icon worker finished one (sent to either popup)
 const EXE_CARD_CAP: usize = 128; // more programs than anyone has open; past that they are loaded again
@@ -55,7 +55,7 @@ pub(crate) fn close_rect(r: &RECT) -> RECT {
 }
 
 /// Draws text clipped strictly to `paint` while keeping glyph layout anchored to `r`.
-pub(super) unsafe fn text_clipped(mem: HDC, s: &str, r: RECT, paint: RECT, color: u32, flags: u32) {
+pub(crate) unsafe fn text_clipped(mem: HDC, s: &str, r: RECT, paint: RECT, color: u32, flags: u32) {
     if let Some(clip) = clamp_paint_rect(r, paint) {
         winrust_common::dwrite::draw_text_clipped(mem, s, r, clip, color, flags | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
@@ -65,12 +65,16 @@ pub(super) unsafe fn text_clipped(mem: HDC, s: &str, r: RECT, paint: RECT, color
 /// button in the bar: the UI font does not carry the glyph on every system and then shows a hollow box (#1314).
 /// The caller's font is restored before returning.
 unsafe fn close_glyph(mem: HDC, x: RECT, paint: RECT, color: u32) {
+    icon_glyph(mem, CLOSE_GLYPH, x, paint, color);
+}
+
+pub(crate) unsafe fn icon_glyph(mem: HDC, glyph: &str, x: RECT, paint: RECT, color: u32) {
     if !rects_intersect(x, paint) {
         return;
     }
     let f = CreateFontW(-sc(12), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide(winrust_common::style::icon_face()).as_ptr());
     let old = SelectObject(mem, f);
-    text_clipped(mem, CLOSE_GLYPH, x, paint, color, DT_CENTER);
+    text_clipped(mem, glyph, x, paint, color, DT_CENTER);
     SelectObject(mem, old);
     DeleteObject(f);
 }
@@ -136,10 +140,12 @@ mod preview_wnd;
 pub(crate) mod thumbbar;
 
 pub(crate) use cards::paint;
+#[cfg(test)]
+pub(crate) use cards::paint_picture;
 pub(crate) use dirty::{card_paint_pad, clamp_paint_rect, inflate_rect, invalidate_cards, rects_intersect};
 #[cfg(test)]
 pub(crate) use dirty::dirty_cards_rect;
-pub(crate) use icons::{Thumbnail, clear_exe_cards, next_card, take_exe_icons, unregister};
+pub(crate) use icons::{Thumbnail, carry, clear_exe_cards, lift, next_card, put_down, take_exe_icons, unregister};
 pub(crate) use preview_state::{PVWND, mouse_down};
 pub(crate) use preview_wnd::{hide_preview, preview_of, preview_open_on_bar, preview_open_on_primary, pv_proc, show_preview, show_preview_on, show_preview_pinned};
 

@@ -4,7 +4,7 @@ use super::*;
 pub(super) unsafe fn step(sw: HWND, back: bool, by_row: bool) {
     let (old, new) = SW.with_borrow_mut(|(wins, i)| {
         let old = *i;
-        let n = wins.len();
+        let n = wins.len().max(1); // an empty desktop has none
         *i = if by_row {
             SW_CARDS.with_borrow(|(cards, _)| adjacent(cards, old, back))
         } else if back { (old + n - 1) % n } else { (old + 1) % n };

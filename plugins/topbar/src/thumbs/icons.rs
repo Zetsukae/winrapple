@@ -169,6 +169,25 @@ unsafe fn register_card(host: HWND, w: HWND, r: &RECT) -> Option<Thumbnail> {
     Some(Thumbnail { id, destination })
 }
 
+/// Another preview of `w` above the cards, half as big, for dragging it. None when the window gives none.
+pub(crate) unsafe fn lift(host: HWND, w: HWND, card: &RECT) -> Option<Thumbnail> {
+    let mut t = register_card(host, w, card)?;
+    let (cx, cy) = ((t.destination.right - t.destination.left) / 2, (t.destination.bottom - t.destination.top) / 2);
+    t.destination = RECT { left: 0, top: 0, right: cx, bottom: cy };
+    Some(t)
+}
+
+/// Centers a lifted preview on (x, y).
+pub(crate) unsafe fn carry(t: &Thumbnail, x: i32, y: i32) {
+    let (w, h) = (t.destination.right, t.destination.bottom);
+    let mut p: DWM_THUMBNAIL_PROPERTIES = zeroed();
+    p.dwFlags = DWM_TNP_RECTDESTINATION;
+    p.rcDestination = RECT { left: x - w / 2, top: y - h / 2, right: x - w / 2 + w, bottom: y - h / 2 + h };
+    DwmUpdateThumbnailProperties(t.id, &p);
+}
+
+pub(crate) unsafe fn put_down(t: Thumbnail) { DwmUnregisterThumbnail(t.id); }
+
 /// The next card of `host`: its icon and preview, for a popup that fills one card at a time. None when the popup is no
 /// longer `current` once the icon is there: asking a window for it lets other messages in.
 pub(crate) unsafe fn next_card(host: HWND, w: HWND, r: &RECT, current: impl Fn() -> bool) -> Option<Option<Thumbnail>> {

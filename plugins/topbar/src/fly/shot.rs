@@ -6,7 +6,7 @@ use super::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::PrivateExtractIconsW;
 
 /// A panel without glass, written as a picture with its round corners.
-unsafe fn flat(out: std::ffi::OsString, w: i32, h: i32, draw: impl Fn(HDC, RECT)) {
+pub(crate) unsafe fn flat(out: std::ffi::OsString, w: i32, h: i32, draw: impl Fn(HDC, RECT)) {
     let mut bi: BITMAPINFO = zeroed();
     bi.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..zeroed() };
     let (dc, mut bits) = (CreateCompatibleDC(null_mut()), null_mut());

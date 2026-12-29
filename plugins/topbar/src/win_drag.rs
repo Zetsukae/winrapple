@@ -3,6 +3,7 @@
 //! The `WH_MOUSE_LL` hook lives on a thread of its own and only while Win is down or a window is held: the rest of the time
 //! the mouse does not pass through here at all. The press and its release are taken away, so the program under the pointer
 //! sees no click. The window is moved outside of the hook, always to the newest place of the pointer.
+//! Win + the wheel goes through the desktops, when there are several (spaces).
 //! The bar is told when a window begins to move and when it is let go: it snaps it as one dragged by its title (snap).
 use super::*;
 use std::sync::atomic::{AtomicIsize, AtomicU32};
@@ -16,6 +17,7 @@ const STEP: u32 = WM_APP + 2; // the pointer moved
 const DROP: u32 = WM_APP + 3; // the button came up
 const SWEEP_MS: u32 = 1000;
 const PATIENCE: u8 = 12;
+const WHEEL_MS: u64 = 150; // a wheel that spins freely must not rush through all desktops
 
 static THREAD: AtomicU32 = AtomicU32::new(0);
 static HOLDS: AtomicIsize = AtomicIsize::new(0);
@@ -36,6 +38,7 @@ thread_local! {
     static HELD: Cell<Option<Hold>> = const { Cell::new(None) };
     static TAKEN: Cell<bool> = const { Cell::new(false) }; // a press was taken away: so must be its release
     static AT: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
+    static TURNED: Cell<(i32, u64)> = const { Cell::new((0, 0)) }; // what is left of a notch, and the last switch
     static WAITING: Cell<bool> = const { Cell::new(false) }; // a STEP is on its way
 }
 
@@ -84,6 +87,15 @@ unsafe fn window_at(p: POINT) -> Option<HWND> {
 unsafe fn win_alone_down() -> bool {
     let down = |v: u16| GetAsyncKeyState(v as i32) < 0;
     (down(VK_LWIN) || down(VK_RWIN)) && !down(VK_CONTROL) && !down(VK_MENU) && !down(VK_SHIFT)
+}
+
+/// The wheel turned by `delta`: down is the next desktop (true), up the one before. Fine wheels add up to a notch.
+fn turn(state: &mut (i32, u64), delta: i32, now: u64) -> Option<bool> {
+    state.0 = if state.0.signum() == -delta.signum() { delta } else { state.0 + delta };
+    if state.0.abs() < 120 { return None; }
+    let next = state.0 < 0;
+    state.0 = 0;
+    (now.saturating_sub(state.1) >= WHEEL_MS).then(|| { state.1 = now; next })
 }
 
 /// Whether this window is being moved here now.
@@ -141,6 +153,16 @@ unsafe extern "system" fn hook(n: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     run::win_used(); // letting Win go opens no Start
                     return 1;
                 }
+            }
+            WM_MOUSEWHEEL if spaces::SEVERAL.load(Relaxed) && win_alone_down() => {
+                run::win_used();
+                let mut state = TURNED.get();
+                let delta = ((*(l as *const MSLLHOOKSTRUCT)).mouseData >> 16) as i16 as i32;
+                if let Some(next) = turn(&mut state, delta, now_ms()).filter(|_| HELD.get().is_none()) {
+                    PostMessageW(bar(), WIN_PANEL, if next { VK_RIGHT } else { VK_LEFT } as usize, 0); // as Ctrl+Win+arrow
+                }
+                TURNED.set(state);
+                return 1;
             }
             WM_MOUSEMOVE if HELD.get().is_some() => {
                 AT.set((p.x, p.y));
@@ -302,6 +324,18 @@ mod tests {
         assert!(!started((10, 10), (13, 8), 4) && started((10, 10), (15, 10), 4) && started((10, 10), (10, 4), 4));
     }
 
+    #[test]
+    fn a_notch_of_the_wheel_is_one_desktop() {
+        let mut s = (0, 0);
+        assert_eq!(turn(&mut s, -120, 1000), Some(true)); // down: the next one
+        assert_eq!(turn(&mut s, -120, 1050), None, "too soon");
+        assert_eq!(turn(&mut s, 120, 1200), Some(false));
+        assert_eq!([1400, 1410, 1420, 1430].map(|t| turn(&mut s, -30, t)), [None, None, None, Some(true)]);
+        turn(&mut s, -90, 1800);
+        assert_eq!(turn(&mut s, 30, 1810), None, "turned back: the rest is forgotten");
+        assert_eq!(s.0, 30);
+    }
+
     unsafe fn mouse(msg: u32, p: (i32, i32)) -> LRESULT {
         let mut m: MSLLHOOKSTRUCT = zeroed();
         m.pt = POINT { x: p.0, y: p.1 };
@@ -330,7 +364,7 @@ mod tests {
     }
 
     /// Which window is held is known to the whole program: these tests take turns.
-    fn turn() -> std::sync::MutexGuard<'static, ()> {
+    fn queue() -> std::sync::MutexGuard<'static, ()> {
         static TURN: Mutex<()> = Mutex::new(());
         TURN.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -344,7 +378,7 @@ mod tests {
 
     #[test]
     fn a_held_window_follows_the_pointer_until_the_button_is_let_go() {
-        let _turn = turn();
+        let _turn = queue();
         unsafe {
             let w = held(WS_OVERLAPPEDWINDOW, (300, 250));
             let corner = || (rect(w).left, rect(w).top);
@@ -369,7 +403,7 @@ mod tests {
 
     #[test]
     fn a_window_we_snapped_gets_its_size_back_while_it_is_pulled_away() {
-        let _turn = turn();
+        let _turn = queue();
         unsafe {
             let w = held(WS_OVERLAPPEDWINDOW, (400, 110));
             unsnap::snapped(w, RECT { left: 0, top: 0, right: 300, bottom: 200 });
@@ -401,7 +435,7 @@ mod tests {
 
     #[test]
     fn the_bar_hears_once_of_the_start_and_once_of_the_end() {
-        let _turn = turn();
+        let _turn = queue();
         unsafe {
             FAKE.set(CreateWindowExW(0, wide("STATIC").as_ptr(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), null_mut(), null()));
             let told = || {
@@ -454,7 +488,7 @@ mod tests {
     #[test]
     #[ignore = "shows a maximized window; run it on a desktop of its own"]
     fn a_maximized_window_gets_small_under_the_pointer() {
-        let _turn = turn();
+        let _turn = queue();
         unsafe {
             let w = held(WS_OVERLAPPEDWINDOW | WS_VISIBLE, (300, 250));
             ShowWindow(w, SW_MAXIMIZE);
