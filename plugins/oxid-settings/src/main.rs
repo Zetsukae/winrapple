@@ -101,7 +101,7 @@ impl Glass {
     /// Shows the settings `cfg` on the pages.
     fn read(&mut self, mut cfg: GlassCfg) {
         // sizes never set apart yet: shown as the nearest of the ones offered to what the dock has now
-        let old = 22.0 + 16.0 * st::icon_size() as f32 / 100.0;
+        let old = 29.0 + 16.0 * st::icon_size() as f32 / 100.0;
         let height = st::dock_sizes(cfg.icon, cfg.dock, old).1;
         self.icon = st::nearest_size(&st::DOCK_ICONS, if cfg.icon > 0 { cfg.icon as f32 } else { old });
         cfg.dock = st::DOCK_HEIGHTS[st::nearest_size(&st::DOCK_HEIGHTS, height)];

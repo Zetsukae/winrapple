@@ -67,6 +67,11 @@ pub(super) fn with_kv_line(text: &str, key: &str, val: &str) -> String {
     res
 }
 
+/// The dock of the Apple style is the one shown.
+fn apple_dock() -> bool {
+    st::style() == st::Style::Mac
+}
+
 fn open_notepad(name: &str, template: &str) {
     let Some(dir) = appdata_dir() else { return };
     let path = dir.join(name);
@@ -84,7 +89,8 @@ pub(crate) fn extra_flag_state(id: u8) -> Option<bool> {
         64 => st::floating(),
         65 => winrust_common::settings::native(),
         66 => winrust_common::desktop::primary_only(),
-        67 => read_opt("topbar-no-power.txt") == 0,
+        // the Apple dock comes without them: there a second file says they were asked for (topbar's power_shown)
+        67 => read_opt("topbar-no-power.txt") == 0 && (!apple_dock() || read_opt("topbar-no-power.shown") != 0),
         68 => read_opt("topbar-primary-only.txt") == 0,
         69 => read_opt("topbar-stick.txt") != 0,
         _ => return None,
@@ -100,7 +106,11 @@ pub(crate) fn extra_toggle_flag(id: u8) {
         64 => st::set_floating(!st::floating()),
         65 => winrust_common::settings::set_native(!winrust_common::settings::native()),
         66 => winrust_common::desktop::set_primary_only(!winrust_common::desktop::primary_only()),
-        67 => write_opt("topbar-no-power.txt", (read_opt("topbar-no-power.txt") == 0) as u32, 0),
+        67 => {
+            let on = !(read_opt("topbar-no-power.txt") == 0 && (!apple_dock() || read_opt("topbar-no-power.shown") != 0));
+            write_opt("topbar-no-power.txt", !on as u32, 0);
+            write_opt("topbar-no-power.shown", on as u32, 0);
+        }
         68 => write_opt("topbar-primary-only.txt", (read_opt("topbar-primary-only.txt") == 0) as u32, 0),
         69 => write_opt("topbar-stick.txt", (read_opt("topbar-stick.txt") == 0) as u32, 0),
         _ => return,
@@ -200,7 +210,7 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
                     "topbar-shot-color-rgb.txt", "topbar-shot-hint.txt", "topbar-shot-format.txt", "topbar-shot-quality.txt",
                     "topbar-prtsc-region.txt", "topbar-shot-no-clipboard.txt", "topbar-shot-no-file.txt", "bar-clock.txt",
                     "topbar-barmenu.txt", "topbar-preview-glass.txt", "topbar-dim-idle.txt", "topbar-dim-strength.txt",
-                    "topbar-dim-delay.txt", "topbar-no-power.txt", "topbar-primary-only.txt", "topbar-stick.txt",
+                    "topbar-dim-delay.txt", "topbar-no-power.txt", "topbar-no-power.shown", "topbar-primary-only.txt", "topbar-stick.txt",
                     "topbar-second-no-widgets.txt", "topbar-island-all-screens.txt", "topbar-alttab-pointer.txt",
                     "topbar-record-mic.txt", "topbar-start-program.txt", "topbar-flat.txt", "topbar-hide-start-power.txt", "topbar-start-icon.txt",
                     "topbar-island-no-open.txt", BAR_MONITOR_FILE, "topbar-no-toasts.txt", "topbar-notify-side.txt",

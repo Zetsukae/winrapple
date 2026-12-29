@@ -7,6 +7,8 @@ mod input;
 mod lang;
 mod layout;
 mod paint;
+#[cfg(test)]
+mod shot;
 mod state;
 mod wintools_panel;
 mod wintools_state;

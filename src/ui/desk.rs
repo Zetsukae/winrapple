@@ -1,10 +1,10 @@
 //! The page: a small Windows desktop. Every component is a window on it (topbar is the taskbar): a click swaps the grey
 use super::*;
 
-pub(crate) const LIT: u32 = rgb(255, 150, 125); // the accent as text on a dark ground
-pub(crate) const SOFT: u32 = rgb(222, 232, 242); // small text on the desktop and the footer
-pub(crate) const INK: u32 = rgb(52, 59, 66); // text on a grey, not chosen part
-pub(crate) const GREY: u32 = rgb(154, 163, 173);
+pub(crate) const LIT: u32 = rgb(100, 178, 255); // the accent as text on a dark ground
+pub(crate) const SOFT: u32 = rgb(200, 200, 206); // small text on the desktop and the footer
+pub(crate) const INK: u32 = rgb(166, 166, 172); // text on a grey, not chosen part
+pub(crate) const GREY: u32 = rgb(112, 112, 118);
 
 /// How a component looks now.
 pub(crate) struct Look {
@@ -84,7 +84,7 @@ pub(crate) fn part_box(name: &str) -> Box4 {
 pub(super) fn gear_box(name: &str) -> Box4 {
     match place(name) {
         Some(b) => [b[2] - 49.0, b[1], b[2] - 27.0, b[1] + 25.0],
-        None => [DESK_W - 44.0, BAR_T + 8.0, DESK_W - 14.0, DESK_H - 8.0],
+        None => [DESK_W - 52.0, BAR_T + 5.0, DESK_W - 22.0, DESK_H - 11.0],
     }
 }
 
@@ -126,7 +126,7 @@ pub(super) fn secondary() -> Option<(usize, &'static str)> {
 
 pub(super) unsafe fn paint(ui: &Ui, hover: Option<usize>) {
     let s = State::read();
-    ui.gradient([0.0, 0.0, DESK_W, DESK_H], rgb(15, 42, 71), rgb(40, 112, 160));
+    ui.gradient([0.0, 0.0, DESK_W, DESK_H], BG, BG);
     for i in rows().filter(|&i| place(PLUGINS[i].name).is_some()) {
         window(ui, i, &s.look(i), hover == Some(ID_CHECK + i));
         if PLUGINS[i].name == "wintools" && s.page == 0 && !s.upd {
@@ -134,8 +134,8 @@ pub(super) unsafe fn paint(ui: &Ui, hover: Option<usize>) {
         }
         if PLUGINS[i].settings && s.page == 0 && !s.upd {
             let fg = match (s.look(i).on, hover == Some(ID_GEAR + i)) {
-                (true, false) => ON_ACCENT,
-                (false, true) => ACCENT,
+                (true, false) => SOFT,
+                (_, true) => ON_ACCENT,
                 _ => INK,
             };
             ui.text_in("\u{E713}", gear_box(PLUGINS[i].name), 12.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, winrust_common::style::icon_face());
@@ -165,33 +165,34 @@ pub(crate) unsafe fn window(ui: &Ui, i: usize, l: &Look, hot: bool) {
     let b = part_box(p.name);
     let grow = |d: f32| [b[0] - d, b[1] - d, b[2] + d, b[3] + d];
     let bad = l.word.is_some_and(|w| w.1);
-    ui.shape([b[0] - 1.0, b[1] + 3.0, b[2] + 1.0, b[3] + 5.0], 8.0, argb(0, 70));
+    ui.shape([b[0] - 1.0, b[1] + 3.0, b[2] + 1.0, b[3] + 5.0], 12.0, argb(0, 40));
     if l.now {
-        ui.shape(grow(3.0), 9.0, argb(rgb(255, 255, 255), 90 + (165.0 * pulse()) as u8));
+        ui.shape(grow(3.0), 13.0, argb(rgb(255, 255, 255), 90 + (165.0 * pulse()) as u8));
     } else if bad {
-        ui.shape(grow(3.0), 9.0, argb(rgb(255, 138, 128), 255));
+        ui.shape(grow(3.0), 13.0, argb(rgb(255, 138, 128), 255));
     } else if hot {
-        ui.shape(grow(2.0), 8.0, argb(rgb(255, 255, 255), 200));
+        ui.shape(grow(2.0), 12.0, argb(rgb(255, 255, 255), 90));
     }
-    let (body, cap, fg) = if l.on { (rgb(28, 31, 34), ACCENT, ON_ACCENT) } else { (rgb(233, 236, 239), rgb(211, 216, 221), INK) };
+    let (body, fg) = if l.on { (rgb(62, 62, 66), ON_ACCENT) } else { (rgb(42, 42, 45), INK) };
     // the caption: one line, or two when the name is long
     let name = p.title.get();
     let cap_r = b[2] - if p.settings { 49.0 } else { 25.0 };
     let cap_h = if ui.width(name, 12.0, 600) > cap_r - b[0] - 9.0 { 38.0 } else { 25.0 };
-    ui.shape([b[0], b[1] + 10.0, b[2], b[3]], 7.0, argb(body, 255));
-    ui.shape([b[0], b[1], b[2], b[1] + cap_h], 7.0, argb(cap, 255));
-    ui.shape([b[0], b[1] + 10.0, b[2], b[1] + cap_h], 0.0, argb(cap, 255)); // square lower corners
+    ui.shape(b, 11.0, argb(body, 255));
+    if l.on {
+        ui.shape([b[2] - 24.0, b[1] + 4.5, b[2] - 8.0, b[1] + 20.5], 8.0, argb(ACCENT, 255)); // the tick stands in a blue circle
+    }
     let one_line = if cap_h > 30.0 { DT_WORDBREAK | DT_EDITCONTROL } else { DT_SINGLELINE | DT_VCENTER };
     let top = if cap_h > 30.0 { 3.0 } else { 0.0 };
     ui.text(name, [b[0] + 9.0, b[1] + top, cap_r, b[1] + cap_h], 12.0, 600, fg, DT_LEFT | DT_END_ELLIPSIS | one_line);
-    ui.text_in(mark(l), [b[2] - 25.0, b[1], b[2] - 7.0, b[1] + 25.0], 11.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, winrust_common::style::icon_face());
+    ui.text_in(mark(l), [b[2] - 25.0, b[1], b[2] - 7.0, b[1] + 25.0], if l.on { 9.0 } else { 11.0 }, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, winrust_common::style::icon_face());
     let foot = if p.name == "wintools" && PAGE.get() == 0 && !UPD_ONLY.get() { 46.0 } else if l.word.is_some() { 22.0 } else { 8.0 };
     art(ui, p, [b[0] + 8.0, b[1] + cap_h + 6.0, b[2] - 8.0, b[3] - foot], l.on);
     if let Some((word, bad)) = l.word {
         ui.text(word, [b[0] + 6.0, b[3] - 21.0, b[2] - 6.0, b[3] - 4.0], 11.0, 600, word_color(l.on, bad), DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
     if l.faded {
-        ui.shape(b, 7.0, argb(rgb(22, 62, 98), 170));
+        ui.shape(b, 11.0, argb(BG, 170));
     }
 }
 
@@ -203,7 +204,7 @@ pub(crate) fn word_color(on: bool, bad: bool) -> u32 {
     match (on, bad) {
         (true, true) => rgb(255, 138, 128),
         (true, false) => LIT,
-        (false, true) => rgb(176, 28, 20),
+        (false, true) => rgb(255, 138, 128),
         (false, false) => INK,
     }
 }
@@ -211,27 +212,29 @@ pub(crate) fn word_color(on: bool, bad: bool) -> u32 {
 pub(crate) unsafe fn taskbar(ui: &Ui, i: usize, s: &State, hover: Option<usize>) {
     let (l, b, icons) = (s.look(i), part_box("topbar"), winrust_common::style::icon_face());
     let hot = hover == Some(ID_CHECK + i);
-    let (bg, fg) = if l.on { (rgb(21, 24, 27), LIT) } else { (rgb(227, 232, 238), INK) };
-    ui.shape(b, 0.0, argb(if hot { lerp(bg, GREY, 0.25) } else { bg }, 255));
+    let (bg, fg) = if l.on { (rgb(62, 62, 66), ON_ACCENT) } else { (rgb(42, 42, 45), INK) };
+    // a dock of its own, clear of the edges
+    let dock = [b[0] + 8.0, b[1], b[2] - 8.0, b[3] - 6.0];
+    ui.shape(dock, 14.0, argb(if hot { lerp(bg, GREY, 0.25) } else { bg }, 255));
     if l.now {
-        ui.shape([b[0], b[1], b[2], b[1] + 3.0], 0.0, argb(rgb(255, 255, 255), 90 + (165.0 * pulse()) as u8));
+        ui.shape([dock[0] + 14.0, b[1], dock[2] - 14.0, b[1] + 3.0], 1.5, argb(rgb(255, 255, 255), 90 + (165.0 * pulse()) as u8));
     }
-    ui.text_in(mark(&l), [14.0, b[1], 32.0, b[3]], 12.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
+    ui.text_in(mark(&l), [22.0, b[1], 40.0, dock[3]], 12.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
     let name = format!("{} · {}", PLUGINS[i].title.get(), if l.on { "WinRust" } else { "Windows" });
-    ui.text(&name, [40.0, b[1], 390.0, b[3]], 13.0, 600, fg, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    ui.text(&name, [48.0, b[1], 390.0, dock[3]], 13.0, 600, fg, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     for (k, g) in ["\u{E80A}", "\u{E721}", "\u{E8B7}", "\u{E774}", "\u{E715}"].into_iter().enumerate() {
         let x = DESK_W / 2.0 + (k as f32 - 2.0) * 36.0;
-        ui.text_in(g, [x - 14.0, b[1], x + 14.0, b[3]], 17.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
+        ui.text_in(g, [x - 14.0, b[1], x + 14.0, dock[3]], 17.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
     }
     let gear = gear_box("topbar");
     if let Some((word, bad)) = l.word {
-        ui.text(word, [600.0, b[1], gear[0] - 8.0, b[3]], 12.0, 600, word_color(l.on, bad), DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        ui.text(word, [600.0, b[1], gear[0] - 8.0, dock[3]], 12.0, 600, word_color(l.on, bad), DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     if l.faded {
-        ui.shape(b, 0.0, argb(rgb(22, 62, 98), 170));
+        ui.shape(dock, 14.0, argb(BG, 170));
     }
     if s.page == 0 && !s.upd {
-        ui.text_in("\u{E713}", gear, 15.0, 400, if hover == Some(ID_GEAR + i) { ACCENT } else { fg }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
+        ui.text_in("\u{E713}", gear, 15.0, 400, if hover == Some(ID_GEAR + i) { ON_ACCENT } else { SOFT }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
     }
 }
 

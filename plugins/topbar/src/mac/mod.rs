@@ -1,7 +1,7 @@
 // The macOS style: one slim bar of Liquid Glass (liquid.rs) as wide as what is on it. Left to right: Start, a search
-// pill, the apps (a soft tile behind the one in front, a short line under each running one), the tray and status
-// icons, and the time and date on one line. No rim, no shadow, nothing that moves under the pointer: hovering only
-// lights a tile, so a frame is cheap. App icons are scaled smoothly from hi-res sources by GDI+.
+// button, the apps (a small dot under each running one), the tray and status
+// icons, and the time and date on one line. No rim, no shadow: an app's icon grows a little under the pointer, the
+// other pieces light a tile. App icons are scaled smoothly from hi-res sources by GDI+.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
     ColorAdjustTypeDefault, ColorMatrix, ColorMatrixFlagsDefault, GdipAddPathArc, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreateImageAttributes, GdipCreatePath, GdipDeletePath, GdipDisposeImage,
@@ -16,6 +16,8 @@ mod draw;
 mod icons;
 mod labels;
 mod shapes;
+#[cfg(test)]
+mod shot;
 mod system;
 
 pub(crate) use anim::{bounce, release_unused, tick, under};
@@ -63,10 +65,10 @@ fn size_step() -> i32 {
 }
 
 /// The app icon and the dock's height in logical px: each has its own setting (Oxid settings, Dock); unset, the icon
-/// size setting takes the icon from 30 to 38 px and the dock is 9 px more.
+/// size setting takes the icon from 37 to 45 px and the dock is 12 px more.
 fn sizes() -> (f32, f32) {
     let g = i18n::style::glass_cfg();
-    i18n::style::dock_sizes(g.icon, g.dock, (22 + size_step()) as f32 + 16.0 * i18n::style::icon_size() as f32 / 100.0)
+    i18n::style::dock_sizes(g.icon, g.dock, (29 + size_step()) as f32 + 16.0 * i18n::style::icon_size() as f32 / 100.0)
 }
 
 /// The size of the side text and of the side symbols (1.0: 13 px and 16 px): they follow the dock's height.
@@ -195,7 +197,7 @@ pub(crate) fn bar_height() -> i32 {
 
 /// One app's cell.
 pub(crate) fn cell() -> i32 {
-    icon_rest().round() as i32 + sc(18)
+    icon_rest().round() as i32 + sc(12)
 }
 
 /// The size app icons are loaded at.

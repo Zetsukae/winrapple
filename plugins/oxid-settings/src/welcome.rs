@@ -160,9 +160,9 @@ mod tests {
             assert_eq!((icon, dock), (st::DOCK_ICONS[i] as f32, st::DOCK_HEIGHTS[i] as f32));
         }
         // every size offered is found again
-        assert_eq!(size_of(47), 2);
+        assert_eq!(size_of(47), 1);
         assert_eq!(SIZES.map(|i| size_of(st::DOCK_HEIGHTS[i])), [0, 1, 2]);
-        assert_eq!((size_of(34), size_of(44)), (0, 1)); // XS and L of the settings: the nearest of the three
+        assert_eq!((size_of(st::DOCK_HEIGHTS[0]), size_of(st::DOCK_HEIGHTS[3])), (0, 2)); // XS and L of the settings: the nearest of the three
     }
 
     #[test]

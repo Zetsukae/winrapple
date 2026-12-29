@@ -50,7 +50,7 @@ unsafe fn draw_txt(dc: HDC, s: &str, b: Box4, size: f32, wt: i32, color: u32, fl
 unsafe fn draw_check(g: *mut GpGraphics, dc: HDC, b: Box4, checked: bool) {
     if checked {
         round_box(g, b, 3.0, ACCENT, ACCENT);
-        draw_txt(dc, "\u{2713}", b, 11.0, 700, rgb(18, 18, 18), DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        draw_txt(dc, "\u{2713}", b, 11.0, 700, rgb(255, 255, 255), DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     } else {
         round_box(g, b, 3.0, rgb(32, 32, 32), rgb(110, 110, 110));
     }
@@ -92,7 +92,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     FillRect(mem, &rc, bg_br);
     DeleteObject(bg_br);
     let head = RECT { left: 0, top: 0, right: cw, bottom: px(64.0) };
-    let hbr = CreateSolidBrush(rgb(24, 24, 24));
+    let hbr = CreateSolidBrush(BG);
     FillRect(mem, &head, hbr);
     DeleteObject(hbr);
     let abr = CreateSolidBrush(ACCENT);
@@ -239,7 +239,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         let ab_rect = btn_restart_all();
         let all_bg = if !can_all { rgb(48, 48, 48) } else if hover == Some(ID_RESTART_ALL) { lerp(ACCENT, TEXT, 0.14) } else { ACCENT };
         round_box(g, ab_rect, 6.0, all_bg, if can_all { all_bg } else { BORDER });
-        draw_txt(mem, t!("Перезапустить все", "Restart all", ar: "إعادة تشغيل الكل", ja: "すべて再起動", pt: "Reiniciar tudo", zh: "全部重启", es: "Reiniciar todo", de: "Alle neu starten", fr: "Tout redémarrer", tr: "Tümünü başlat", tw: "全部重新啟動", ko: "모두 다시 시작", uk: "Перезапустити всі", pl: "Uruchom ponownie wszystkie"), ab_rect, 12.0, 600, if can_all { rgb(20, 20, 20) } else { DIM }, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        draw_txt(mem, t!("Перезапустить все", "Restart all", ar: "إعادة تشغيل الكل", ja: "すべて再起動", pt: "Reiniciar tudo", zh: "全部重启", es: "Reiniciar todo", de: "Alle neu starten", fr: "Tout redémarrer", tr: "Tümünü başlat", tw: "全部重新啟動", ko: "모두 다시 시작", uk: "Перезапустити всі", pl: "Uruchom ponownie wszystkie"), ab_rect, 12.0, 600, if can_all { rgb(255, 255, 255) } else { DIM }, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     } else {
         let (can_upd, upd_txt) = if dev_on {
             super::dev_panel::primary_button(snap_ref)
@@ -248,7 +248,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         };
         let upd_bg = if !can_upd { rgb(48, 48, 48) } else if hover == Some(ID_UPDATE) { lerp(ACCENT, TEXT, 0.14) } else { ACCENT };
         round_box(g, btn_update(), 6.0, upd_bg, if can_upd { upd_bg } else { BORDER });
-        draw_txt(mem, upd_txt, btn_update(), 12.5, 600, if can_upd { rgb(20, 20, 20) } else { DIM }, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        draw_txt(mem, upd_txt, btn_update(), 12.5, 600, if can_upd { rgb(255, 255, 255) } else { DIM }, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
 
     GdipDeleteGraphics(g);

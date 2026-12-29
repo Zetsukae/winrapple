@@ -66,6 +66,8 @@ public static class HiddenShot {
                 RECT r, f; GetWindowRect(best, out r);
                 IntPtr done; SendMessageTimeoutW(best, 0x86, new IntPtr(1), IntPtr.Zero, 2, 1000, out done); Thread.Sleep(150); // as the active window
                 if (DwmGetWindowAttribute(best, 9, out f, 16) != 0 || f.R <= f.L) f = r; // without the invisible borders
+                if (exe.EndsWith("photoview.exe")) { RECT v; GetClientRect(best, out v); // its buttons only show for a moving mouse: tell this window of one
+                    SendMessageTimeoutW(best, 0x200, IntPtr.Zero, new IntPtr((v.B - 40) << 16 | (v.R / 2 - 20)), 2, 1000, out done); }
                 using (var b = new Bitmap(r.R - r.L, r.B - r.T)) {
                     using (var g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); PrintWindow(best, dc, 2); g.ReleaseHdc(dc);
                         // Windows lays the caption's colour under a hidden window's inside, which a screen never shows: copy the inside by itself
@@ -88,7 +90,7 @@ $windows = @(
     @{ Id = 'taskmgr'; Exe = 'rtaskmgr-win32.exe'; Args = '' },
     @{ Id = 'notepad'; Exe = 'wintools.exe'; Args = 'notepad' },
     @{ Id = 'calc'; Exe = 'wintools.exe'; Args = 'calc' },
-    @{ Id = 'photoview'; Exe = 'photoview.exe'; Args = "`"$root\app.ico`"" },
+    @{ Id = 'photoview'; Exe = 'photoview.exe'; Args = "`"$root\docs\winrapple\explorer-light.png`"" },
     @{ Id = 'shortcuts'; Exe = 'rust-shortcuts.exe'; Args = '' },
     @{ Id = 'dock-settings'; Exe = 'oxid-settings.exe'; Args = '' })
 $Only = @($Only -split ',' | Where-Object { $_ }) # powershell -File hands a list over as one text

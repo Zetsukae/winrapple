@@ -5,7 +5,10 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
 };
 use winrust_common::shortcuts as sc;
-use winrust_common::style::mix;
+use winrust_common::style::{apple, mix};
+
+/// White on the coloured squares and on the blue selection, as Apple draws them.
+const WHITE: u32 = 0x00FF_FFFF;
 
 fn scale_p(dpi: i32, v: i32) -> i32 {
     (v as f64 * dpi as f64 / 96.0).round() as i32
@@ -35,12 +38,14 @@ pub(super) unsafe fn draw_sidebar(mem: HDC, a: &App, t: &Theme, on_accent: u32, 
         let base_border = if search_hot { mix(t.sep, t.fg, 0.18) } else { t.sep };
         let base_fill = if search_hot { t.hover } else { t.card };
         let base_ico = if search_hot { mix(t.dim, t.fg, 0.35) } else { t.dim };
+        // a plain grey field in the Apple look, with a blue ring while it is typed in
+        let (base_border, base_fill) = if apple() { let f = mix(t.side, t.fg, if search_hot { 0.10 } else { 0.07 }); (f, f) } else { (base_border, base_fill) };
         let border = mix(base_border, t.accent, anim);
-        let fill = mix(base_fill, mix(t.card, t.accent, 0.08), anim);
+        let fill = mix(base_fill, if apple() { t.card } else { mix(t.card, t.accent, 0.08) }, anim);
         let ico_col = mix(base_ico, t.accent, anim);
         shape(mem, sr, border, rd(12));
         shape(mem, RECT { left: sr.left + 1, top: sr.top + 1, right: sr.right - 1, bottom: sr.bottom - 1 }, fill, rd(10));
-        if anim > 0.01 {
+        if anim > 0.01 && !apple() {
             let inset = if t.square { p(2) } else { p(6) };
             let half_w = (((sr.right - sr.left) - inset * 2).max(0) as f32 * anim * 0.5).round() as i32;
             let cx = (sr.left + sr.right) / 2;
@@ -70,9 +75,11 @@ pub(super) unsafe fn draw_sidebar(mem: HDC, a: &App, t: &Theme, on_accent: u32, 
             };
             let hot = a.hover == Some(Hit::Nav(idx));
             if active || hot {
-                shape(mem, r, if active { t.sel } else { t.hover }, rd(12));
+                let on = if apple() { t.accent } else { t.sel };
+                shape(mem, r, if active { on } else { t.hover }, rd(12));
             }
-            if active {
+            let solid = active && apple();
+            if active && !solid {
                 shape(mem, RECT { left: r.left + p(2), top: r.top + p(7), right: r.left + p(5), bottom: r.bottom - p(7) }, t.accent, rd(4));
             }
             let (glyph, col, label, badge) = if idx == 0 {
@@ -84,22 +91,22 @@ pub(super) unsafe fn draw_sidebar(mem: HDC, a: &App, t: &Theme, on_accent: u32, 
             };
             let tile = RECT { left: r.left + p(10), top: r.top + p(6), right: r.left + p(32), bottom: r.top + p(28) };
             shape(mem, tile, col, rd(8));
-            text(mem, f_ico, glyph, tile, contrast_on(col), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            text(mem, f_ico, glyph, tile, if apple() { WHITE } else { contrast_on(col) }, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             let mut right_lim = r.right - p(8);
             if badge > 0 {
                 let bs = badge.to_string();
                 let bw = text_w(mem, f_sm, &bs) + p(12);
                 let br = RECT { left: right_lim - bw, top: r.top + p(8), right: right_lim, bottom: r.bottom - p(8) };
-                shape(mem, br, t.accent, rd(12));
-                text(mem, f_bold, &bs, br, on_accent, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                shape(mem, br, if solid { WHITE } else { t.accent }, rd(if apple() { 18 } else { 12 }));
+                text(mem, f_bold, &bs, br, if solid { t.accent } else { on_accent }, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 right_lim = br.left - p(6);
             } else if idx > 0 && !a.installed[tool_idx(tools[idx - 1])] {
                 let ns = t!("нет", "off", ar: "إيقاف", ja: "未導入", pt: "off", zh: "未装", es: "sin instalar", tw: "未安裝", uk: "вимкнено", fr: "absent", de: "fehlt", tr: "yok", pl: "brak");
                 let nw = text_w(mem, f_sm, ns);
-                text(mem, f_sm, ns, RECT { left: right_lim - nw, top: r.top, right: right_lim, bottom: r.bottom }, t.dim, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                text(mem, f_sm, ns, RECT { left: right_lim - nw, top: r.top, right: right_lim, bottom: r.bottom }, if solid { WHITE } else { t.dim }, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
                 right_lim -= nw + p(6);
             }
-            text(mem, f_body, label, RECT { left: tile.right + p(10), top: r.top, right: right_lim, bottom: r.bottom }, if active { t.fg } else { t.dim }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            text(mem, f_body, label, RECT { left: tile.right + p(10), top: r.top, right: right_lim, bottom: r.bottom }, if solid { WHITE } else if active || apple() { t.fg } else { t.dim }, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
 
         // show uninstalled toggle at bottom of sidebar
@@ -136,7 +143,7 @@ pub(super) unsafe fn draw_header(mem: HDC, a: &App, t: &Theme, items: &[Item], c
         text(mem, f_sm, &sub, RECT { left: head_l, top: p(40), right: rr_btn.left - p(12), bottom: p(58) }, t.dim, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
         let rfill = if a.armed_reset { t.bad } else if a.hover == Some(Hit::ResetScope) { t.hover } else { t.card };
-        shape(mem, rr_btn, if a.armed_reset { t.bad } else { t.sep }, rd(10));
+        shape(mem, rr_btn, if a.armed_reset { t.bad } else if apple() { rfill } else { t.sep }, rd(10));
         shape(mem, RECT { left: rr_btn.left + 1, top: rr_btn.top + 1, right: rr_btn.right - 1, bottom: rr_btn.bottom - 1 }, rfill, rd(9));
         let rlbl = if a.armed_reset { t!("Нажмите ещё раз", "Click again", ar: "انقر مرة أخرى", ja: "もう一度クリック", pt: "Clique novamente", zh: "再次点击确认", es: "Haz clic de nuevo", tw: "再按一下確認", uk: "Натисніть ще раз", fr: "Cliquez à nouveau", de: "Erneut klicken", tr: "Tekrar tıkla", pl: "Kliknij ponownie") } else { t!("Сбросить всё", "Reset defaults", ar: "إعادة تعيين الافتراضيات", ja: "既定に戻す", pt: "Restaurar padrão", zh: "恢复默认", es: "Restablecer", tw: "重設為預設值", uk: "Скинути все", fr: "Réinitialiser", de: "Zurücksetzen", tr: "Varsayılana dön", pl: "Przywróć domyślne") };
         text(mem, f_bold, rlbl, rr_btn, if a.armed_reset { 0x00FFFFFF } else { t.fg }, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -158,7 +165,7 @@ pub(super) unsafe fn draw_list(mem: HDC, a: &App, t: &Theme, on_accent: u32, ite
         if items.is_empty() {
             text(mem, f_body, t!("Ничего не найдено. Установите инструменты или очистите поиск.", "Nothing matches. Install tools or clear the search.", ar: "لا توجد نتائج مطابقة. ثبّت الأدوات أو امسح البحث.", ja: "一致する項目がありません。ツールを導入するか検索をクリアしてください。", pt: "Nada encontrado. Instale ferramentas ou limpe a pesquisa.", zh: "没有匹配项。请先安装工具或清空搜索词。", es: "No hay coincidencias. Instala herramientas o borra la búsqueda.", tw: "找不到相符項目。請安裝工具或清除搜尋條件。", uk: "Нічого не знайдено. Встановіть інструменти або очистьте пошук.", fr: "Aucun résultat. Installez des programmes ou effacez la recherche.", de: "Keine Treffer. Installieren Sie Programme oder leeren Sie die Suche.", tr: "Sonuç yok. Programları yükle veya aramayı temizle.", pl: "Brak wyników. Zainstaluj narzędzia lub wyczyść wyszukiwanie."), RECT { left: p(row_l), top: p(HEAD_H + 30), right: p(row_r), bottom: p(HEAD_H + 90) }, t.dim, DT_LEFT | DT_WORDBREAK);
         }
-        for it in items {
+        for (at, it) in items.iter().enumerate() {
             let h_log = item_height(it);
             let top = p(y_log);
             let bot = p(y_log + h_log);
@@ -169,16 +176,32 @@ pub(super) unsafe fn draw_list(mem: HDC, a: &App, t: &Theme, on_accent: u32, ite
             match *it {
                 Item::Header(tl) => {
                     let dot = RECT { left: p(row_l), top: top + p(11), right: p(row_l + 12), bottom: top + p(23) };
-                    shape(mem, dot, tl.color(), rd(6));
-                    text(mem, f_bold, tl.name(), RECT { left: dot.right + p(8), top, right: p(row_r), bottom: bot }, t.dim, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                    let (left, ink) = if apple() { (p(row_l + 2), t.fg) } else {
+                        shape(mem, dot, tl.color(), rd(6));
+                        (dot.right + p(8), t.dim)
+                    };
+                    text(mem, f_bold, tl.name(), RECT { left, top, right: p(row_r), bottom: bot }, ink, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
                 }
                 Item::Action(act) => {
                     let rr = RECT { left: p(row_l), top: top + p(3), right: p(row_r), bottom: bot - p(3) };
                     let is_rec = a.recording == Some(act);
                     let hot = a.hover == Some(Hit::Row(act)) || a.hover == Some(Hit::RowReset(act));
                     let fill = if is_rec { mix(t.card, t.accent, 0.14) } else if hot { t.hover } else { t.card };
-                    shape(mem, rr, if is_rec { t.accent } else if a.row == Some(act) { t.fg } else { t.sep }, rd(12));
-                    shape(mem, RECT { left: rr.left + 1, top: rr.top + 1, right: rr.right - 1, bottom: rr.bottom - 1 }, fill, rd(10));
+                    if apple() {
+                        // one card for the whole group: only its ends are round, thin lines stand between the rows
+                        let first = at == 0 || matches!(items[at - 1], Item::Header(_));
+                        let last = !matches!(items.get(at + 1), Some(Item::Action(_)));
+                        let whole = RECT { top, bottom: bot, ..rr };
+                        let keep = SaveDC(mem);
+                        IntersectClipRect(mem, whole.left, whole.top, whole.right, whole.bottom);
+                        shape(mem, RECT { top: if first { top } else { top - p(20) }, bottom: if last { bot } else { bot + p(20) }, ..whole }, fill, rd(20));
+                        RestoreDC(mem, keep);
+                        if !last { shape(mem, RECT { left: rr.left + p(14), top: bot - 1, right: rr.right - p(14), bottom: bot }, t.sep, 0); }
+                        if is_rec || a.row == Some(act) { shape(mem, RECT { left: rr.left + p(5), top: rr.top + p(12), right: rr.left + p(8), bottom: rr.bottom - p(12) }, t.accent, rd(3)); }
+                    } else {
+                        shape(mem, rr, if is_rec { t.accent } else if a.row == Some(act) { t.fg } else { t.sep }, rd(12));
+                        shape(mem, RECT { left: rr.left + 1, top: rr.top + 1, right: rr.right - 1, bottom: rr.bottom - 1 }, fill, rd(10));
+                    }
 
                     let cur = a.table[act as usize];
                     let conflict = sc::conflict_for(act, cur, &a.table, true);
@@ -234,13 +257,14 @@ pub(super) unsafe fn draw_list(mem: HDC, a: &App, t: &Theme, on_accent: u32, ite
                             left_end = pill.left - p(12);
                         } else {
                             let parts = cur.parts();
-                            let border = if conflict.is_some() { t.warn } else if cur != act.default() { t.accent } else { t.sep };
+                            let key = if apple() { mix(t.card, t.fg, 0.08) } else { t.side };
+                            let border = if conflict.is_some() { t.warn } else if cur != act.default() { t.accent } else if apple() { key } else { t.sep };
                             let mut x = rx;
                             for (pi, part) in parts.iter().rev().enumerate() {
                                 let pw = text_w(mem, f_cap, part).max(p(18)) + p(14);
                                 let cap = RECT { left: x - pw, top: rr.top + p(11), right: x, bottom: rr.bottom - p(11) };
                                 shape(mem, cap, border, rd(8));
-                                shape(mem, RECT { left: cap.left + 1, top: cap.top + 1, right: cap.right - 1, bottom: cap.bottom - 1 }, t.side, rd(7));
+                                shape(mem, RECT { left: cap.left + 1, top: cap.top + 1, right: cap.right - 1, bottom: cap.bottom - 1 }, key, rd(7));
                                 text(mem, f_cap, part, cap, t.fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                                 x = cap.left - p(4);
                                 if pi + 1 < parts.len() {

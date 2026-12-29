@@ -61,6 +61,9 @@ pub fn tab_cross(width: i32, active: bool) -> bool {
 
 pub fn strip() -> u32 {
     let p = pal();
+    if style::apple() {
+        return p.bg; // one surface from the title bar to the text
+    }
     crate::anim::mix(p.bg, 0, if style::style().light() { 0.06 } else { 0.3 })
 }
 

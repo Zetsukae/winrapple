@@ -5,6 +5,7 @@
 <p align="center"><img src="docs/winrapple/settings-light.png" alt="Settings in winrapple, light: a plain sidebar with coloured icon squares, white cards" width="49%"> <img src="docs/winrapple/settings-dark.png" alt="The same page of Settings, dark" width="49%"></p>
 <p align="center"><img src="docs/winrapple/explorer-light.png" alt="The file manager in winrapple, light: one toolbar row, blue folders, striped rows" width="49%"> <img src="docs/winrapple/explorer-dark.png" alt="The file manager, dark" width="49%"></p>
 <p align="center"><img src="docs/winrapple/calc-light.png" alt="The calculator, light: round keys, orange operators" width="40%"> <img src="docs/winrapple/calc-dark.png" alt="The calculator, dark" width="40%"></p>
+<p align="center"><img src="docs/winrapple/dock-light.png" alt="The dock, light, with sample apps" width="90%"><br><img src="docs/winrapple/dock-dark.png" alt="The dock, dark" width="90%"></p>
 
 winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept and its contributors: a taskbar, a file manager, file search, a task manager and small tools for Windows, written in Rust. All the hard work underneath is theirs. I only change how it looks. The full guide to the programs is in [their README](docs/WINRUST-README.md).
 
@@ -21,7 +22,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 - Refresh rate and Night light have their names back on the overview of Settings.
 - Updates and problem reports point to this fork.
 
-The taskbar and the dock are WinRust's own glass dock. I have not redrawn them.
+The dock is WinRust's glass dock with bigger icons, small round dots and a plain grid for Start. The installer is dark, in the same blue.
 
 ## Build it
 

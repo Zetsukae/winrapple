@@ -228,7 +228,7 @@ pub(crate) fn run(#[cfg_attr(not(debug_assertions), allow(unused_variables))] de
         let hwnd = CreateWindowExW(0, cls.as_ptr(), wide("WinRust Updater").as_ptr(), style | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, null_mut(), null_mut(), hi, null());
         winrust_common::icons::apply(hwnd, 1);
         DwmSetWindowAttribute(hwnd, 20, &1i32 as *const i32 as *const _, 4);
-        DwmSetWindowAttribute(hwnd, 35, &rgb(24, 24, 24) as *const u32 as *const _, 4);
+        DwmSetWindowAttribute(hwnd, 35, &BG as *const u32 as *const _, 4);
         #[cfg(debug_assertions)]
         let skip_auto_check = demo;
         #[cfg(not(debug_assertions))]

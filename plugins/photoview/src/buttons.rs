@@ -7,7 +7,7 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
-use winrust_common::{shortcuts::{self, Action}, style::{icon_face, mix, pal, style}, t};
+use winrust_common::{shortcuts::{self, Action}, style::{apple, icon_face, mix, pal, style}, t};
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TIMER_HIDE: usize = 2;
@@ -150,6 +150,9 @@ fn hint(i: usize) -> String {
 
 fn round(dc: HDC, r: RECT, radius: i32, back: u32, border: u32) {
     let radius = if style().square() { 0 } else { radius };
+    if apple() {
+        return pill(dc, r, radius, back);
+    }
     unsafe {
         let (pen, brush) = (CreatePen(PS_SOLID, 1, border), CreateSolidBrush(back));
         let (op, ob) = (SelectObject(dc, pen as _), SelectObject(dc, brush as _));
@@ -158,6 +161,29 @@ fn round(dc: HDC, r: RECT, radius: i32, back: u32, border: u32) {
         SelectObject(dc, ob);
         DeleteObject(pen as _);
         DeleteObject(brush as _);
+    }
+}
+
+/// Without a border and with smooth ends: drawn four times as large, then shrunk.
+fn pill(dc: HDC, r: RECT, radius: i32, back: u32) {
+    const N: i32 = 4;
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    unsafe {
+        let mem = CreateCompatibleDC(dc);
+        let bmp = CreateCompatibleBitmap(dc, w * N, h * N);
+        let old = SelectObject(mem, bmp as _);
+        StretchBlt(mem, 0, 0, w * N, h * N, dc, r.left, r.top, w, h, SRCCOPY);
+        let brush = CreateSolidBrush(back);
+        let (op, ob) = (SelectObject(mem, GetStockObject(NULL_PEN)), SelectObject(mem, brush as _));
+        RoundRect(mem, 0, 0, w * N + 1, h * N + 1, radius * N, radius * N);
+        SelectObject(mem, op);
+        SelectObject(mem, ob);
+        DeleteObject(brush as _);
+        SetStretchBltMode(dc, HALFTONE);
+        StretchBlt(dc, r.left, r.top, w, h, mem, 0, 0, w * N, h * N, SRCCOPY);
+        SelectObject(mem, old);
+        DeleteObject(bmp as _);
+        DeleteDC(mem);
     }
 }
 
@@ -198,11 +224,12 @@ pub(crate) fn draw(dc: HDC, cw: i32, ch: i32) {
     let (p, px) = (pal(), |v: i32| v * dpi / 96);
     let bar = RECT { right: rects[COUNT - 1].right, ..rects[0] };
     let icons = unsafe { CreateFontW(-px(18), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide(icon_face()).as_ptr()) };
-    panel(dc, bar, px(16), |dc| {
+    let full = apple(); // a capsule, with a circle under the pointer
+    panel(dc, bar, if full { bar.bottom - bar.top } else { px(16) }, |dc| {
         for (i, r) in rects.into_iter().enumerate() {
             if on[i] && b.hot == Some(i) {
                 let back = if b.pressed == Some(i) { p.active } else { p.hover };
-                round(dc, RECT { left: r.left + px(4), top: r.top + px(4), right: r.right - px(4), bottom: r.bottom - px(4) }, px(10), back, back);
+                round(dc, RECT { left: r.left + px(4), top: r.top + px(4), right: r.right - px(4), bottom: r.bottom - px(4) }, if full { px(36) } else { px(10) }, back, back);
             }
             text(dc, BUTTONS[i].2, r, if on[i] { p.text } else { mix(p.bg, p.text, 0.3) }, icons);
         }

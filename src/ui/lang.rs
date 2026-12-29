@@ -53,7 +53,7 @@ pub(crate) unsafe fn paint_lang_list(h: HWND) {
         let cur = *l == i18n::lang();
         let f = SelectObject(dc, font);
         SetBkMode(dc, TRANSPARENT as i32);
-        SetTextColor(dc, if cur { rgb(255, 150, 125) } else { TEXT });
+        SetTextColor(dc, if cur { rgb(100, 178, 255) } else { TEXT });
         let mut tr = r;
         DrawTextW(dc, wide(l.name()).as_ptr(), -1, &mut tr, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
         if cur {

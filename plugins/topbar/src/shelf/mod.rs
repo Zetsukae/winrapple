@@ -287,14 +287,14 @@ mod tests {
     #[test]
     fn the_docks_icon_and_height_are_set_apart() {
         use winrust_common::style::{dock_sizes, nearest_size, DOCK_HEIGHTS, DOCK_ICONS};
-        assert_eq!(dock_sizes(0, 0, 33.2), (33.2, 42.2)); // neither set: as before
+        assert_eq!(dock_sizes(0, 0, 33.2), (33.2, 45.2)); // neither set: 12 px of air
         assert_eq!(dock_sizes(24, 47, 33.2), (24.0, 47.0)); // a small icon in a tall dock
         assert_eq!(dock_sizes(38, 34, 33.2), (27.0, 34.0)); // a big icon in a small dock: what fits
         assert_eq!(dock_sizes(0, 34, 30.0), (27.0, 34.0));
-        assert_eq!((nearest_size(&DOCK_ICONS, 33.2), nearest_size(&DOCK_HEIGHTS, 42.2)), (2, 2)); // M and M
-        // the side text and symbols grow with the dock, whatever the icon: 11 to 16 px of text, 13 to 17 px symbols
+        assert_eq!((nearest_size(&DOCK_ICONS, 36.4), nearest_size(&DOCK_HEIGHTS, 48.4)), (2, 2)); // M and M
+        // the side text and symbols grow with the dock, whatever the icon: 12 to 14 px of text, 14 to 17 px symbols
         let px: Vec<(i32, i32)> = DOCK_HEIGHTS.iter().map(|&d| winrust_common::style::dock_side(d as f32)).map(|(t, g)| ((13.0 * t).round() as i32, (16.0 * g).round() as i32)).collect();
-        assert_eq!(px, [(11, 13), (13, 14), (14, 16), (15, 16), (16, 17)]);
+        assert_eq!(px, [(12, 14), (13, 14), (13, 15), (14, 16), (14, 17)]);
     }
 
     #[test]

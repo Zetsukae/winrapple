@@ -102,17 +102,23 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
         KIND_TAB => {
             let s = strip();
             fill(c.hdc, &c.rc, s);
-            // the active tab runs on into the window below it
-            if active {
+            let ground = mix(s, p.text, if active { 0.1 } else { level * 0.05 });
+            // the active tab runs on into the window below it; an Apple one is a capsule of its own
+            if style::apple() {
+                if active || level > 0.0 {
+                    draw::smooth(c.hdc, &RECT { top: c.rc.top + px(1), bottom: c.rc.bottom - px(5), ..c.rc }, ground);
+                }
+            } else if active {
                 draw::round(c.hdc, &RECT { bottom: c.rc.bottom + radius, ..c.rc }, radius, p.bg, None);
             } else if level > 0.0 {
                 draw::round(c.hdc, &RECT { bottom: c.rc.bottom - px(4), ..c.rc }, radius, mix(s, p.bg, level * 0.8), None);
             }
             let ink = if active { p.text } else { mix(p.dim, p.text, level) };
+            let c_rc = if style::apple() { RECT { top: c.rc.top + px(1), bottom: c.rc.bottom - px(5), ..c.rc } } else { c.rc };
             let cross = tab_cross(c.rc.right - c.rc.left, active);
-            label(c.hdc, &caption, RECT { left: c.rc.left + px(12), right: c.rc.right - px(if cross { 30 } else { 4 }), ..c.rc }, ink, DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+            label(c.hdc, &caption, RECT { left: c.rc.left + px(12), right: c.rc.right - px(if cross { 30 } else { 4 }), ..c_rc }, ink, DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
             if cross && (active || level > 0.0) {
-                draw::glyph(c.hdc, "\u{E8BB}", RECT { left: c.rc.right - px(30), right: c.rc.right - px(8), ..c.rc }, p.dim, 7);
+                draw::glyph(c.hdc, "\u{E8BB}", RECT { left: c.rc.right - px(30), right: c.rc.right - px(8), ..c_rc }, p.dim, 7);
             }
         }
         KIND_FLAT | KIND_FLAT_STRIP => {

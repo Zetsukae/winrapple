@@ -158,6 +158,9 @@ mod tests {
         assert_eq!(cfg.search, 1);
         assert!(apply_glass_opt(&mut cfg, Opt::SearchPill, 0, false, false));
         assert_eq!(cfg.search, 2);
+        assert!(!cfg.taskview); // off as it comes
+        assert!(apply_glass_opt(&mut cfg, Opt::NoTaskView, 0, false, false));
+        assert!(cfg.taskview);
         assert!(apply_glass_opt(&mut cfg, Opt::NoTaskView, 1, false, false));
         assert!(!cfg.taskview);
         assert!(apply_glass_opt(&mut cfg, Opt::NoStore, 0, false, false));

@@ -54,13 +54,14 @@ pub(crate) unsafe fn field(dc: HDC, r: RECT, lit: f32, rad: i32) {
     fill_round(dc, r.left as f32, r.top as f32, (r.right - r.left) as f32, (r.bottom - r.top) as f32, rad as f32, rgb(255, 255, 255), a);
 }
 
-/// Start: four rounded squares in the text colour.
+/// Start: a grid of nine small squares, all the apps at a glance.
 pub(super) unsafe fn start_mark(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: f32) {
-    let gap = (s * 0.1).round().max(1.0);
-    let q = ((s - gap) / 2.0).round();
-    let (x, y) = ((cx - q - gap / 2.0).round(), (cy - q - gap / 2.0).round());
-    for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-        fill_round(dc, x + i as f32 * (q + gap), y + j as f32 * (q + gap), q, q, q * 0.22, c, a);
+    let gap = (s * 0.14).round().max(1.0);
+    let q = ((s - 2.0 * gap) / 3.0).round().max(1.0);
+    let whole = 3.0 * q + 2.0 * gap;
+    let (x, y) = ((cx - whole / 2.0).round(), (cy - whole / 2.0).round());
+    for n in 0..9 {
+        fill_round(dc, x + (n % 3) as f32 * (q + gap), y + (n / 3) as f32 * (q + gap), q, q, q * 0.3, c, a);
     }
 }
 

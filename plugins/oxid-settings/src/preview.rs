@@ -31,7 +31,7 @@ impl Glass {
     pub(crate) fn preview(&self, ctx: &mut Context, area: Rect) {
         let n = 6;
         let (icon, h) = st::dock_sizes(st::DOCK_ICONS[self.icon], self.cfg.dock, 0.0);
-        let cell = icon + 18.0;
+        let cell = icon + 12.0;
         let search = [0.0, 40.0, 150.0][self.search.min(2)];
         let pill = self.search == 2;
         let tv = if self.cfg.taskview { 40.0 } else { 0.0 };
@@ -68,15 +68,11 @@ impl Glass {
             x += 29.0;
             for i in 0..n {
                 let cx = x + cell * (i as f32 + 0.5);
-                if i == 1 {
-                    p.fill(rect(cx - cell / 2.0 + 4.0, dock.min.y + 3.0, cell - 8.0, h - 6.0), Corner::Radius(9.0), ink.alpha(0.13));
-                }
                 let r = Rect::from_center_size(vec2(cx, mid - 1.0), vec2(icon, icon));
                 p.gradient(r, icon * 0.23, colors[i].lerp(Color::WHITE, 0.18), colors[i], vec2(0.0, 1.0));
                 p.icon(r.center(), icon * 0.5, icons[i], Color::WHITE);
                 if dots && i < 3 {
-                    let lw = if i == 1 { 14.0 } else { 5.0 };
-                    p.fill(Rect::from_center_size(vec2(cx, dock.max.y - 3.5), vec2(lw, 2.0)), Corner::Capsule, ink.alpha(if i == 1 { 0.8 } else { 0.46 }));
+                    p.fill(Rect::from_center_size(vec2(cx, dock.max.y - 3.0), vec2(4.0, 4.0)), Corner::Capsule, ink.alpha(if i == 1 { 0.95 } else { 0.6 }));
                 }
             }
         });
