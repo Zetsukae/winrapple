@@ -3,7 +3,7 @@ use super::*;
 
 pub(super) fn enabled() -> bool { crate::opt(crate::Opt::ShotLens) != 0 }
 
-fn value(c: u32, rgb: bool) -> String {
+pub(super) fn value(c: u32, rgb: bool) -> String {
     let (r, g, b) = (c & 255, (c >> 8) & 255, (c >> 16) & 255);
     if rgb { format!("RGB({r}, {g}, {b})") } else { format!("#{r:02X}{g:02X}{b:02X}") }
 }
@@ -78,16 +78,22 @@ pub(crate) fn color_notice(data: LPARAM) -> String {
     tf!("Цвет скопирован: {color}", "Copied color: {color}", ar: "اللون المنسوخ: {color}", zh: "已复制色值 {color}", tw: "已複製色碼 {color}", ja: "色をコピーしました: {color}", pt: "Cor copiada: {color}", cs: "Barva zkopírována: {color}", es: "Color copiado: {color}", de: "Farbe kopiert: {color}", fr: "Couleur copiée : {color}", tr: "Renk kopyalandı: {color}", ko: "색상 복사됨: {color}", uk: "Колір скопійовано: {color}", pl: "Skopiowano kolor: {color}")
 }
 
+/// Copies the colour as the settings write it and has the bar say so, as far as `hint` (`Opt::ShotHint`) wants.
+pub(super) unsafe fn copy_value(hw: HWND, c: u32, hint: u32) -> bool {
+    let rgb = crate::opt(crate::Opt::ColorRgb) != 0;
+    let copied = crate::hist::set_text(hw, &value(c, rgb));
+    if let Some(data) = feedback(c, rgb, copied, hint) {
+        PostMessageW(crate::BAR.load(Relaxed) as HWND, crate::SNIP, 13, data);
+    }
+    copied
+}
+
 pub(super) unsafe fn copy_color(hw: HWND) -> bool {
     let mut copied = false;
     ST.with_borrow(|slot| if let Some(s) = slot {
         sample(s, |_, x, y, _, c| {
             if !visible(s, x, y) { return; }
-            let rgb = crate::opt(crate::Opt::ColorRgb) != 0;
-            copied = crate::hist::set_text(hw, &value(c, rgb));
-            if let Some(data) = feedback(c, rgb, copied, crate::opt(crate::Opt::ShotHint)) {
-                PostMessageW(crate::BAR.load(Relaxed) as HWND, crate::SNIP, 13, data);
-            }
+            copied = copy_value(hw, c, crate::opt(crate::Opt::ShotHint));
         });
     });
     copied

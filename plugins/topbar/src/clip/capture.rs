@@ -55,7 +55,7 @@ unsafe fn pointer_monitor(vx: i32, vy: i32, bounds: Rect) -> Rect {
 }
 
 /// The scale of the monitor at `p`, a point of the screen.
-unsafe fn scale_at(p: POINT) -> f32 {
+pub(super) unsafe fn scale_at(p: POINT) -> f32 {
     use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     let (mut dx, mut dy) = (96u32, 96u32);
     GetDpiForMonitor(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &mut dx, &mut dy);

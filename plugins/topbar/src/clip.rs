@@ -8,6 +8,7 @@ pub(crate) mod toolbar;
 mod ui;
 pub(crate) mod pin;
 mod lens;
+pub(crate) mod pipette;
 mod frame;
 mod modes;
 pub(crate) mod hint;

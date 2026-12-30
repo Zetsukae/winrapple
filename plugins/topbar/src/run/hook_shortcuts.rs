@@ -78,11 +78,12 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         }
         return true;
     }
-    if is(Action::BarAlwaysOnTop) {
+    for (action, msg, wp) in [(Action::BarAlwaysOnTop, ALWAYS_ON_TOP, 0), (Action::BarColor, SNIP, 16)] {
+        if !is(action) { continue; }
         if first_press(&WIN_HELD, k.vkCode, down0) {
             eat_win();
             let bar = BAR.load(Relaxed) as HWND;
-            if !bar.is_null() { PostMessageW(bar, ALWAYS_ON_TOP, 0, 0); }
+            if !bar.is_null() { PostMessageW(bar, msg, wp, 0); }
         }
         return true;
     }
