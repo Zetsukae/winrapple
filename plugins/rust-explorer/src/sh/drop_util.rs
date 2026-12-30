@@ -3,8 +3,8 @@ use windows::{core::*, Win32::{Foundation::*, System::{Com::*, DataExchange::Reg
 use super::clip::ui;
 use winrust_common::t;
 
-/// Starts an OLE drag of `paths`. A non-null `list` supplies the shell's default drag image; desktop icon drags
-/// pass null and draw their own live, snapped target preview.
+/// Starts an OLE drag of `paths`. A non-null `list` supplies the shell's default drag image; with null Windows
+/// makes one of its own.
 pub fn drag(h: *mut c_void, list: *mut c_void, paths: &[PathBuf]) -> Result<()> {
     unsafe {
         let hwnd = HWND(h);
@@ -153,7 +153,7 @@ pub fn write_shortcut(src: &Path, args: &str, lnk: PathBuf) -> std::result::Resu
     Ok(lnk)
 }
 
-fn drag_data(hwnd: HWND, paths: &[PathBuf]) -> Result<IDataObject> {
+pub(super) fn drag_data(hwnd: HWND, paths: &[PathBuf]) -> Result<IDataObject> {
     let data: IDataObject = ui(hwnd, paths)?;
     // A preference, not a restriction. Shell targets can still negotiate a move or an explicit link.
     if !paths.is_empty() && paths.iter().all(|p| p.is_absolute()) {

@@ -45,6 +45,7 @@ pub fn drag_preview_begin(list: HWND) {
     }
     let taken = (0..n).filter(|i| !selected.contains(i)).filter_map(|i| grid.cell(pos(list, &grid, i))).collect();
     let items = rows.into_iter().map(|row| DragItem {
+        row,
         cell: pos(list, &grid, row),
         icon: icon_spot(list, &grid, row, px),
         sys_idx: ST.with_borrow(|st| st.rows.get(row).filter(|r| !r.dir).map(|r| r.name.clone())).map_or(row_icon(row), |n| crate::desk_round::index(&n, row_icon(row))),

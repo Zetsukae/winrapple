@@ -121,6 +121,12 @@ impl Canvas {
         GdipDisposeImage(img as *mut GpImage);
     }
 
+    /// A bitmap of `px` by `px` pixels, not scaled, at the corner.
+    pub(crate) unsafe fn stamp(&self, picture: *mut GpBitmap, px: i32) {
+        let at = self.at(0.0).round() as i32;
+        GdipDrawImageRectI(self.g, picture as *mut GpImage, at, at, px, px);
+    }
+
     /// One line in the middle of the box (x, y, width, height); `font`: its height and weight.
     pub(crate) unsafe fn text(&self, s: &str, at: [f32; 4], font: (i32, i32), argb: u32, align: u32) {
         let face = winrust_common::style::custom_ui_font().unwrap_or_else(|| ui::ui_face().to_string());

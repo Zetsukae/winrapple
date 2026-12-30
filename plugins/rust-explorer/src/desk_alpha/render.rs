@@ -251,7 +251,8 @@ pub(super) unsafe fn render_core(list: HWND, dirty_opt: Option<RECT>, paint_dc: 
                 if let Some(ghost) = &drag_ghost {
                     let mut ia: *mut GpImageAttributes = ptr::null_mut();
                     if GdipCreateImageAttributes(&mut ia) == 0 && !ia.is_null() {
-                        let cm = ColorMatrix { m: [1.0,0.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,0.0, 0.0,0.0,1.0,0.0,0.0, 0.0,0.0,0.0,0.72,0.0, 0.0,0.0,0.0,0.0,1.0] };
+                        let ghost_alpha = if winrust_common::style::apple() { 0.35 } else { 0.72 }; // there the icon itself is under the pointer
+                        let cm = ColorMatrix { m: [1.0,0.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,0.0, 0.0,0.0,1.0,0.0,0.0, 0.0,0.0,0.0,ghost_alpha,0.0, 0.0,0.0,0.0,0.0,1.0] };
                         GdipSetImageAttributesColorMatrix(ia, ColorAdjustTypeBitmap, 1, &cm, ptr::null(), ColorMatrixFlagsDefault);
                         for icon in ghost.icons.iter().rev() {
                             let arrow = if icon.link { crate::desk_arrow::get(icon.px) } else { ptr::null_mut() };

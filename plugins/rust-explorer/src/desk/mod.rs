@@ -16,6 +16,7 @@ pub const DESKTOP_STYLE: u32 = WS_POPUP | WS_CLIPCHILDREN;
 pub const LIST_VIEW: u32 = LVS_ICON | LVS_NOSCROLL | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
 
 struct DragItem {
+    row: usize,
     cell: (i32, i32),
     icon: (i32, i32), // the icon's centre x and top y as drawn
     sys_idx: i32,
@@ -328,6 +329,7 @@ fn layout_grid(list: HWND, persist_new: bool) {
 // ---------- moving icons ----------
 
 pub(crate) mod autosort;
+pub(crate) mod carry;
 mod drag;
 mod grid;
 mod place;

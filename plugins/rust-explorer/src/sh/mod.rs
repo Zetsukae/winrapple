@@ -20,6 +20,8 @@ mod ole_pump;
 mod bg_menu;
 mod drop_async;
 mod drop_util;
+mod carry;
+pub use carry::carry;
 mod drop;
 mod tab_drop;
 
