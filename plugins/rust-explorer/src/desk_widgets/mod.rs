@@ -8,7 +8,7 @@ use std::{cell::{Cell, RefCell}, mem::zeroed, ptr::{null, null_mut}};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture}, WindowsAndMessaging::*}};
 use winrust_common::{desk_widgets::{self as store, ALL, Kind}, style, t};
 
-mod canvas;
+pub(crate) mod canvas;
 mod data;
 mod draw;
 mod geom;

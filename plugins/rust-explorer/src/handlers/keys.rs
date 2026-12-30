@@ -19,10 +19,10 @@ pub(crate) fn allow_fullscreen_key(in_text_input: bool, mods: u32, vk: u32) -> b
 fn resolve_explorer_shortcut(table: &winrust_common::shortcuts::Table, vk: u32, mods: u32, is_desk: bool, is_this_pc: bool) -> Option<winrust_common::shortcuts::Action> {
     use winrust_common::shortcuts::{ALL, Action, Tool, MOD_ALT, MOD_CONTROL};
     let is = |a: Action| table[a as usize].matches(mods, vk);
+    if is(Action::ExplorerQuickLook) { return Some(Action::ExplorerQuickLook); }
     if !is_desk {
         for a in [
             Action::ExplorerParent,
-            Action::ExplorerQuickLook,
             Action::ExplorerSearch,
             Action::ExplorerAddress,
             Action::ExplorerToggleView,
@@ -90,6 +90,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
     if sc::is_modifier_vk(vk) {
         return false;
     }
+    if vk == 0x1B && unsafe { quick_look::close() } { return true; }
     if vk == 0x1B && jobs::busy() {
         jobs::cancel();
         return true;
@@ -112,7 +113,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
             Action::ExplorerParent => if let Some(p) = up_target(&dir) { go(h, p); }
             // a space within a name being typed belongs to the name
             Action::ExplorerQuickLook if vk == 0x20 && mods == 0 && TYPED.get().is_some_and(|t| t.elapsed().as_millis() < 1000) => return false,
-            Action::ExplorerQuickLook => if let Some(p) = paths.first().filter(|p| p.is_file()) { unsafe { activate(h, p.clone(), false) }; }
+            Action::ExplorerQuickLook => unsafe { quick_look::toggle(h) },
             Action::ExplorerSearch => search_focus(),
             Action::ExplorerAddress => address_focus(),
             Action::ExplorerToggleView => toggle_view(h),

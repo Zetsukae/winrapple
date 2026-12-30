@@ -35,11 +35,7 @@ pub(super) unsafe fn paint(c: &Canvas, kind: Kind, light: bool, now: &Now, load:
     let (w, h) = (w as f32, h as f32);
     // the clock stands in a black case in both looks, as on a Mac
     let ground = if light && kind != Kind::Clock { 0xF7FF_FFFF } else { 0xF71C_1C1E };
-    for i in 1..=9 {
-        let i = i as f32;
-        c.round(-i, 3.0 - i, w + 2.0 * i, h + 2.0 * i, RADIUS + i, 0x0600_0000);
-    }
-    c.round(0.0, 0.0, w, h, RADIUS, ground);
+    c.card(w, h, RADIUS, ground);
     match kind {
         Kind::Clock => clock(c, light, now),
         Kind::Today => today(c, light, now),
