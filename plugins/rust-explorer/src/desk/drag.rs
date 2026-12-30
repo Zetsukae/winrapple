@@ -47,7 +47,7 @@ pub fn drag_preview_begin(list: HWND) {
     let items = rows.into_iter().map(|row| DragItem {
         cell: pos(list, &grid, row),
         icon: icon_spot(list, &grid, row, px),
-        sys_idx: row_icon(row),
+        sys_idx: ST.with_borrow(|st| st.rows.get(row).filter(|r| !r.dir).map(|r| r.name.clone())).map_or(row_icon(row), |n| crate::desk_round::index(&n, row_icon(row))),
         link: ST.with_borrow(|st| st.rows.get(row).is_some_and(|r| desk_arrow::is_shortcut_name(&r.name))),
     }).collect();
     PREVIEW.with_borrow_mut(|p| *p = Some(DragPreview { grid, px, items, taken }));

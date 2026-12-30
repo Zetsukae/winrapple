@@ -90,6 +90,7 @@ unsafe fn shil_px(shil: i32) -> i32 {
 }
 
 unsafe fn build_scaled(idx: i32, px: i32) -> Option<(Box<[u32]>, *mut GpBitmap)> {
+    let (idx, rounded) = crate::desk_round::split(idx);
     let px = px.max(1);
     let want = choose_shil(px);
     let mut hi = shil_icon(want, idx);
@@ -105,8 +106,9 @@ unsafe fn build_scaled(idx: i32, px: i32) -> Option<(Box<[u32]>, *mut GpBitmap)>
         let fb = shil_icon(SHIL_EXTRALARGE as i32, idx);
         if !fb.is_null() { if let Some(e2) = extract_hicon(fb) { ext = Some(e2); } DestroyIcon(fb); }
     }
-    let (sw, sh, mut src_px) = ext?;
+    let (mut sw, mut sh, mut src_px) = ext?;
     crate::ui::finder::recolour(idx, &mut src_px);
+    if rounded { if let Some(tile) = crate::desk_round::round(sw, sh, &src_px) { (sw, sh, src_px) = tile; } }
     scale_to_px(sw, sh, src_px, px)
 }
 

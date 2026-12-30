@@ -114,6 +114,7 @@ pub(super) unsafe fn finish_confirm(hwnd: HWND, keep: bool) {
 pub(super) unsafe fn display_or_mute(_hwnd: HWND, op: Op) {
     match op {
         Op::MiniButton => mini::toggle_button(),
+        Op::DeskLook(look) => { winrust_common::desk_look::flip(look, 0); }
         Op::Gallery => look::gallery(None),
         // Outside Normal the theme picker is unavailable. Lead straight to the matching style.
         Op::Appearance(look::Appearance::Theme) => look::gallery(Some(true)),

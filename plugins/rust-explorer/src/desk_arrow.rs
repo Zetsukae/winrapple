@@ -1,45 +1,25 @@
 //! The shell's shortcut arrow overlay: %SystemRoot%\System32\imageres.dll icon 163 (the blue arrow in a
 //! white rounded square that Explorer puts at the bottom-left of .lnk and .url icons), cached per icon size.
 //! Windows' own setting for another arrow, or none (a blank icon), comes first: "Shell Icons" value 29 (#3778).
-//! Users can also toggle shortcut arrows off across the desktop and folder windows (#3949).
+//! Hidden unless the user wants them, on the desktop and in folder windows (#3949).
 #![allow(unsafe_op_in_unsafe_fn)]
-use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, ptr, sync::{OnceLock, atomic::{AtomicBool, Ordering::Relaxed}}};
+use std::{cell::RefCell, collections::HashMap, ptr, sync::atomic::{AtomicBool, Ordering::Relaxed}};
 use windows_sys::Win32::{Foundation::*, Graphics::{Gdi::{HDC, InvalidateRect}, GdiPlus::*}, System::LibraryLoader::*, UI::{Shell::SHDefExtractIconW, WindowsAndMessaging::*}};
-use winrust_common::t;
+use winrust_common::{desk_look::{self, Look}, t};
 use crate::{desk_icons, w};
 
 static SHOWN: AtomicBool = AtomicBool::new(true);
 
-/// Present when the user chose to hide shortcut arrows on desktop and folder icons (#3949).
-fn marker() -> PathBuf { crate::place_file().with_file_name("no-shortcut-arrows") }
-
-pub(crate) fn load_in(path: &Path) -> bool { !path.exists() }
-
-pub(crate) fn set_in(path: &Path, show: bool) -> bool {
-    if show {
-        fs::remove_file(path).map_or_else(|e| e.kind() == std::io::ErrorKind::NotFound, |()| true)
-    } else {
-        if let Some(d) = path.parent() {
-            if fs::create_dir_all(d).is_err() { return false; }
-        }
-        fs::write(path, "1").is_ok()
-    }
-}
-
-/// Cached visibility state: `true` by default, `false` when shortcut arrows are hidden.
+/// Whether the arrows are drawn, as last read.
 pub(crate) fn shown() -> bool { SHOWN.load(Relaxed) }
 
-/// Re-reads the marker file into the cache; returns `true` when the state changed.
+/// Reads this choice and the one of the rounded icons again; returns `true` when either changed.
 pub(crate) fn reload() -> bool {
-    let now = load_in(&marker());
-    SHOWN.swap(now, Relaxed) != now
+    let now = !desk_look::on(Look::NoArrows);
+    crate::desk_round::reload() | (SHOWN.swap(now, Relaxed) != now)
 }
 
-/// Registered broadcast message so every open rust-explorer window and `--desktop` sync immediately.
-pub(crate) fn msg() -> u32 {
-    static MSG: OnceLock<u32> = OnceLock::new();
-    *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w("WinRustShortcutArrowsChanged").as_ptr()) })
-}
+pub(crate) use winrust_common::desk_look::msg;
 
 /// Allows `WinRustShortcutArrowsChanged` across UIPI boundaries between elevated and standard windows.
 pub(crate) fn allow_broadcast(h: HWND) {
@@ -56,6 +36,7 @@ pub(crate) fn apply(h: HWND) {
         unsafe {
             if !list.is_null() { crate::desk_alpha::invalidate_wallpaper(list); }
             crate::redraw_desktop(h);
+            crate::fences::refresh_look();
         }
         return;
     }
@@ -70,14 +51,11 @@ pub(crate) fn apply(h: HWND) {
     }
 }
 
-/// Menu switch: toggles the marker file, repaints this window live, and broadcasts to other windows.
+/// Menu switch: keeps the choice, repaints this window live, and broadcasts to other windows.
 pub(crate) fn flip(h: HWND) {
-    let next = !load_in(&marker());
-    if !set_in(&marker(), next) { return; }
-    SHOWN.store(next, Relaxed);
+    if !desk_look::flip(Look::NoArrows, h as usize) { return; }
+    reload();
     apply(h);
-    let m = msg();
-    if m != 0 { unsafe { PostMessageW(HWND_BROADCAST, m, h as usize, 0); } }
 }
 
 pub(crate) fn label() -> &'static str {
@@ -239,20 +217,6 @@ mod tests {
         let _lock = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev = SHOWN.swap(on, Relaxed);
         Guard { _lock, prev }
-    }
-
-    #[test]
-    fn marker_persistence_defaults_to_shown_and_round_trips() {
-        let dir = std::env::temp_dir().join(format!("rx-shortcut-arrow-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let path = dir.join("no-shortcut-arrows");
-        assert!(load_in(&path));
-        assert!(set_in(&path, true)); // idempotent when marker is already absent
-        assert!(set_in(&path, false));
-        assert!(!load_in(&path));
-        assert!(set_in(&path, true));
-        assert!(load_in(&path));
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

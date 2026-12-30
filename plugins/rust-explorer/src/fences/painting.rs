@@ -151,7 +151,7 @@ pub(crate) unsafe fn paint(h: HWND, i: usize) {
             // Draw the cached high-DPI GpBitmap directly. The old HICON round-trip (GpBitmap -> GDI HICON -> GpBitmap
             // through GdipCreateBitmapFromHICON) dropped most of a shell-provided RGBA icon's pixels; Notepad--'s
             // blue document icon became only its thin outline. This is the same cached bitmap the desktop paints.
-            let gp = desk_icons::ensure_cached(idx, ipx);
+            let gp = desk_icons::ensure_cached(crate::desk_round::index(name, idx), ipx);
             if !gp.is_null() {
                 if let Some(sc_) = Scratch::new(ipx, ipx) {
                     draw_cached_icon_gp(sc_.dc, gp, ipx);

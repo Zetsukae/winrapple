@@ -121,6 +121,7 @@ pub(crate) enum Op {
     HotPass, // asks for the hotspot's password
     UiLang, // the language of every WinRust program
     MiniButton,
+    DeskLook(winrust_common::desk_look::Look), // the shortcut arrows and the shape of app icons
     Look(u8), Aurora, Motion, Terminal, // WinRust look settings (look.rs), the Aurora backdrop toggle (glass/back.rs), the WinRust look in Windows Terminal
     Appearance(crate::look::Appearance),
     Gallery, // show or hide the standard WinRust styles below this row

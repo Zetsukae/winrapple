@@ -21,6 +21,7 @@ pub mod bt;
 pub mod calm;
 pub mod crash;
 pub mod desktop;
+pub mod desk_look;
 pub mod deskicons;
 pub mod dev_updates;
 pub mod dialog;
