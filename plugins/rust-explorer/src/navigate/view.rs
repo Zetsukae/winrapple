@@ -56,6 +56,7 @@ pub(crate) fn toggle_view(h: HWND) {
 }
 
 fn toggle_view_opt(h: HWND, persist: bool) {
+    column_view::off(h);
     ui::smooth_scroll::cancel_all();
     let keep = chosen();
     let on = ST.with_borrow_mut(|st| { st.thumbs = !st.thumbs; st.thumbs });
@@ -71,6 +72,7 @@ fn toggle_view_opt(h: HWND, persist: bool) {
 /// Switches the folder window to List view (small icons, top to bottom in columns).
 pub(crate) fn set_list(h: HWND) {
     if this_pc(&cur_dir()) { return; }
+    column_view::off(h);
     super::zoom::cancel_pending(h);
     ui::smooth_scroll::cancel_all();
     let keep = chosen();
@@ -90,7 +92,15 @@ pub(crate) fn set_list(h: HWND) {
 fn choose_again(keep: &[PathBuf]) { if !desk() && !keep.is_empty() { unsafe { select_paths(keep) }; } }
 
 /// Thumbnails (true) or details, whichever is not showing yet.
+/// The details view, without a word about it in what is remembered of the folder.
+pub(crate) fn plain_details(h: HWND) {
+    super::zoom::cancel_pending(h);
+    set_thumbs_opt(h, false, false);
+}
+
 pub(crate) fn set_thumbs(h: HWND, on: bool) {
+    // the columns showed details already: nothing below would remember the choice
+    if column_view::off(h) && !on && !ui::searching() && !in_zip() { folders::remember_view(h, &cur_dir(), (false, view_size())); }
     super::zoom::cancel_pending(h);
     set_thumbs_opt(h, on, true);
 }
@@ -161,6 +171,7 @@ pub(crate) fn set_thumb_size(h: HWND, size: i32) {
 }
 
 pub(super) fn set_thumb_size_opt(h: HWND, size: i32, persist: bool) {
+    column_view::off(h);
     ui::smooth_scroll::cancel_all();
     let keep = chosen();
     let was_list = viewmode::list();

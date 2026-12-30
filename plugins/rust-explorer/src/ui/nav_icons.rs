@@ -57,6 +57,7 @@ fn source(path: &Path, home: &Path, onedrive: Option<&Path>) -> Source {
     let text = path.to_string_lossy();
     match &*text {
         RECENT | FAVORITES | SAVENET => Source::Glyph,
+        page if labels::page(page).is_some() => Source::Glyph,
         MAPDRIVE => Source::Shell(NETWORK.into()),
         THIS_PC => Source::Shell(PC.into()),
         HOME => Source::Shell(HOME.into()),

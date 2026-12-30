@@ -95,7 +95,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         jobs::cancel();
         return true;
     }
-    if vk == 0x1B && mods == 0 && !desk() && ui::searching() && !ui::recent() {
+    if vk == 0x1B && mods == 0 && !desk() && ui::searching() && ui::page().is_none() {
         nav(h, true); // Esc closes the search, as in Explorer
         return true;
     }
@@ -144,7 +144,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
                 toggle_show_hidden();
                 reload_kept(h);
             }
-            Action::ExplorerRefresh if ui::recent() => { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); show_recent(h); }
+            Action::ExplorerRefresh if ui::page().is_some() => { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); show_page(h, &ui::page().unwrap()); }
             Action::ExplorerRefresh => { // reload, then keep the selected rows (the renamed file) selected and in view
                 if showing_drives() || is_home(&dir) || sh::is_portable(&dir) { ui::nav_refresh(); }
                 if !desk() { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); }
@@ -155,6 +155,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         }
         return true;
     }
+    if mods == 0 && matches!(vk, 0x25 | 0x27) && column_view::key(h, vk, &paths) { return true; }
     let (active, tabs) = ST.with_borrow(|st| (st.active, st.tabs.len()));
     if let Some(i) = tab_key(&sc::snapshot(), vk, mods, active, tabs).filter(|_| !desk()) {
         if i != active { tab_select(h, i); } else { ui::reveal_active_tab(); }
@@ -173,10 +174,11 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         return true;
     }
     if mods == (sc::MOD_CONTROL | sc::MOD_SHIFT) {
-        if !desk() && matches!(vk, 0x31..=0x36) {
+        if !desk() && matches!(vk, 0x31..=0x37) {
             match vk {
                 0x35 => set_list(h),
                 0x36 => set_thumbs(h, false),
+                0x37 => column_view::choose(h),
                 _ => set_thumb_size(h, [256, 96, 48, viewmode::SMALL][vk as usize - 0x31]),
             }
             return true;

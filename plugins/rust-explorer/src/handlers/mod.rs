@@ -133,7 +133,7 @@ pub(super) unsafe fn on_create(h: HWND) -> LRESULT {
             preview::attach(glist);
         }
         ST.with_borrow_mut(|st| { st.list = list; st.main_list = list; st.glist = glist; st.ghiml = ghiml; st.tab = tab; st.edit = edit; st.tabs = vec![Tab::new(PathBuf::new())]; });
-        if !desk() { details::init(h); }
+        if !desk() { details::init(h); column_view::init(h); }
         if !desk() { ui::place_edit(tab); }
         clipcue::listen(h); // cut / copied files wait with a cue (#681)
         let _ = sh::register_drop(list as _, h as isize);
@@ -164,7 +164,7 @@ pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
             4 => nav(h, true),
             5 => nav(h, false),
             6 => { if let Some(p) = up_target(&cur_dir()) { go(h, p) } }
-            7 => { clear_shares(); forget_sizes(); rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); ui::nav_refresh(); if ui::recent() { show_recent(h) } else { reload_kept(h) } }
+            7 => { clear_shares(); forget_sizes(); rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); ui::nav_refresh(); if let Some(page) = ui::page() { show_page(h, &page) } else { reload_kept(h) } }
             8 => viewmode::drop_down(h),
             9 => search_focus(),
             10..=14 => {
@@ -190,7 +190,7 @@ pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 });
             }
             20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::SAVENET) => { if let Some(p) = ui::place_to_save() { edit_pin(h, &p, pins::Action::Pin); } }
-            20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::RECENT) => show_recent(h),
+            20 if ui::nav_path(lp as usize).is_some_and(|p| ui::page_label(&p.to_string_lossy()).is_some()) => show_page(h, &ui::nav_path(lp as usize).unwrap().to_string_lossy()),
             20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::FAVORITES) => labels::flip_folded(),
             20 => { if let Some(p) = ui::nav_path(lp as usize) { if is_bin(&p) { activate(h, p, true); } else { open_path(h, p); } } } // a folder in the left pane
             23 => bg_menu(h, None), // the folder menu: a long list leaves no empty spot to right-click (#320)

@@ -124,7 +124,19 @@ fn drain_pending() {
     }
 }
 
+/// The coloured labels of what was renamed or moved go with it; `back`: it was undone.
+fn labels_follow(action: &UndoAction, back: bool) {
+    let mut pairs = match action {
+        UndoAction::Rename { from, to } => vec![(from.clone(), to.clone())],
+        UndoAction::Renames(pairs) | UndoAction::Move(pairs) => pairs.clone(),
+        _ => return,
+    };
+    if back { for p in &mut pairs { std::mem::swap(&mut p.0, &mut p.1); } }
+    labels::moved(&pairs);
+}
+
 pub(super) fn record(action: UndoAction) {
+    labels_follow(&action, false);
     if OPERATING.get() {
         PENDING.with_borrow_mut(|p| p.push(HistoryEvent::Action(action)));
     } else {

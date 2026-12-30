@@ -57,6 +57,7 @@ pub(crate) const WM_DROP_TRANSFER: u32 = WM_APP + 55; // OLE IDropTarget::Drop -
 
 pub(crate) const WM_SIZE_OPTIONS: u32 = WM_APP + 57; // another Explorer window changed the size cache settings
 pub(crate) const WM_QUICK_LOOK: u32 = WM_APP + 70; // Quick Look worker -> its card: wp = Box<Loaded>
+pub(crate) const WM_COLUMNS: u32 = WM_APP + 71; // folders read for the column view -> its window: wp = Box<Answer>
 pub(crate) const WM_SIZE_RESULTS: u32 = WM_APP + 58; // a batch of folder sizes is ready for this generation
 
 /// Typed handle for a `WM_APP` message whose `WPARAM` carries an owned `Box<T>`.
@@ -104,6 +105,7 @@ impl<T> Msg<T> {
 }
 
 pub(crate) const QUICK_LOOK: Msg<crate::quick_look::Loaded> = Msg::new(WM_QUICK_LOOK);
+pub(crate) const COLUMNS: Msg<crate::column_view::Answer> = Msg::new(WM_COLUMNS);
 pub(crate) const JOB: Msg<crate::jobs::JobDone> = Msg::new(WM_JOB);
 pub(crate) const SHELL_SELECT: Msg<PathBuf> = Msg::new(WM_SHELL_SELECT);
 pub(crate) const DIRSIZE: Msg<(u32, String, u64, u64)> = Msg::new(WM_DIRSIZE);

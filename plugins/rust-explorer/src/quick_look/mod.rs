@@ -1,6 +1,6 @@
 //! Quick Look: Space shows the selected file on a card over its folder, Space or Esc closes it again. The card never takes
 //! the focus, so the arrow keys still go through the files, and it follows them. A picture, the text of a text file or
-//! the icon with kind, size and date. shortcut: a video or PDF shows Windows' thumbnail when there is one, it does not play.
+//! the icon with kind, size and date; a video plays (video.rs). shortcut: a PDF shows Windows' thumbnail when there is one.
 #![allow(unsafe_op_in_unsafe_fn)]
 use crate::{desk_widgets::canvas::{Canvas, MARGIN}, fences::mouse_point, ui::{self, sc}, w};
 use std::{cell::{Cell, RefCell}, mem::zeroed, path::PathBuf, ptr::{null, null_mut}};
@@ -9,6 +9,7 @@ use winrust_common::{motion, style};
 
 mod draw;
 mod load;
+mod video;
 pub(crate) use load::picture;
 pub(crate) use load::Loaded;
 #[cfg(test)]
@@ -16,6 +17,8 @@ mod tests;
 
 const FOLLOW: usize = 1; // looks at the selection
 const FADE: usize = 2;
+const TIME: usize = 3; // of the video
+const WM_OPEN: u32 = WM_USER; // a double click on the video
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
 struct Shown { got: load::Found, path: PathBuf, card: draw::Card, first: usize }
@@ -64,6 +67,7 @@ pub(crate) unsafe fn close() -> bool {
     let h = WND.replace(0) as HWND;
     if h.is_null() { return false; }
     load::forget();
+    video::stop();
     KillTimer(h, FOLLOW);
     if motion::enabled() && IsWindowVisible(h) != 0 { SetTimer(h, FADE, 10, None); } else { DestroyWindow(h); }
     true
@@ -83,6 +87,7 @@ unsafe fn room(h: HWND) -> (i32, i32) {
 }
 
 unsafe fn ask(h: HWND, path: PathBuf) {
+    video::stop(); // the arrow keys went on
     ASKED.set(path.clone());
     let (w, high) = room(h);
     load::ask(h, path, w.max(high), sc(draw::ICON));
@@ -93,7 +98,7 @@ unsafe fn show(h: HWND, l: load::Loaded) {
     if !load::live(l.seq) { return; }
     let Some(got) = l.found else { close(); return };
     let ((w, high), k) = (room(h), ui::scale());
-    let card = draw::measure(&got.body, ((w as f32 / k) as i32, (high as f32 / k) as i32), k);
+    let card = draw::measure(&got.body, got.video, ((w as f32 / k) as i32, (high as f32 / k) as i32), k);
     let (mut r, a): (RECT, _) = (zeroed(), work(h));
     GetWindowRect(h, &mut r);
     if SHOWN.with_borrow(|s| s.is_none()) { r = a; }
@@ -106,6 +111,33 @@ unsafe fn show(h: HWND, l: load::Loaded) {
         ShowWindow(h, SW_SHOWNOACTIVATE);
         SetTimer(h, FADE, 10, None);
     }
+    let film = SHOWN.with_borrow(|s| s.as_ref().filter(|s| s.got.video).map(|s| s.path.clone()));
+    if let Some((path, r)) = film.zip(picture_rect(h)) {
+        video::start(h, &path, r);
+        SetTimer(h, TIME, 100, None);
+    } else {
+        KillTimer(h, TIME);
+    }
+}
+
+/// Where the picture of a video is on the screen.
+unsafe fn picture_rect(h: HWND) -> Option<RECT> {
+    let (x, y, w, high) = SHOWN.with_borrow(|s| s.as_ref().filter(|s| s.got.video).map(|s| draw::picture_at(&s.card, true)))?;
+    let mut r: RECT = zeroed();
+    GetWindowRect(h, &mut r);
+    let (left, top) = (r.left + sc(MARGIN + x), r.top + sc(MARGIN + y));
+    Some(RECT { left, top, right: left + sc(w), bottom: top + sc(high) })
+}
+
+/// The place in the video a point on its line stands for. None: beside it.
+fn place_at((x, y): (i32, i32)) -> Option<f32> {
+    let (w, h) = SHOWN.with_borrow(|s| s.as_ref().filter(|s| s.got.video).map(|s| s.card.size))?;
+    let (from, to) = draw::line_at(w);
+    (y >= h - draw::FOOT && x >= from - 8 && x <= to + 8).then(|| ((x - from) as f32 / (to - from) as f32).clamp(0.0, 1.0))
+}
+
+unsafe fn seek(h: HWND, at: (i32, i32)) {
+    if let Some(f) = place_at(at) { video::seek(f); video::tick(); paint(h); }
 }
 
 fn blend() -> BLENDFUNCTION {
@@ -128,12 +160,13 @@ unsafe fn render(s: &Shown) -> Option<Canvas> {
             name: crate::shown_name(&raw, false),
             size: if s.got.dir { String::new() } else { crate::size_text(s.got.size) },
             date: crate::date_text(s.got.time),
+            time: video::at(),
         },
         None => { // a drive
             let root = s.path.to_string_lossy();
             let (name, kind, room) = ui::drive_info(&root).unwrap_or_else(|| (root.to_string(), "", None));
             let size = room.map_or_else(String::new, |(free, all)| format!("{} / {}", crate::size_text(all - free.min(all)), crate::size_text(all)));
-            draw::Texts { name, kind: kind.into(), size, date: String::new() }
+            draw::Texts { name, kind: kind.into(), size, date: String::new(), time: None }
         }
     };
     let c = Canvas::new(s.card.size)?;
@@ -172,6 +205,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     match m {
         m if m == crate::wm::QUICK_LOOK.id => { show(h, crate::wm::QUICK_LOOK.take(wp)); 0 }
         WM_TIMER if wp == FOLLOW => { follow(h); 0 }
+        WM_TIMER if wp == TIME => { if video::tick() { paint(h); } 0 }
+        WM_WINDOWPOSCHANGED => { if let Some(r) = picture_rect(h) { video::place(r); } DefWindowProcW(h, m, wp, lp) }
         WM_TIMER if wp == FADE => {
             let going = WND.get() != h as isize;
             let a = if going { ALPHA.get().saturating_sub(40) } else { ALPHA.get().saturating_add(32) };
@@ -190,7 +225,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             else if at.1 < draw::HEAD && !on_close(at) { HTCAPTION as LRESULT } // moves the card
             else { HTCLIENT as LRESULT }
         }
+        WM_LBUTTONDOWN => { seek(h, spot(lp)); 0 }
         WM_MOUSEMOVE | WM_MOUSELEAVE => {
+            if m == WM_MOUSEMOVE && wp & 1 != 0 { seek(h, spot(lp)); } // the button is held
             let hot = m == WM_MOUSEMOVE && on_close(spot(lp));
             if HOT.replace(hot) != hot {
                 let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: h, dwHoverTime: 0 };
@@ -199,8 +236,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
             0
         }
-        WM_LBUTTONUP => { if on_close(spot(lp)) { close(); } 0 }
-        WM_LBUTTONDBLCLK if !on_close(spot(lp)) => {
+        WM_LBUTTONUP => {
+            let at = spot(lp);
+            if on_close(at) { close(); } else if place_at(at).is_none() { video::toggle(); }
+            0
+        }
+        WM_LBUTTONDBLCLK | WM_OPEN if m == WM_OPEN || !on_close(spot(lp)) && place_at(spot(lp)).is_none() => {
             let at = SHOWN.with_borrow(|s| s.as_ref().map(|s| (s.path.clone(), s.got.dir)));
             let owner = GetWindow(h, GW_OWNER);
             close();
@@ -219,7 +260,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         }
         WM_NCDESTROY => {
             if WND.get() == h as isize { WND.set(0); } // its folder was closed
-            if WND.get() == 0 { SHOWN.set(None); HOT.set(false); }
+            if WND.get() == 0 { SHOWN.set(None); HOT.set(false); video::stop(); }
             DefWindowProcW(h, m, wp, lp)
         }
         _ => DefWindowProcW(h, m, wp, lp),

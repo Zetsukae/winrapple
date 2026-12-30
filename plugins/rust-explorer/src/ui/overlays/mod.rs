@@ -149,9 +149,25 @@ pub(super) unsafe fn picture(list: HWND, i: usize, cr: RECT) -> Option<RECT> {
 /// Where a details row's icon starts, from the row's left edge: after its check box, if there are any.
 pub(crate) fn icon_x() -> i32 { sc(if checks::on() { 38 } else { 16 }) }
 
-/// Draws the shortcut arrow over the painted .lnk/.url rows `items` that intersect `clip`.
+/// The spot of a tag. `ringed`: with a white edge, over a picture or the selection.
+pub(crate) unsafe fn tag_spot(dc: HDC, x: i32, y: i32, color: u32, ringed: bool) {
+    let r = sc(5);
+    if ringed { fill(dc, rc(x - r - sc(1), y - r - sc(1), x + r + sc(1), y + r + sc(1)), 0xFF_FFFF, sc(12)); }
+    fill(dc, rc(x - r, y - r, x + r, y + r), color, sc(10));
+}
+
+/// Draws the spots of tags on the pictures of the icon views.
+unsafe fn draw_tags(list: HWND, dc: HDC, cr: RECT, clip: RECT, items: &[usize]) {
+    for &i in items {
+        let Some(color) = ST.with(|c| c.try_borrow().ok().and_then(|st| st.rows.get(i).filter(|r| !r.hdr).map(|r| st.dir.join(&r.name)))).and_then(|p| labels::color(&p)) else { continue };
+        if let Some(r) = picture(list, i, cr) && rects_intersect(r, clip) { tag_spot(dc, r.right - sc(5), r.bottom - sc(6), color, true); }
+    }
+}
+
+/// Draws the shortcut arrow over the painted .lnk/.url rows `items` that intersect `clip`, and in the icon views the tags.
 pub(crate) unsafe fn draw_link_arrows_for(list: HWND, dc: HDC, cr: RECT, clip: RECT, details: bool, items: &[usize]) {
     if items.is_empty() || !non_empty_rect(clip) { return; }
+    if !details { draw_tags(list, dc, cr, clip, items); }
     let (mut iw, mut ih) = (0, 0);
     if details {
         let himl = SendMessageW(list, LVM_GETIMAGELIST, LVSIL_SMALL as usize, 0);

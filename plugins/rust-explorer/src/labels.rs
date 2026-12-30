@@ -1,7 +1,10 @@
 //! rust-explorer: colour labels of folders (#2191). A labelled folder is a favorite: it shows its colour on its tab and in the left
 //! pane, which lists all of them under "Favorites". `%APPDATA%\WinRust\folder-labels.txt`, one `colour<TAB>folder` per line.
+//! Files have theirs in `file-tags.txt`, written the same way. Both show a spot beside the name, and all of one colour together
+//! are a page of the left pane's "Tags" (finding/recent.rs). A name follows what the Explorer itself renames and moves.
 
 use super::*;
+use std::collections::HashMap;
 use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject, HBITMAP};
 
 /// The colours, in the menu's order: name in the file, 0x00BBGGRR. Strong enough for light and dark windows.
@@ -12,7 +15,13 @@ const COLORS: [(&str, u32); 7] = [
 
 type Label = (usize, PathBuf); // place in COLORS, folder
 
-thread_local! { static LABELS: RefCell<Vec<Label>> = const { RefCell::new(Vec::new()) }; } // as last read, for painting
+thread_local! { // as last read, for painting
+    static LABELS: RefCell<Vec<Label>> = const { RefCell::new(Vec::new()) };
+    static FILES: RefCell<HashMap<String, Label>> = RefCell::new(HashMap::new()); // by the path in small letters: there can be many
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Of { Folders, Files }
 
 fn color_name(i: usize) -> &'static str {
     match i {
@@ -27,12 +36,33 @@ fn color_name(i: usize) -> &'static str {
 }
 
 pub(crate) fn menu_label() -> &'static str {
-    t!("Цветная метка", "Color label", ar: "تسمية لونية", ja: "色ラベル", pt: "Etiqueta de cor", zh: "颜色标签", es: "Etiqueta de color", de: "Farbmarkierung", fr: "Étiquette de couleur", tr: "Renk etiketi", tw: "顏色標籤", ko: "색 라벨", uk: "Кольорова мітка", pl: "Etykieta koloru")
+    t!("Теги", "Tags", ar: "الوسوم", ja: "タグ", pt: "Etiquetas", zh: "标签", cs: "Štítky", es: "Etiquetas", de: "Tags", fr: "Tags", tr: "Etiketler", tw: "標籤", ko: "태그", uk: "Теги", pl: "Tagi")
 }
 
 pub(crate) fn favorites_label() -> &'static str {
     t!("Избранное", "Favorites", ar: "المفضلة", ja: "お気に入り", pt: "Favoritos", zh: "收藏", es: "Favoritos", de: "Favoriten", fr: "Favoris", tr: "Sık kullanılanlar", tw: "我的最愛", ko: "즐겨찾기", uk: "Вибране", pl: "Ulubione")
 }
+
+/// The page of the left pane with everything of one colour; as a query, like `ui::RECENT`.
+const PAGE: &str = "::tag:";
+pub(crate) fn page(q: &str) -> Option<usize> { COLORS.iter().position(|c| Some(c.0) == q.strip_prefix(PAGE)) }
+/// The name and the colour of that page.
+pub(crate) fn page_look(q: &str) -> Option<(&'static str, u32)> { page(q).map(|i| (color_name(i), COLORS[i].1)) }
+
+/// The colours in use, as pages.
+pub(crate) fn pages() -> Vec<PathBuf> {
+    let used = |i: usize| LABELS.with_borrow(|v| v.iter().any(|l| l.0 == i)) || FILES.with_borrow(|v| v.values().any(|l| l.0 == i));
+    (0..COLORS.len()).filter(|&i| used(i)).map(|i| format!("{PAGE}{}", COLORS[i].0).into()).collect()
+}
+
+/// Everything of colour `i`: folders and files.
+pub(crate) fn tagged(i: usize) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = LABELS.with_borrow(|v| v.iter().filter(|l| l.0 == i).map(|l| l.1.clone()).collect());
+    FILES.with_borrow(|v| all.extend(v.values().filter(|l| l.0 == i).map(|l| l.1.clone())));
+    all
+}
+
+fn file_of(of: Of) -> PathBuf { if of == Of::Files { file().with_file_name("file-tags.txt") } else { file() } }
 
 fn file() -> PathBuf { PathBuf::from(env::var_os("APPDATA").unwrap_or_default()).join(r"WinRust\folder-labels.txt") }
 
@@ -69,8 +99,8 @@ fn reorder(v: &mut Vec<Label>, from: usize, to: usize) -> bool {
 }
 
 /// An error: the file is there but cannot be read now, so it must not be replaced.
-fn read() -> std::io::Result<Vec<Label>> {
-    match fs::read_to_string(file()) {
+fn read(of: Of) -> std::io::Result<Vec<Label>> {
+    match fs::read_to_string(file_of(of)) {
         Ok(text) => Ok(parse(&text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e),
@@ -79,12 +109,17 @@ fn read() -> std::io::Result<Vec<Label>> {
 
 /// Reads the labels again; true when they changed.
 pub(crate) fn reload() -> bool {
-    let Ok(new) = read() else { return false };
-    LABELS.with_borrow_mut(|v| *v != new && { *v = new; true })
+    let folders = read(Of::Folders).is_ok_and(|new| LABELS.with_borrow_mut(|v| *v != new && { *v = new; true }));
+    let by_path = |v: Vec<Label>| v.into_iter().map(|l| (key(&l.1), l)).collect::<HashMap<_, _>>();
+    let files = read(Of::Files).is_ok_and(|new| { let new = by_path(new); FILES.with_borrow_mut(|v| *v != new && { *v = new; true }) });
+    folders || files
 }
 
-/// The label of exactly this folder, not of the folders in it.
+fn key(path: &Path) -> String { path.to_string_lossy().to_lowercase() }
+
+/// The label of exactly this folder, not of the folders in it, or of this file.
 fn of(folder: &Path) -> Option<usize> {
+    if let Some(i) = FILES.with_borrow(|v| (!v.is_empty()).then(|| v.get(&key(folder)).map(|l| l.0)).flatten()) { return Some(i); }
     LABELS.with_borrow(|v| {
         if v.is_empty() { return None; }
         let folder = pins::normalize(folder)?;
@@ -92,31 +127,63 @@ fn of(folder: &Path) -> Option<usize> {
     })
 }
 
-/// The colour to paint for a folder.
+/// The colour to paint for a folder or a file.
 pub(crate) fn color(folder: &Path) -> Option<u32> { of(folder).map(|i| COLORS[i].1) }
 
 pub(crate) fn folders() -> Vec<PathBuf> { LABELS.with_borrow(|v| v.iter().map(|l| l.1.clone()).collect()) }
 
-fn update(change: impl FnOnce(&mut Vec<Label>) -> bool) -> std::io::Result<()> {
+fn update(of: Of, change: impl FnOnce(&mut Vec<Label>) -> bool) -> std::io::Result<()> {
     // two windows must not read the same old list and each overwrite the other's edit
     let _guard = pins::EditLock::acquire()?;
-    let mut v = read()?;
+    let mut v = read(of)?;
     if !change(&mut v) { return Ok(()); }
-    let (file, temp) = (file(), file().with_extension("tmp"));
+    let (file, temp) = (file_of(of), file_of(of).with_extension("tmp"));
     if let Some(d) = file.parent() { fs::create_dir_all(d)?; }
     fs::write(&temp, format(&v))?;
     fs::rename(&temp, &file) // readers see either the complete old list or the complete new one
 }
 
-fn set(folder: &Path, color: Option<usize>) -> std::io::Result<()> {
-    let folder = pins::normalize(folder).ok_or(std::io::ErrorKind::InvalidInput)?;
-    update(|v| { put_label(v, folder, color); true })
+fn set(paths: &[PathBuf], color: Option<usize>) -> std::io::Result<()> {
+    let paths: Option<Vec<PathBuf>> = paths.iter().map(|p| pins::normalize(p)).collect();
+    let (folders, files): (Vec<_>, Vec<_>) = paths.ok_or(std::io::ErrorKind::InvalidInput)?.into_iter().partition(|p| p.is_dir());
+    for (kind, paths) in [(Of::Folders, folders), (Of::Files, files)] {
+        if paths.is_empty() { continue; }
+        update(kind, |v| { for p in paths { put_label(v, p, color); } true })?;
+    }
+    Ok(())
+}
+
+/// The labels under `from` are at `to` now. What was labelled there before is gone.
+fn follow(v: &mut Vec<Label>, from: &Path, to: &Path) -> bool {
+    let (Some(from), Some(to)) = (pins::normalize(from), pins::normalize(to)) else { return false };
+    let moved = |p: &Path| -> Option<PathBuf> {
+        if pins::same_path(p, &from) { return Some(to.clone()); }
+        let (whole, base) = (p.to_string_lossy(), format!(r"{}\", from.to_string_lossy().trim_end_matches('\\')));
+        whole.get(..base.len()).filter(|s| s.to_lowercase() == base.to_lowercase()).map(|_| to.join(&whole[base.len()..]))
+    };
+    let new: Vec<Option<PathBuf>> = v.iter().map(|l| moved(&l.1)).collect();
+    if new.iter().all(Option::is_none) { return false; }
+    let mut at = 0;
+    v.retain(|l| { at += 1; new[at - 1].is_some() || !new.iter().flatten().any(|n| pins::same_path(n, &l.1)) });
+    for l in v.iter_mut() { if let Some(p) = moved(&l.1) { l.1 = p; } }
+    true
+}
+
+/// Renamed or moved by us: (before, now) of each. Without a label on any of them nothing is written.
+pub(crate) fn moved(pairs: &[(PathBuf, PathBuf)]) {
+    if desk() { reload(); }
+    if LABELS.with_borrow(Vec::is_empty) && FILES.with_borrow(HashMap::is_empty) { return; }
+    for kind in [Of::Folders, Of::Files] {
+        // the name is changed already, and a label that stays behind is no reason to stop anybody
+        let _ = update(kind, |v| { let mut any = false; for (from, to) in pairs { any |= follow(v, from, to); } any });
+    }
+    tell(ptr::null_mut());
 }
 
 /// Moves the labelled folder `folder` to place `to` of the Favorites list without it (dragged in the left pane, #2715).
 fn move_to(folder: &Path, to: usize) -> std::io::Result<()> {
     let folder = pins::normalize(folder).ok_or(std::io::ErrorKind::InvalidInput)?;
-    update(|v| match v.iter().position(|(_, p)| pins::same_path(p, &folder)) {
+    update(Of::Folders, |v| match v.iter().position(|(_, p)| pins::same_path(p, &folder)) {
         Some(from) => reorder(v, from, to),
         None => false, // another window removed its label meanwhile
     })
@@ -146,10 +213,10 @@ impl Drop for Spots {
     fn drop(&mut self) { for &b in &self.0 { unsafe { DeleteObject(b); } } }
 }
 
-/// Fills menu `m` with the colours, the one `folder` has ticked, and "Remove label" when it has one.
-unsafe fn fill_menu(m: HMENU, folder: &Path) -> Spots {
+/// Fills menu `m` with the colours, the one that all of `paths` have ticked, and "Remove tag" when one has any.
+unsafe fn fill_menu(m: HMENU, paths: &[PathBuf]) -> Spots {
     if desk() { reload(); } // the desktop has no pane that keeps them up to date
-    let now = of(folder);
+    let now = of(&paths[0]).filter(|&i| paths.iter().all(|p| of(p) == Some(i)));
     let mut spots = Spots(Vec::new());
     for (i, c) in COLORS.iter().enumerate() {
         let id = MENU_COLOR + i as u32;
@@ -158,33 +225,33 @@ unsafe fn fill_menu(m: HMENU, folder: &Path) -> Spots {
         spots.0.push(bmp);
         if now == Some(i) { unsafe { CheckMenuItem(m, id, MF_BYCOMMAND | MF_CHECKED) }; }
     }
-    if now.is_some() {
+    if paths.iter().any(|p| of(p).is_some()) {
         unsafe {
             menu::sep(m);
-            menu::item(m, (MENU_COLOR + COLORS.len() as u32) as usize, "\u{E711}", t!("Убрать метку", "Remove label", ar: "إزالة التسمية", ja: "ラベルを外す", pt: "Remover etiqueta", zh: "移除标签", es: "Quitar etiqueta", de: "Markierung entfernen", fr: "Retirer l’étiquette", tr: "Etiketi kaldır", tw: "移除標籤", ko: "라벨 제거", uk: "Прибрати мітку", pl: "Usuń etykietę"), false);
+            menu::item(m, (MENU_COLOR + COLORS.len() as u32) as usize, "\u{E711}", t!("Убрать тег", "Remove tag", ar: "إزالة الوسم", ja: "タグを外す", pt: "Remover etiqueta", zh: "移除标签", cs: "Odebrat štítek", es: "Quitar etiqueta", de: "Tag entfernen", fr: "Retirer le tag", tr: "Etiketi kaldır", tw: "移除標籤", ko: "태그 제거", uk: "Прибрати тег", pl: "Usuń tag"), false);
         }
     }
     spots
 }
 
 /// The submenu of WinRust's own short menus. Keep the result until the menu is closed.
-pub(crate) unsafe fn append(m: HMENU, folder: &Path) -> Spots {
+pub(crate) unsafe fn append(m: HMENU, paths: &[PathBuf]) -> Spots {
     unsafe {
         let sub = CreatePopupMenu();
-        let spots = fill_menu(sub, folder);
+        let spots = fill_menu(sub, paths);
         menu::submenu(m, "\u{E8EC}", menu_label(), sub);
         spots
     }
 }
 
 /// The colours in a menu of their own: Windows' long menu has one entry for them.
-pub(crate) fn ask(h: HWND, folder: &Path, at: Option<POINT>) {
+pub(crate) fn ask(h: HWND, paths: &[PathBuf], at: Option<POINT>) {
     let id = unsafe {
         let m = CreatePopupMenu();
-        let _spots = fill_menu(m, folder);
+        let _spots = fill_menu(m, paths);
         menu::track_at(h, m, at) as u32
     };
-    if is_color(id) { pick(h, folder, id); }
+    if is_color(id) { pick(h, paths, id); }
 }
 
 pub(crate) fn is_color(id: u32) -> bool { (MENU_COLOR..=MENU_COLOR + COLORS.len() as u32).contains(&id) }
@@ -193,15 +260,26 @@ fn saved(h: HWND, result: std::io::Result<()>) {
     if let Err(e) = result {
         return warn(h, &tf!("Не удалось сохранить метку: {}", "Couldn't save the label: {}", ar: "تعذر حفظ التسمية: {}", ja: "ラベルを保存できませんでした: {}", pt: "Não foi possível salvar a etiqueta: {}", zh: "无法保存标签：{}", es: "No se pudo guardar la etiqueta: {}", de: "Markierung konnte nicht gespeichert werden: {}", fr: "Impossible d’enregistrer l’étiquette : {}", tr: "Etiket kaydedilemedi: {}", tw: "無法儲存標籤：{}", ko: "라벨을 저장할 수 없습니다: {}", uk: "Не вдалося зберегти мітку: {}", pl: "Nie udało się zapisać etykiety: {}", e));
     }
-    ui::nav_refresh_pins();
+    refresh();
+    tell(h);
+}
+
+/// Every other window reads the labels again; null: this one, too.
+fn tell(h: HWND) {
     let message = pins::changed_msg();
     if message != 0 { unsafe { PostMessageW(HWND_BROADCAST, message, h as usize, 0); } }
 }
 
-/// A colour, or "Remove label", was picked for `folder`: every window shows it.
-pub(crate) fn pick(h: HWND, folder: &Path, id: u32) {
+/// Reads the labels again and shows them.
+pub(crate) fn refresh() {
+    if !desk() { return ui::nav_refresh_pins(); }
+    if reload() { unsafe { desk_alpha::invalidate_wallpaper(ST.with_borrow(|st| st.list)) }; }
+}
+
+/// A colour, or "Remove tag", was picked for `paths`: every window shows it.
+pub(crate) fn pick(h: HWND, paths: &[PathBuf], id: u32) {
     let color = Some((id - MENU_COLOR) as usize).filter(|&i| i < COLORS.len());
-    saved(h, set(folder, color));
+    saved(h, set(paths, color));
 }
 
 /// A favorite folder dragged to place `to` of the Favorites list without it.
@@ -229,6 +307,16 @@ mod tests {
         put_label(&mut v, r"C:\b".into(), None);
         put_label(&mut v, r"C:\gone".into(), None);
         assert_eq!(v.iter().map(|l| l.0).collect::<Vec<_>>(), [3, 6]);
+    }
+
+    #[test]
+    fn labels_follow_what_is_renamed_or_moved() {
+        let mut v = parse("red\tC:\\a\\one.txt\nblue\tC:\\a\\sub\\two.txt\ngreen\tC:\\ab\\three.txt\ngray\tD:\\new\\one.txt\n");
+        assert!(follow(&mut v, Path::new(r"c:\A"), Path::new(r"D:\new")));
+        assert_eq!(v, [(0, PathBuf::from(r"D:\new\one.txt")), (4, r"D:\new\sub\two.txt".into()), (3, r"C:\ab\three.txt".into())], "the one that was there is gone");
+        assert!(follow(&mut v, Path::new(r"C:\ab\three.txt"), Path::new(r"C:\ab\Three.txt")) && v[2].1.ends_with("Three.txt"));
+        assert!(!follow(&mut v, Path::new(r"C:\x"), Path::new(r"C:\y")));
+        assert_eq!((page("::tag:blue"), page("::tag:pink"), page("blue"), page(ui::RECENT)), (Some(4), None, None, None));
     }
 
     #[test]

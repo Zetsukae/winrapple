@@ -52,6 +52,18 @@ fn the_card_follows_the_selection() {
             let (mut r, a): (RECT, _) = (zeroed(), work(h));
             GetWindowRect(h, &mut r);
             assert!(r.left >= a.left && r.top >= a.top && r.right <= a.right && r.bottom <= a.bottom, "{name}");
+            if SHOWN.with_borrow(|s| s.as_ref().unwrap().got.video) {
+                let at = || video::at().map_or(0, |t| t.0);
+                pump(&|| at() > 200);
+                video::seek(0.5);
+                pump(&|| at() > video::at().unwrap().1 / 2);
+                video::toggle();
+                pump(&|| { let was = at(); std::thread::sleep(std::time::Duration::from_millis(250)); at() == was });
+                println!("video stands at {:?}", video::at());
+                video::toggle();
+                let was = at();
+                pump(&|| at() > was);
+            }
             if let Some(out) = std::env::var_os("QUICK_SHOT") {
                 let c = SHOWN.with_borrow(|s| render(s.as_ref().unwrap())).unwrap();
                 let mut file = Vec::from(*b"BM");

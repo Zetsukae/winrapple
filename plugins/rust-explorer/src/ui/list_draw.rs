@@ -228,7 +228,7 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             SendMessageW(list, LVM_GETITEMRECT, i, &mut r as *mut _ as isize);
             let right = fitted::rows_right(list, cr.right);
             let base = listbg();
-            let row_bg = zebra::stripe_bg(base, winrust_common::style::style().light(), zebra::on(), i, hdr);
+            let row_bg = zebra::stripe_bg(base, winrust_common::style::style().light(), zebra::on() && !crate::column_view::here(), i, hdr);
             let row_r = rc(0, r.top, cr.right, r.bottom);
             let spacing = compact::cur();
             let pill = rc(sc(CARD_X), r.top + sc(spacing.card_top), right - sc(CARD_X), r.bottom - sc(spacing.card_bottom));
@@ -276,7 +276,10 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
                 fill(dc, rc(frame.left + 1, frame.top + 1, frame.right - 1, frame.bottom - 1), self::pill(), sc(4));
                 fill(dc, rc(frame.left + 1, frame.bottom - sc(2), frame.right - 1, frame.bottom), pal().accent, sc(2));
             } else if seen(rc(x[0], r.top, x[1], r.bottom)) {
-                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, x[1] - sc(8), pill.bottom), if finder { finder::selection(focus).1 } else { pal().text }, DT_LEFT);
+                let tag = if drives { None } else { labels::color(&ST.with_borrow(|st| st.dir.join(&name))) };
+                let end = x[1] - sc(if tag.is_some() { 26 } else { 8 });
+                if let Some(c) = tag { overlays::tag_spot(dc, end + sc(10), (pill.top + pill.bottom) / 2, c, finder); }
+                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, end, pill.bottom), if finder { finder::selection(focus).1 } else { pal().text }, DT_LEFT);
             }
             SelectObject(dc, f_det as HFONT);
             let dim = if finder && focus { mix(pal().accent, finder::selection(true).1, 0.82) } else if sel { mix(pal().dim, pal().text, 0.45) } else { pal().dim };

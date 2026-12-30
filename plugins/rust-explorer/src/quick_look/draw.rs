@@ -2,12 +2,14 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use super::load::{Body, COLUMNS, Found};
 use crate::desk_widgets::canvas::Canvas;
-use windows_sys::Win32::Graphics::Gdi::{DT_CENTER, DT_LEFT};
+use windows_sys::Win32::Graphics::Gdi::{DT_CENTER, DT_LEFT, DT_RIGHT};
 
 /// The strip with the name.
 pub(super) const HEAD: i32 = 42;
 /// Around a picture.
 const PAD: i32 = 10;
+/// Under a video, for the line with its time.
+pub(super) const FOOT: i32 = 34;
 /// Around a text, and the height of its lines.
 const SIDE: i32 = 22;
 const LINE: i32 = 18;
@@ -25,13 +27,13 @@ pub(super) struct Card {
 }
 
 /// `max`: the room on the screen; `scale`: pixels of a unit, a picture is never drawn bigger than it is.
-pub(super) fn measure(body: &Body, max: (i32, i32), scale: f32) -> Card {
+pub(super) fn measure(body: &Body, video: bool, max: (i32, i32), scale: f32) -> Card {
     match body {
         Body::Picture(w, h, _) => {
-            let (w, h) = (*w as f32 / scale, *h as f32 / scale);
-            let k = ((max.0 - 2 * PAD) as f32 / w).min((max.1 - HEAD - PAD) as f32 / h).min(1.0);
+            let (w, h, foot) = (*w as f32 / scale, *h as f32 / scale, if video { FOOT } else { PAD });
+            let k = ((max.0 - 2 * PAD) as f32 / w).min((max.1 - HEAD - foot) as f32 / h).min(1.0);
             let picture = ((w * k).round().max(1.0) as i32, (h * k).round().max(1.0) as i32);
-            Card { size: ((picture.0 + 2 * PAD).max(300), (picture.1 + HEAD + PAD).max(160)), picture, rows: 0 }
+            Card { size: ((picture.0 + 2 * PAD).max(300), (picture.1 + HEAD + foot).max(160)), picture, rows: 0 }
         }
         Body::Text(lines) => {
             let rows = lines.len().clamp(8, ((max.1.min(820) - HEAD - SIDE) / LINE).max(8) as usize);
@@ -41,12 +43,21 @@ pub(super) fn measure(body: &Body, max: (i32, i32), scale: f32) -> Card {
     }
 }
 
+/// Where a picture is: x, y, width, height.
+pub(super) fn picture_at(card: &Card, video: bool) -> (i32, i32, i32, i32) {
+    let foot = if video { FOOT } else { PAD };
+    ((card.size.0 - card.picture.0) / 2, HEAD + (card.size.1 - HEAD - foot - card.picture.1) / 2, card.picture.0, card.picture.1)
+}
+
+/// The line of a video: from and to which x.
+pub(super) fn line_at(w: i32) -> (i32, i32) { (62, w - 62) }
+
 /// The middle of the round button that closes the card.
 pub(super) fn close_at(w: i32) -> (i32, i32) {
     (w - 23, HEAD / 2)
 }
 
-pub(super) struct Texts { pub(super) name: String, pub(super) kind: String, pub(super) size: String, pub(super) date: String }
+pub(super) struct Texts { pub(super) name: String, pub(super) kind: String, pub(super) size: String, pub(super) date: String, pub(super) time: Option<(i64, i64)> }
 
 pub(super) unsafe fn paint(c: &Canvas, card: &Card, found: &Found, t: &Texts, first: usize, light: bool, hot: bool) {
     let (w, h) = (card.size.0 as f32, card.size.1 as f32);
@@ -61,8 +72,19 @@ pub(super) unsafe fn paint(c: &Canvas, card: &Card, found: &Found, t: &Texts, fi
     match &found.body {
         Body::Picture(pw, ph, px) => {
             head(&t.name);
-            let (iw, ih) = (card.picture.0 as f32, card.picture.1 as f32);
-            c.picture((*pw, *ph, px), [(w - iw) / 2.0, HEAD as f32 + (h - (HEAD + PAD) as f32 - ih) / 2.0, iw, ih], if iw > 60.0 && ih > 60.0 { 9.0 } else { 0.0 });
+            let (ix, iy, iw, ih) = picture_at(card, found.video);
+            let [ix, iy, iw, ih] = [ix, iy, iw, ih].map(|v| v as f32);
+            c.picture((*pw, *ph, px), [ix, iy, iw, ih], if iw > 60.0 && ih > 60.0 { 9.0 } else { 0.0 });
+            if let Some((at, all)) = t.time.filter(|_| found.video) {
+                let ((from, to), y) = (line_at(card.size.0), h - FOOT as f32 / 2.0);
+                let (from, long) = (from as f32, (to - from) as f32);
+                let part = long * (at as f32 / all as f32).clamp(0.0, 1.0);
+                c.round(from, y - 2.0, long, 4.0, 2.0, dim & 0x00FF_FFFF | 0x5000_0000);
+                c.round(from, y - 2.0, part.max(4.0), 4.0, 2.0, ink);
+                c.dot(from + part, y, 6.0, ink);
+                c.text(&winrust_common::media::clock(at), [8.0, y - 10.0, from - 18.0, 20.0], (11, 400), dim, DT_RIGHT);
+                c.text(&winrust_common::media::clock(all), [from + long + 10.0, y - 10.0, 46.0, 20.0], (11, 400), dim, DT_LEFT);
+            }
         }
         Body::Text(lines) => {
             head(&t.name);
@@ -98,12 +120,17 @@ mod tests {
     fn the_card_fits_the_screen_and_never_blows_a_picture_up() {
         let max = (1300, 760);
         for (w, h) in [(4000, 3000), (200, 5000), (9000, 40), (1, 1), (16, 16)] {
-            let c = measure(&Body::Picture(w, h, vec![]), max, 2.0);
-            assert!(c.size.0 <= max.0 && c.size.1 <= max.1, "{w}x{h}: {:?}", c.size);
+            for video in [false, true] {
+                let c = measure(&Body::Picture(w, h, vec![]), video, max, 2.0);
+                assert!(c.size.0 <= max.0 && c.size.1 <= max.1, "{w}x{h}: {:?}", c.size);
+                let (x, y, wide, high) = picture_at(&c, video);
+                assert!(x >= 0 && y >= HEAD && x + wide <= c.size.0 && y + high <= c.size.1, "{w}x{h}: {x} {y}");
+            }
+            let c = measure(&Body::Picture(w, h, vec![]), false, max, 2.0);
             assert!(c.picture.0 <= (w / 2).max(1) && c.picture.1 <= (h / 2).max(1) + 1, "{w}x{h}: {:?}", c.picture);
         }
-        assert_eq!(measure(&Body::Text(vec![String::new(); 3]), max, 1.0).rows, 8);
-        let long = measure(&Body::Text(vec![String::new(); 3000]), max, 1.0);
+        assert_eq!(measure(&Body::Text(vec![String::new(); 3]), false, max, 1.0).rows, 8);
+        let long = measure(&Body::Text(vec![String::new(); 3000]), false, max, 1.0);
         assert!(long.size.1 <= max.1 && long.rows > 30);
     }
 }

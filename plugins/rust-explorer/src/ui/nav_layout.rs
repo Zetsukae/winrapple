@@ -24,9 +24,12 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
         nw = nw.min(max_nw);
     }
     let h = (ch - top - status).max(0);
-    let lx = nw + sc(LIST_MARGIN);
+    let mut lx = nw + sc(LIST_MARGIN);
     let side = crate::details::window();
     let dw = crate::details::pane_w((cw - sc(LIST_MARGIN)).max(0), nw);
+    let columns = crate::column_view::window();
+    let mw = crate::column_view::width(cw - nw - dw);
+    if mw > 0 { lx = nw + mw; }
     let new_list_w = (cw - lx - dw).max(0);
     let new_client_w = (new_list_w - nc_w).max(0);
     let live = NAV_DRAG.get().is_some() || NAV_ANIM_ON.get() || crate::details::dragging();
@@ -38,6 +41,7 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
     NAV_LAST_NW.set(nw);
     NAV_LAST_DW.set(dw);
     LAST_SIZE.set((cw, ch));
+    if !columns.is_null() { MoveWindow(columns, nw, top, mw, h, 1); }
     let _gm = overlays::layout_guard(main_list);
     let _gg = overlays::layout_guard(glist);
     // Live resize (drag / animation): the list moves sideways by the same amount its Name column changes, so Date, Type and

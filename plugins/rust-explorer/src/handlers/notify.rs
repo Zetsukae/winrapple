@@ -98,15 +98,18 @@ pub(crate) unsafe fn on_notify(h: HWND, lp: LPARAM) -> LRESULT {
             }
             LVN_ITEMACTIVATE => {
                 let a = &*(lp as *const NMITEMACTIVATE);
+                if column_view::just_opened() { return 0; }
                 open_row(h, a.iItem, a.uKeyFlags);
             }
             NM_CLICK | NM_DBLCLK if nm.hwndFrom == list && !desk() => {
                 let a = &*(lp as *const NMITEMACTIVATE);
+                if column_view::just_opened() { return 0; }
                 if a.iItem >= 0 {
                     // a click on a date heading folds or unfolds its group (details view; the icon view's groups do this themselves)
                     if nm.code == NM_CLICK {
                         let b = ST.with_borrow(|st| usize::try_from(a.iItem).ok().and_then(|i| st.rows.get(i)).filter(|r| r.hdr).map(|r| r.grp as usize));
                         if let Some(b) = b { toggle_collapse(h, b); return 1; }
+                        if !single_click() && column_view::clicked(h, a.iItem, a.uKeyFlags) { return 1; }
                     }
                 } else if (nm.code == NM_CLICK) == single_click() && !(nm.code == NM_CLICK && ui::in_grouped_margin_press()) {
                     // a double click on empty space (a single one in single-click mode) goes up one folder, like QTTabBar (#139)

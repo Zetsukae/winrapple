@@ -25,6 +25,8 @@ pub(crate) struct Loaded {
 
 pub(super) struct Found {
     pub(super) dir: bool,
+    /// The picture is one of a video that can be played.
+    pub(super) video: bool,
     pub(super) body: Body,
     pub(super) size: u64,
     pub(super) time: u64,
@@ -78,7 +80,8 @@ fn found(a: &Ask) -> Option<Found> {
         let px = unsafe { crate::desk_icons::icon_pixels(crate::icon_of(&a.path, m.is_dir()), a.icon) };
         Body::Icon(a.icon, px.map_or_else(|| vec![0; (a.icon * a.icon) as usize], |p| p.into_vec()))
     });
-    Some(Found { dir: m.is_dir(), body, size: m.len(), time: m.last_write_time() })
+    let video = matches!(body, Body::Picture(..)) && crate::preview::is_video(&a.path);
+    Some(Found { dir: m.is_dir(), video, body, size: m.len(), time: m.last_write_time() })
 }
 
 fn text(path: &Path) -> Option<Vec<String>> {

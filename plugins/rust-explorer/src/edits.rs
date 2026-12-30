@@ -26,7 +26,7 @@ pub(super) fn address_focus() {
 /// A path being edited needs the whole address field even when results are visible.
 pub(crate) fn show_search_scope() -> bool {
     if ui::asking() { return true; }
-    if !ui::searching() || ui::recent() { return false; }
+    if !ui::searching() || ui::page().is_some() { return false; }
     let focus = unsafe { GetFocus() };
     focus.is_null() || !ST.with(|s| s.try_borrow().is_ok_and(|st| st.edit == focus))
 }
@@ -42,7 +42,7 @@ pub(super) fn update_search_hint() {
 
 /// Reopen the current query for editing. Recent is a virtual page, not a query.
 fn search_edit_text(query: Option<&str>) -> &str {
-    query.filter(|q| *q != ui::RECENT).unwrap_or_default()
+    query.filter(|q| !q.starts_with("::")).unwrap_or_default()
 }
 
 pub(super) fn search_focus() {

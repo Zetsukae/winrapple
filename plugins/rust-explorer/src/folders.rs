@@ -231,7 +231,8 @@ fn sized((thumbs, size): (bool, i32), usual: i32) -> (bool, i32) { (thumbs, if !
 /// The order and view `dir` is shown in: explicit per-folder entry, else Windows ShellBags, else everywhere/parent/default.
 pub(super) fn for_dir(dir: &Path) -> ((usize, bool), (bool, i32)) {
     let c = synced();
-    resolve_with_bag(&c.v, &c.index, dir, default_view(), (!this_pc(dir) && !is_home(dir) && !no_folder(dir)).then(|| shellbags::for_dir(dir)).flatten())
+    let (sort, view) = resolve_with_bag(&c.v, &c.index, dir, default_view(), (!this_pc(dir) && !is_home(dir) && !no_folder(dir)).then(|| shellbags::for_dir(dir)).flatten());
+    (sort, if column_view::on() && !no_folder(dir) { (false, view.1) } else { view }) // a column is a plain list of names
 }
 #[cfg(test)] fn resolve(v: &[Folder], idx: &HashMap<String, usize>, dir: &Path, usual: (bool, i32)) -> ((usize, bool), (bool, i32)) { resolve_with_bag(v, idx, dir, usual, None) }
 
@@ -253,7 +254,7 @@ fn view_above(dir: &Path, view_of: impl Fn(&str) -> Option<(bool, i32)>) -> Opti
 
 /// The user picked the order shown now for `dir`.
 pub(super) fn remember_sort(from: HWND, dir: &Path) {
-    if ui::recent() { return; } // the order of the recent files, not of the folder behind them
+    if ui::page().is_some() { return; } // the order of the recent or tagged files, not of the folder behind them
     let sort = (SORT_COL.load(Relaxed), SORT_ASC.load(Relaxed));
     edit_entry(from, dir, today(), |v, i| v[i].sort = Some(sort));
 }

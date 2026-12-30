@@ -1,5 +1,6 @@
 //! rust-explorer: "Recent files" of the left pane (#1747): the files Windows itself noted as opened last, shown the way
 //! search hits are. The shortcuts of the user's Recent folder say which; reading them and their targets is a worker's job.
+//! The pages of the tags, everything of one colour, come the same way.
 
 use super::*;
 use winrust_common::reg;
@@ -7,7 +8,7 @@ use winrust_common::reg;
 const MOST: usize = 100;
 
 /// Files for the list on screen, unless the user went on; `done` = no more to come.
-pub(crate) struct Recent { request: u32, rows: Vec<Row>, done: bool }
+pub(crate) struct Recent { page: String, request: u32, rows: Vec<Row>, done: bool }
 
 pub(crate) fn recent_label() -> &'static str { t!("Недавние файлы", "Recent files", ar: "الملفات الأخيرة", ja: "最近使ったファイル", pt: "Arquivos recentes", zh: "最近使用的文件", es: "Archivos recientes", de: "Zuletzt verwendete Dateien", fr: "Fichiers récents", tr: "Son kullanılan dosyalar", tw: "最近使用的檔案", ko: "최근 파일", uk: "Нещодавні файли", pl: "Ostatnie pliki") }
 /// What the date column means here.
@@ -25,18 +26,29 @@ fn allowed_by(track: Option<u32>, show: Option<u32>, no_history: [Option<u32>; 2
     track != Some(0) && show != Some(0) && no_history.iter().all(|p| p.unwrap_or(0) == 0)
 }
 
-/// Shows the recent files in this tab; the folder it was in stays behind them, as with a search.
-pub(crate) fn show_recent(h: HWND) {
-    if !recent_allowed() { return ui::nav_refresh(); } // switched off since the pane was filled: the row goes
+/// Shows the recent files or those of a tag in this tab; the folder it was in stays behind them, as with a search.
+pub(crate) fn show_page(h: HWND, page: &str) {
+    let tag = labels::page(page);
+    if tag.is_none() && !recent_allowed() { return ui::nav_refresh(); } // switched off since the pane was filled: the row goes
     if in_zip() || sh::is_portable(&cur_dir()) { load(h, THIS_PC.into()); } // there every row is taken for a part of the archive or phone
     let (request, hw) = (wm::NETWORK_NAV.bump(), h as isize);
-    SORT_COL.store(1, Relaxed); // newest first; a folder brings its own order back
-    SORT_ASC.store(false, Relaxed);
-    show_rows(h, Vec::new(), true);
+    SORT_COL.store(if tag.is_some() { 0 } else { 1 }, Relaxed); // newest first, tags by name; a folder brings its own order back
+    SORT_ASC.store(tag.is_some(), Relaxed);
+    show_rows(h, page, Vec::new(), true);
+    let (page, tagged) = (page.to_string(), tag.map(labels::tagged));
     std::thread::spawn(move || {
         sh::init();
-        let post = |rows, done| _ = wm::ROWS.post(hw, Answer::Recent(Recent { request, rows, done }));
+        let post = |rows, done| _ = wm::ROWS.post(hw, Answer::Recent(Recent { page: page.clone(), request, rows, done }));
         // a network that does not answer holds up its own files only
+        if let Some(tagged) = tagged {
+            let (far, near): (Vec<_>, Vec<_>) = tagged.into_iter().partition(|p| remote(p));
+            let mut rows = tagged_rows(near);
+            if !far.is_empty() {
+                post(rows.clone(), false);
+                rows.extend(tagged_rows(far));
+            }
+            return post(rows, true);
+        }
         let (far, near): (Vec<_>, Vec<_>) = targets().into_iter().partition(|(p, _)| remote(p));
         let mut found = existing(near);
         if !far.is_empty() {
@@ -49,15 +61,24 @@ pub(crate) fn show_recent(h: HWND) {
 }
 
 pub(crate) fn recent_answered(h: HWND, r: Recent) {
-    if !wm::NETWORK_NAV.is_live(r.request) || !ui::recent() { return; }
+    if !wm::NETWORK_NAV.is_live(r.request) || ui::page().as_deref() != Some(&*r.page) { return; }
     let (mut rows, picked) = (r.rows, selected().2);
     sort_rows(&mut rows, SORT_COL.load(Relaxed), SORT_ASC.load(Relaxed), None);
-    show_rows(h, rows, !r.done);
+    show_rows(h, &r.page, rows, !r.done);
     unsafe { select_paths(&picked) };
 }
 
-fn show_rows(h: HWND, rows: Vec<Row>, live: bool) {
-    prepare_search_list(h, ui::RECENT, rows, recent_label(), "", live);
+/// The files and folders of a tag that are there now; one on a drive that is away keeps its tag.
+fn tagged_rows(paths: Vec<PathBuf>) -> Vec<Row> {
+    paths.into_iter().filter_map(|p| {
+        let m = fs::metadata(&p).ok()?;
+        let size = if m.is_dir() { SIZE_UNKNOWN } else { m.len() };
+        Some(Row { display_date: None, name: p.to_string_lossy().into_owned(), dir: m.is_dir(), size, time: m.last_write_time(), icon: -1, thumb: -2, hdr: false, grp: -1 })
+    }).collect()
+}
+
+fn show_rows(h: HWND, page: &str, rows: Vec<Row>, live: bool) {
+    prepare_search_list(h, page, rows, ui::page_label(page).unwrap_or_default(), "", live);
     ui::place_edit(ST.with_borrow(|st| st.tab));
     ui::nav_dirty(); // the pane highlights where we are
 }

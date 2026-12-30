@@ -128,6 +128,9 @@ pub fn set_search(q: Option<String>) { SEARCHING.set(q); }
 pub fn searching() -> bool { SEARCHING.with_borrow(|query| query.is_some()) }
 /// The left pane's "Recent files" row, no folder either; as a query (no file name has a colon): the list shows those files.
 pub const RECENT: &str = "::recent";
+/// The page of the left pane the list shows: `RECENT` or a tag's (labels.rs).
+pub fn page() -> Option<String> { SEARCHING.with_borrow(|q| q.clone().filter(|q| q.starts_with("::"))) }
+pub(crate) fn page_label(q: &str) -> Option<&'static str> { if q == RECENT { Some(recent_label()) } else { labels::page_look(q).map(|l| l.0) } }
 pub fn recent() -> bool { SEARCHING.with_borrow(|q| q.as_deref() == Some(RECENT)) }
 
 thread_local! {

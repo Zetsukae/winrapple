@@ -101,6 +101,11 @@ pub(crate) unsafe fn fit_browser_columns_w(list: HWND, client_width: i32) {
 
 pub(crate) unsafe fn fit_browser_columns_opt(list: HWND, client_width: i32, redraw_suppressed: bool) {
     if client_width <= 0 || SendMessageW(list, LVM_GETVIEW, 0, 0) != LV_VIEW_DETAILS as isize { return; }
+    if crate::column_view::here() { // only names
+        let cur = widths_now(list);
+        if cur != [client_width, 0, 0, 0] { set_widths_opt(list, cur, [client_width, 0, 0, 0], redraw_suppressed); }
+        return;
+    }
     let (mut want, mut min) = (COL_W.with(|c| c.get()), COL_MIN.with(|c| c.get()));
     if want == [0; 3] {
         want = [1, 2, 3].map(|k| SendMessageW(list, LVM_GETCOLUMNWIDTH, k, 0) as i32);

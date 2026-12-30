@@ -31,6 +31,8 @@ pub(super) const ICONS_ONLY: usize = TYPE_BADGES + 1;
 pub(super) const SHORTCUT_ARROWS: usize = ICONS_ONLY + 1;
 /// Menu id of "Item check boxes" (#2759).
 pub(super) const CHECKS: usize = SHORTCUT_ARROWS + 1;
+/// Menu id of "Columns" (column_view.rs).
+pub(super) const COLUMNS: usize = CHECKS + 1;
 /// Picture sizes of the named icon views, in logical pixels.
 const VIEWS: [i32; 4] = [256, 96, 48, SMALL];
 
@@ -65,7 +67,7 @@ pub(super) fn list_label() -> &'static str { t!("Список", "List", ar: "ق�
 /// Adds the views to menu `m`, the one shown now ticked.
 pub(super) unsafe fn append(m: HMENU) {
     let size = view_size();
-    let now = if ST.with_borrow(|st| st.thumbs) { if list() { LIST } else { FIRST + named(size) } } else { DETAILS };
+    let now = if column_view::on() { COLUMNS } else if ST.with_borrow(|st| st.thumbs) { if list() { LIST } else { FIRST + named(size) } } else { DETAILS };
     let rows = [
         (0, "\u{E91B}", t!("Огромные значки", "Extra large icons", ar: "أيقونات كبيرة جدًا", ja: "特大アイコン", pt: "Ícones extra grandes", zh: "超大图标", es: "Íconos muy grandes", de: "Extra große Symbole", fr: "Très grandes icônes", tr: "Çok büyük simgeler", tw: "超大圖示", ko: "아주 큰 아이콘", uk: "Величезні значки", pl: "Bardzo duże ikony")),
         (1, "\u{E80A}", large_label()),
@@ -76,6 +78,7 @@ pub(super) unsafe fn append(m: HMENU) {
     ];
     for (i, glyph, label) in rows { unsafe { menu::item(m, FIRST + i, glyph, &format!("{label}\tCtrl+Shift+{}", i + 1), FIRST + i == now) }; }
     unsafe {
+        menu::item(m, COLUMNS, "\u{E89F}", &format!("{}\tCtrl+Shift+7", column_view::label()), now == COLUMNS);
         if can_apply_all() {
             menu::sep(m);
             menu::item(m, APPLY_ALL, "\u{E8B3}", apply_all_label(), false);
@@ -113,6 +116,7 @@ pub(super) fn pick(h: HWND, id: usize) {
         return;
     }
     if id == LIST { return set_list(h); }
+    if id == COLUMNS { return column_view::choose(h); }
     if id == COMPACT_VIEW { return toggle_compact(); }
     if id == ZEBRA_ROWS { return ui::zebra::toggle(); }
     if id == SMOOTH_SCROLL { return ui::smooth_scroll::toggle(); }
@@ -151,11 +155,11 @@ mod tests {
 
     #[test]
     fn view_menu_ids_are_covered_and_disjoint_from_ownstyle() {
-        let range = FIRST..=CHECKS;
-        for id in [FIRST, LIST, DETAILS, APPLY_ALL, COMPACT_VIEW, ZEBRA_ROWS, SMOOTH_SCROLL, NAV_ICONS, FIT_COLUMNS, TYPE_BADGES, ICONS_ONLY, SHORTCUT_ARROWS, CHECKS] {
-            assert!(range.contains(&id), "{id} must stay inside FIRST..=CHECKS");
+        let range = FIRST..=COLUMNS;
+        for id in [FIRST, LIST, DETAILS, APPLY_ALL, COMPACT_VIEW, ZEBRA_ROWS, SMOOTH_SCROLL, NAV_ICONS, FIT_COLUMNS, TYPE_BADGES, ICONS_ONLY, SHORTCUT_ARROWS, CHECKS, COLUMNS] {
+            assert!(range.contains(&id), "{id} must stay inside FIRST..=COLUMNS");
         }
-        const { assert!(CHECKS < ownstyle::FIRST, "View menu ids must stay below ownstyle::FIRST") };
+        const { assert!(COLUMNS < ownstyle::FIRST, "View menu ids must stay below ownstyle::FIRST") };
         const { assert!(FIRST >= 100, "View menu ids must not collide with folder menu ids 1..=99") };
     }
 }

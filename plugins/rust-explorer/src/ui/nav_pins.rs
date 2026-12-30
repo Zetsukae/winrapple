@@ -210,8 +210,10 @@ pub fn nav_refresh_pins() {
     nav_follow();
     if labels::reload() {
         nav_refresh();
-        let tabs = ST.with_borrow(|st| st.tab);
-        if !tabs.is_null() { unsafe { InvalidateRect(tabs, ptr::null(), 0); } }
+        let (tabs, list) = ST.with_borrow(|st| (st.tab, st.list));
+        for w in [tabs, list] { if !w.is_null() { unsafe { InvalidateRect(w, ptr::null(), 0); } } }
+        // a page of tags is read again: something may have left it
+        if let Some(p) = page().filter(|p| labels::page(p).is_some()) { crate::finding::show_page(unsafe { GetParent(NAVWND.get() as HWND) }, &p); }
         return;
     }
     if section_folded(Section::Quick) { return; } // the Quick access rows are hidden: nothing in them shows, hides or moves

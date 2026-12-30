@@ -360,7 +360,7 @@ mod tests {
         // bg_menu direct items (including PR #2922's 67), viewmode, ownstyle, layouts, app_menu, newfile
         let taken: &[std::ops::RangeInclusive<usize>] = &[
             1..=69,
-            viewmode::FIRST..=viewmode::CHECKS,
+            viewmode::FIRST..=viewmode::COLUMNS,
             ownstyle::FIRST..=ownstyle::LAST,
             90..=91,
             100..=500,

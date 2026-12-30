@@ -5,6 +5,7 @@ pub(super) use icon_groups::fill_icon_groups;
 pub(super) use icon_groups::fill_icon_groups_at;
 #[cfg(test)]
 pub(super) use rows::rows_of;
+pub(crate) use rows::rows_sorted;
 
 mod folder_path;
 mod group;

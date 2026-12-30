@@ -1,5 +1,5 @@
 #![allow(unsafe_op_in_unsafe_fn)]
-//! The three sections of the left pane — Quick access, Drives and Network: each heading folds its rows on a click.
+//! The sections of the left pane — Quick access, Drives, Devices, Network and Tags: each heading folds its rows on a click.
 //! The folded state lasts while the window is open (no file is written).
 use super::*;
 use super::nav_pins::NAV;
@@ -10,7 +10,7 @@ mod save;
 pub(crate) use save::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Section { Quick, Drives, Devices, Network }
+pub enum Section { Quick, Drives, Devices, Network, Tags }
 
 thread_local! { static FOLDED: Cell<u8> = const { Cell::new(0) }; }
 
@@ -100,6 +100,13 @@ pub fn nav_init(h: HWND) {
             v.push(NavItem { path: PathBuf::from(format!(r"\\wsl.localhost\{d}\")), title: d, glyph: "\u{E756}", cap: None, sec: None });
         }
         v.push(NavItem { title: t!("Подключить сетевой диск…", "Map network drive…", ar: "تعيين محرك أقراص الشبكة…", ja: "ネットワーク ドライブの割り当て…", pt: "Mapear unidade de rede…", zh: "映射网络驱动器…", es: "Conectar a unidad de red…", fr: "Connecter un lecteur réseau…", ko: "네트워크 드라이브 연결…", tw: "連線網路磁碟機…", uk: "Підключити мережевий диск…", de: "Netzlaufwerk verbinden…", pl: "Mapuj dysk sieciowy…").into(), path: PathBuf::from(MAPDRIVE), glyph: "\u{E710}", cap: None, sec: None });
+    }
+    let pages = labels::pages();
+    if !pages.is_empty() {
+        v.push(head(Section::Tags, labels::menu_label()));
+        if !section_folded(Section::Tags) {
+            v.extend(pages.into_iter().map(|p| NavItem { title: page_label(&p.to_string_lossy()).unwrap_or_default().into(), path: p, glyph: "\u{E91F}", cap: None, sec: None }));
+        }
     }
     set_save_row(&mut v, place_to_save().is_some());
     DRIVES.set(drives);
