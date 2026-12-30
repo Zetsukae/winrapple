@@ -13,6 +13,16 @@ pub(super) fn month(y: i32, m: i32, first: i32) -> (i32, i32) {
     ((weekday(y, m, 1) - first).rem_euclid(7), days)
 }
 
+/// The day of the month `n` days after a date, or before it; `n` is less than a month.
+pub(super) fn day_after((y, m, d): (i32, i32, i32), n: i32) -> i32 {
+    let long = |m: i32| month(y, (m - 1).rem_euclid(12) + 1, 0).1; // the year is only for February, whose neighbours are in the same one
+    match d + n {
+        day if day < 1 => day + long(m - 1),
+        day if day > long(m) => day - long(m),
+        day => day,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -24,5 +34,6 @@ mod tests {
         assert_eq!(month(2026, 12, 6), (2, 31)); // weeks from Sunday
         assert_eq!(month(2028, 2, 0), (1, 29));
         assert_eq!(month(2100, 2, 0).1, 28);
+        assert_eq!([day_after((2026, 12, 30), 4), day_after((2027, 1, 1), -4), day_after((2028, 3, 1), -1), day_after((2026, 12, 30), 0)], [3, 28, 29, 30]);
     }
 }

@@ -11,20 +11,27 @@ fn a_card_is_solid_inside_and_clear_outside() {
     unsafe {
         gdiplus();
         ui::init_scale();
-        for kind in ALL {
-            let c = canvas::Canvas::new(draw::size(kind)).unwrap();
-            draw::paint(&c, kind, true, &data::now(), &data::load(), &Default::default());
+        for (kind, size) in ALL.into_iter().flat_map(|k| SIZES.map(|s| (k, s))) {
+            let c = canvas::Canvas::new(draw::size(size)).unwrap();
+            draw::paint(&c, kind, size, true, &data::now(), &data::load(), &Default::default());
             let (px, s) = (c.s.pixels(), &c.s);
             let alpha = |x: i32, y: i32| px[(y * s.w + x) as usize] >> 24;
-            assert!(alpha(s.w / 2, s.h / 2) > 240, "{kind:?}");
-            assert_eq!(alpha(0, 0), 0, "{kind:?}");
+            assert!(alpha(s.w / 2, s.h / 2) > 240, "{kind:?} {size:?}");
+            assert_eq!(alpha(0, 0), 0, "{kind:?} {size:?}");
             // text that forgets the alpha leaves holes, one that forgets to premultiply is brighter than its alpha
-            assert!(px.iter().all(|&p| [16, 8, 0].iter().all(|b| p >> b & 255 <= p >> 24)), "{kind:?}");
+            assert!(px.iter().all(|&p| [16, 8, 0].iter().all(|b| p >> b & 255 <= p >> 24)), "{kind:?} {size:?}");
         }
     }
 }
 
-/// WIDGETS_SHOT=out.bmp, a drawn wallpaper with the four cards on it, light and dark; WIDGETS_SCALE in percent.
+#[test]
+fn the_date_beside_the_clock_is_in_our_language() {
+    let now = data::Now { date: [2026, 12, 30], time: [10, 9, 36], first_day: 0 };
+    let text = unsafe { draw::day_and_month(&now) };
+    assert!(text.starts_with("30 ") && text.len() > 5 || text == "December 30", "{text}");
+}
+
+/// WIDGETS_SHOT=out.bmp, a drawn wallpaper with every card on it in every size, light and dark; WIDGETS_SCALE in percent.
 #[test]
 #[ignore = "makes a picture for people, checks nothing"]
 fn widgets_picture() {
@@ -32,7 +39,7 @@ fn widgets_picture() {
     unsafe {
         gdiplus();
         ui::set_dpi(std::env::var("WIDGETS_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(200) * 96 / 100);
-        let (w, h) = (sc(1370), sc(460));
+        let (w, h) = (sc(1900), sc(1600));
         let song = music::invent(std::env::var_os("WIDGETS_COVER"));
         let mut px: Vec<u32> = (0..w * h).map(|i| {
             let (x, y) = (i % w, i / w);
@@ -42,16 +49,18 @@ fn widgets_picture() {
         let now = data::Now { date: [2026, 12, 30], time: [10, 9, 36], first_day: 0 };
         for (row, light) in [true, false].into_iter().enumerate() {
             let mut left = 40;
-            for kind in ALL {
-                let c = canvas::Canvas::new(draw::size(kind)).unwrap();
-                draw::paint(&c, kind, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song);
-                let (x0, y0) = (sc(left - canvas::MARGIN), sc(40 + row as i32 * 210 - canvas::MARGIN));
+            for (kind, size) in SIZES.into_iter().flat_map(|s| ALL.map(|k| (k, s))) {
+                let c = canvas::Canvas::new(draw::size(size)).unwrap();
+                let top = row as i32 * 780 + [40, 217, 394][size as usize];
+                if kind == Kind::Clock { left = 40; }
+                draw::paint(&c, kind, size, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song);
+                let (x0, y0) = (sc(left - canvas::MARGIN), sc(top - canvas::MARGIN));
                 for (i, p) in c.s.pixels().into_iter().enumerate() {
                     let at = ((y0 + i as i32 / c.s.w) * w + x0 + i as i32 % c.s.w) as usize;
                     let (under, a) = (px[at], p >> 24);
                     px[at] = [16, 8, 0].iter().fold(0, |o, b| o | ((p >> b & 255) + (under >> b & 255) * (255 - a) / 255).min(255) << b);
                 }
-                left += draw::size(kind).0 + draw::GAP;
+                left += draw::size(size).0 + draw::GAP;
             }
         }
         let mut file = Vec::from(*b"BM");
@@ -202,6 +211,28 @@ fn widgets_come_move_and_go() {
         pick(FIRST + Kind::Music as usize);
         sync(desk);
         assert!(!at(Kind::Music).is_null() && IsWindowVisible(at(Kind::Music)) == 0);
+        // another size: it stands on other cells, shows itself anew, and keeps clear of the others
+        for k in ALL { if at(k).is_null() { pick(FIRST + k as usize); } }
+        sync(desk);
+        music::invent(None);
+        beat(at(Kind::Music));
+        for size in [Size::Large, Size::Small, Size::Medium] {
+            for k in [Kind::Clock, Kind::Music] {
+                store::resize(k, size);
+                sync(desk);
+                let (h, b) = (at(k), CARDS.with_borrow(|c| c[k as usize].block.clone().unwrap()));
+                let cells = draw::cells(size);
+                assert_eq!((b.rect[2] - b.rect[0], b.rect[3] - b.rect[1]), (cells.0 * b.cell.0, cells.1 * b.cell.1), "{k:?} {size:?}");
+                let (r, side) = (card(h), draw::size(size));
+                let z = dpi_of(h) as f32 / 96.0;
+                assert!(((r[2] - r[0]) as f32 - side.0 as f32 * z).abs() < 4.0 && ((r[3] - r[1]) as f32 - side.1 as f32 * z).abs() < 4.0, "{k:?} {size:?} {r:?}");
+                assert_eq!(store::load()[k as usize].at, Some((b.rect[0], b.rect[1])));
+            }
+            let cards: Vec<_> = ALL.iter().filter(|&&k| !at(k).is_null()).map(|&k| card(at(k))).collect();
+            for (i, a) in cards.iter().enumerate() {
+                assert!(cards[i + 1..].iter().all(|b| a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1]), "{cards:?}");
+            }
+        }
         // a screen that is gone: the card comes to the main one, its own place stays written down
         pick(FIRST);
         sync(desk);

@@ -6,7 +6,7 @@
 use crate::{desk::{self, Block, Grid}, fences::{lower_fence, mouse_point}, menu, ui::{self, sc}, w};
 use std::{cell::{Cell, RefCell}, mem::zeroed, ptr::{null, null_mut}};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent}, WindowsAndMessaging::*}};
-use winrust_common::{desk_widgets::{self as store, ALL, Kind}, style, t};
+use winrust_common::{desk_widgets::{self as store, ALL, Kind, SIZES, Size}, style, t};
 
 pub(crate) mod canvas;
 mod data;
@@ -19,17 +19,19 @@ mod tests;
 /// The menu's rows, one per widget from here on.
 pub(crate) const FIRST: usize = 92;
 const REMOVE: usize = 1;
+const SIZE: usize = 2; // three rows from here on
 const WM_MOUSELEAVE: u32 = 0x02A3; // not among windows-sys' messages
 
-/// What a card shows and its scale; it is drawn again when this changes.
+/// What a card shows, its scale and its size; it is drawn again when this changes.
 #[derive(PartialEq)]
-struct Shown(data::Now, data::Load, bool, u32, music::Song);
+struct Shown(data::Now, data::Load, bool, u32, music::Song, Size);
 
 /// A card's window, the place it was given (as in the file) and the one it has: other cells when those are not there now.
 #[derive(Clone, Default)]
 struct Card {
     h: isize,
     at: Option<(i32, i32)>,
+    size: Size,
     block: Option<Block>,
 }
 
@@ -54,7 +56,7 @@ fn list() -> HWND {
 /// Takes the widgets' cells out of the grid. The place each of them has now.
 pub(crate) fn claim(g: &mut Grid) -> [Option<Block>; ALL.len()] {
     CARDS.with_borrow(|cards| ALL.map(|k| {
-        let b = g.block(cards[k as usize].at?, draw::cells(k), &Default::default())?;
+        let b = g.block(cards[k as usize].at?, draw::cells(cards[k as usize].size), &Default::default())?;
         g.hold(&b);
         Some(b)
     }))
@@ -69,29 +71,29 @@ pub(crate) unsafe fn settle(list: HWND) {
     let ((ox, oy), blocks) = (desk::on_screen(&g), claim(&mut g));
     for (k, b) in ALL.into_iter().zip(blocks) {
         let Some(b) = b else { continue }; // no room for it on this screen: it stays where it is
-        let h = CARDS.with_borrow_mut(|c| { c[k as usize].block = Some(b.clone()); c[k as usize].h }) as HWND;
-        let (w, h_) = ui::at_dpi(draw::dpi(b.cell), || { let (w, h) = draw::size(k); (sc(w + 2 * canvas::MARGIN), sc(h + 2 * canvas::MARGIN)) });
+        let (h, size) = CARDS.with_borrow_mut(|c| { let c = &mut c[k as usize]; c.block = Some(b.clone()); (c.h as HWND, c.size) });
+        let (w, h_) = ui::at_dpi(draw::dpi(b.cell), || { let (w, h) = draw::size(size); (sc(w + 2 * canvas::MARGIN), sc(h + 2 * canvas::MARGIN)) });
         let (x, y) = (ox + (b.rect[0] + b.rect[2] - w) / 2, oy + (b.rect[1] + b.rect[3] - h_) / 2);
         let mut r: RECT = zeroed();
         GetWindowRect(h, &mut r);
         if (r.left, r.top) != (x, y) {
             SetWindowPos(h, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
-        if SHOWN.with_borrow(|s| s[k as usize].as_ref().is_none_or(|s| s.3 != draw::dpi(b.cell))) {
+        if SHOWN.with_borrow(|s| s[k as usize].as_ref().is_none_or(|s| (s.3, s.5) != (draw::dpi(b.cell), size))) {
             look(h, true);
         }
     }
 }
 
 /// The free cells nearest to `want`, or for a new card down the right edge; only without any the icons have to move.
-fn find(kind: Kind, want: Option<(i32, i32)>) -> Option<Block> {
+fn find(kind: Kind, size: Size, want: Option<(i32, i32)>) -> Option<Block> {
     let mut g = Grid::whole(list());
     let old = CARDS.with_borrow_mut(|c| c[kind as usize].at.take()); // its own cells are free for it
     claim(&mut g);
     CARDS.with_borrow_mut(|c| c[kind as usize].at = old);
     let search = |taken: &_| match want {
-        Some(p) => g.block(p, draw::cells(kind), taken),
-        None => g.right_block(draw::cells(kind), taken),
+        Some(p) => g.block(p, draw::cells(size), taken),
+        None => g.right_block(draw::cells(size), taken),
     };
     search(&desk::icon_cells(list(), &g)).or_else(|| search(&Default::default()))
 }
@@ -101,10 +103,12 @@ pub(crate) unsafe fn sync(desk: HWND) {
     for (k, spot) in ALL.into_iter().zip(store::load()) {
         let h = CARDS.with_borrow(|c| c[k as usize].h) as HWND;
         if spot.on && h.is_null() {
-            create(desk, k, spot.at);
+            create(desk, k, spot.at, spot.size(k));
         } else if !spot.on && !h.is_null() {
             CARDS.with_borrow_mut(|c| c[k as usize] = Card::default());
             DestroyWindow(h);
+        } else if spot.on && CARDS.with_borrow(|c| c[k as usize].size) != spot.size(k) {
+            resize(k, spot.size(k));
         }
     }
     desk::relayout(list()); // icons make room, or come back to where a card was
@@ -112,7 +116,17 @@ pub(crate) unsafe fn sync(desk: HWND) {
     READY.set(true);
 }
 
-unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>) {
+/// A card gets another size where it stands; nothing changes when there is no room for it.
+fn resize(kind: Kind, size: Size) {
+    let (old, now) = CARDS.with_borrow(|c| (c[kind as usize].size, c[kind as usize].block.clone()));
+    let want = now.map(|b| Grid::whole(list()).resized(&b, draw::cells(size)));
+    let Some(b) = find(kind, size, want) else { return store::resize(kind, old) };
+    let at = (b.rect[0], b.rect[1]);
+    CARDS.with_borrow_mut(|c| (c[kind as usize].size, c[kind as usize].at) = (size, Some(at)));
+    store::place(kind, at);
+}
+
+unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>, size: Size) {
     let (inst, class) = (GetModuleHandleW(null()), w("WinRappleWidget"));
     let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst, hCursor: LoadCursorW(null_mut(), IDC_ARROW), lpszClassName: class.as_ptr(), ..zeroed() };
     RegisterClassW(&wc); // the second time it only says that it is there
@@ -122,11 +136,11 @@ unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>) {
     }
     SetWindowLongPtrW(h, GWLP_USERDATA, kind as isize);
     let at = at.or_else(|| {
-        let b = find(kind, None)?;
+        let b = find(kind, size, None)?;
         store::place(kind, (b.rect[0], b.rect[1]));
         Some((b.rect[0], b.rect[1]))
     });
-    CARDS.with_borrow_mut(|c| c[kind as usize] = Card { h: h as isize, at, block: None });
+    CARDS.with_borrow_mut(|c| c[kind as usize] = Card { h: h as isize, at, size, block: None });
     SHOWN.with_borrow_mut(|s| s[kind as usize] = None);
     settle(list());
     // no music when the PC starts, no card; but who has just switched it on wants to see where it is
@@ -150,6 +164,10 @@ unsafe fn beat(h: HWND) {
 /// The scale of a card, as DPI.
 fn dpi_of(h: HWND) -> u32 {
     CARDS.with_borrow(|c| c[kind_of(h) as usize].block.as_ref().map_or(96, |b| draw::dpi(b.cell)))
+}
+
+fn size_of_card(h: HWND) -> Size {
+    CARDS.with_borrow(|c| c[kind_of(h) as usize].size)
 }
 
 /// The card inside a widget's window: left, top, right, bottom.
@@ -198,13 +216,13 @@ unsafe fn look(h: HWND, anyway: bool) {
         Kind::System => return,
         _ => data::Load::default(),
     };
-    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() });
+    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() }, size_of_card(h));
     if !anyway && SHOWN.with_borrow(|s| s[kind as usize].as_ref() == Some(&shown)) {
         return;
     }
     let Some(c) = ui::at_dpi(shown.3, || {
-        let c = canvas::Canvas::new(draw::size(kind))?;
-        draw::paint(&c, kind, shown.2, &shown.0, &shown.1, &shown.4);
+        let c = canvas::Canvas::new(draw::size(shown.5))?;
+        draw::paint(&c, kind, shown.5, shown.2, &shown.0, &shown.1, &shown.4);
         Some(c)
     }) else { return };
     let (size, from) = (SIZE { cx: c.s.w, cy: c.s.h }, POINT { x: 0, y: 0 });
@@ -224,7 +242,7 @@ unsafe fn spot(h: HWND, lp: LPARAM) -> (f32, f32) {
 unsafe fn click(h: HWND, lp: LPARAM) {
     AllowSetForegroundWindow(u32::MAX); // ASFW_ANY: what opens takes the focus, and closes when it loses that
     let kind = kind_of(h);
-    if kind == Kind::Music && music::press(spot(h, lp)) {
+    if kind == Kind::Music && music::press(spot(h, lp), size_of_card(h)) {
         return look(h, true); // the button follows at once
     }
     if kind != Kind::System {
@@ -255,7 +273,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_CREATE => { wait(h); 0 }
         WM_TIMER => { wait(h); if kind_of(h) == Kind::Music { beat(h); } look(h, false); 0 }
         music::NEWS => { look(h, false); 0 }
-        WM_MOUSELEAVE => { if music::point(None) { look(h, true); } 0 }
+        WM_MOUSELEAVE => { if music::point(None, size_of_card(h)) { look(h, true); } 0 }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
         WM_WINDOWPOSCHANGING => {
             let pos = &mut *(lp as *mut WINDOWPOS);
@@ -284,13 +302,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     if (p.x - from.x).abs() < GetSystemMetrics(SM_CXDRAG) && (p.y - from.y).abs() < GetSystemMetrics(SM_CYDRAG) { return 0; }
                     PRESS.set(None);
                 }
-                if let Some(b) = find(k, Some((g.x + p.x, g.y + p.y))) {
+                if let Some(b) = find(k, size_of_card(h), Some((g.x + p.x, g.y + p.y))) {
                     let at = Some((b.rect[0], b.rect[1]));
                     if CARDS.with_borrow_mut(|c| std::mem::replace(&mut c[k as usize].at, at)) != at {
                         settle(list());
                     }
                 }
-            } else if kind_of(h) == Kind::Music && music::point(Some(spot(h, lp))) {
+            } else if kind_of(h) == Kind::Music && music::point(Some(spot(h, lp)), size_of_card(h)) {
                 let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: h, dwHoverTime: 0 };
                 TrackMouseEvent(&mut t);
                 look(h, true);
@@ -318,9 +336,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             let (desk, m) = (GetWindow(h, GW_OWNER), CreatePopupMenu());
             menu::item(m, REMOVE, "\u{E74D}", t!("Убрать виджет", "Remove widget", ar: "إزالة الأداة", ja: "ウィジェットを削除", pt: "Remover widget", zh: "移除小组件", cs: "Odebrat widget", es: "Quitar widget", de: "Widget entfernen", fr: "Retirer le widget", tr: "Aracı kaldır", tw: "移除小工具", ko: "위젯 제거", uk: "Прибрати віджет", pl: "Usuń widżet"), false);
             menu::sep(m);
+            for s in SIZES { menu::item(m, SIZE + s as usize, "\u{E740}", s.name(), s == size_of_card(h)); }
+            menu::sep(m);
             rows(m);
             match menu::track_at(desk, m, Some(p)) as usize {
                 REMOVE => store::flip(kind_of(h)),
+                id if let Some(&s) = id.checked_sub(SIZE).and_then(|i| SIZES.get(i)) => { store::resize(kind_of(h), s); sync(desk); }
                 id => { pick(id); }
             }
             0

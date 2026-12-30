@@ -34,6 +34,12 @@ impl Grid {
         let off = |b: &Block| (i64::from(b.rect[0]) - i64::from(want.0)).pow(2) + (i64::from(b.rect[1]) - i64::from(want.1)).pow(2);
         self.blocks(size, taken).into_iter().min_by_key(off)
     }
+    /// The corner for `b` in another size: it keeps the edges that are nearer to those of the screen.
+    pub(crate) fn resized(&self, b: &Block, (cols, rows): (i32, i32)) -> Cell {
+        let (a, r) = (self.area(b.cells[0]), b.rect);
+        let keep = |near: i32, far: i32, low: i32, high: i32, long: i32| if near - low <= high - far { near } else { far - long };
+        (keep(r[0], r[2], a.l, a.r, cols * a.cx), keep(r[1], r[3], a.t, a.b, rows * a.cy))
+    }
     /// The first free block for a new widget: down the right edge of the primary monitor, then the next column.
     pub(crate) fn right_block(&self, size: (i32, i32), taken: &HashSet<Cell>) -> Option<Block> {
         self.blocks(size, taken).into_iter().filter(|b| self.areas[0].distance(b.cells[0]) == 0).min_by_key(|b| (-b.rect[2], b.rect[1]))
@@ -96,6 +102,17 @@ mod tests {
         assert_eq!(g.block((5000, 5000), (4, 2), &HashSet::new()).unwrap().rect, [600, 360, 1000, 540]); // whole, on the screen
         assert_eq!(g.block((0, 0), (2, 2), &g.cells.iter().copied().collect()), None);
         assert_eq!(grid(150, 90).right_block((2, 2), &HashSet::new()), None);
+    }
+
+    #[test]
+    fn a_widget_grows_away_from_the_edge_of_the_screen_and_back() {
+        let g = grid(1000, 540);
+        for corner in [(800, 0), (0, 0), (800, 360), (0, 360)] {
+            let small = g.block(corner, (2, 2), &HashSet::new()).unwrap();
+            let large = g.block(g.resized(&small, (4, 4)), (4, 4), &HashSet::new()).unwrap();
+            assert!(corner.0 >= large.rect[0] && corner.0 + 200 <= large.rect[2] && corner.1 >= large.rect[1] && corner.1 + 180 <= large.rect[3], "{:?}", large.rect);
+            assert_eq!(g.resized(&large, (2, 2)), corner);
+        }
     }
 
     #[test]

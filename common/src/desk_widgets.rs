@@ -1,5 +1,6 @@
 //! Which widgets stand on the desktop and where. The desktop (rust-explorer) shows them; its menu and Settings switch them.
-//! `%APPDATA%\WinRust\widgets.txt`: a line per widget, `clock<tab>on<tab>x<tab>y`; one that is off keeps its last place.
+//! `%APPDATA%\WinRust\widgets.txt`: a line per widget, `clock<tab>on<tab>x<tab>y<tab>small`; one that is off keeps its last place
+//! and size. A dash: not chosen yet.
 use std::{fs, path::PathBuf, sync::OnceLock};
 use windows_sys::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, PostMessageW, RegisterWindowMessageW};
 
@@ -29,6 +30,30 @@ impl Kind {
     }
 }
 
+/// Two by two cells of the icon grid, four by two, four by four.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Size {
+    #[default]
+    Small,
+    Medium,
+    Large,
+}
+
+pub const SIZES: [Size; 3] = [Size::Small, Size::Medium, Size::Large];
+
+impl Size {
+    fn key(self) -> &'static str {
+        ["small", "medium", "large"][self as usize]
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Size::Small => crate::t!("Маленький", "Small", ar: "صغير", ja: "小", pt: "Pequeno", zh: "小", cs: "Malý", es: "Pequeño", de: "Klein", fr: "Petit", tr: "Küçük", tw: "小", ko: "작게", uk: "Малий", pl: "Mały"),
+            Size::Medium => crate::t!("Средний", "Medium", ar: "متوسط", ja: "中", pt: "Médio", zh: "中", cs: "Střední", es: "Mediano", de: "Mittel", fr: "Moyen", tr: "Orta", tw: "中", ko: "보통", uk: "Середній", pl: "Średni"),
+            Size::Large => crate::t!("Большой", "Large", ar: "كبير", ja: "大", pt: "Grande", zh: "大", cs: "Velký", es: "Grande", de: "Groß", fr: "Grand", tr: "Büyük", tw: "大", ko: "크게", uk: "Великий", pl: "Duży"),
+        }
+    }
+}
+
 /// The heading over the switches.
 pub fn title() -> &'static str {
     crate::t!("Виджеты", "Widgets", ar: "الأدوات", ja: "ウィジェット", pt: "Widgets", zh: "小组件", cs: "Widgety", es: "Widgets", de: "Widgets", fr: "Widgets", tr: "Araçlar", tw: "小工具", ko: "위젯", uk: "Віджети", pl: "Widżety")
@@ -39,6 +64,14 @@ pub fn title() -> &'static str {
 pub struct Spot {
     pub on: bool,
     pub at: Option<(i32, i32)>,
+    /// None: the one the widget comes with.
+    pub size: Option<Size>,
+}
+
+impl Spot {
+    pub fn size(&self, kind: Kind) -> Size {
+        self.size.unwrap_or(if matches!(kind, Kind::System | Kind::Music) { Size::Medium } else { Size::Small })
+    }
 }
 
 pub type Spots = [Spot; ALL.len()];
@@ -50,13 +83,13 @@ fn parse(text: &str) -> Spots {
         let f: Vec<&str> = line.trim_end().split('\t').collect();
         let Some(k) = ALL.iter().position(|k| k.key() == f[0]) else { continue };
         let n = |i: usize| f.get(i).and_then(|v| v.parse().ok());
-        out[k] = Spot { on: f.get(1) == Some(&"on"), at: n(2).zip(n(3)) };
+        out[k] = Spot { on: f.get(1) == Some(&"on"), at: n(2).zip(n(3)), size: f.get(4).and_then(|v| SIZES.into_iter().find(|s| s.key() == *v)) };
     }
     out
 }
 
 fn text(spots: &Spots) -> String {
-    ALL.iter().zip(spots).map(|(k, s)| format!("{}\t{}{}\n", k.key(), if s.on { "on" } else { "off" }, s.at.map_or(String::new(), |(x, y)| format!("\t{x}\t{y}")))).collect()
+    ALL.iter().zip(spots).map(|(k, s)| format!("{}\t{}\t{}\t{}\n", k.key(), if s.on { "on" } else { "off" }, s.at.map_or("-\t-".into(), |(x, y)| format!("{x}\t{y}")), s.size.map_or("-", Size::key))).collect()
 }
 
 fn file() -> PathBuf {
@@ -82,6 +115,13 @@ pub fn on(kind: Kind) -> bool {
 pub fn place(kind: Kind, at: (i32, i32)) {
     let mut s = load();
     s[kind as usize].at = Some(at);
+    save(&s);
+}
+
+/// Remembers the size of a widget.
+pub fn resize(kind: Kind, size: Size) {
+    let mut s = load();
+    s[kind as usize].size = Some(size);
     save(&s);
 }
 
@@ -115,11 +155,16 @@ mod tests {
     #[test]
     fn the_file_keeps_switches_and_places() {
         let mut s = Spots::default();
-        s[0] = Spot { on: true, at: Some((-1200, 40)) };
-        s[2] = Spot { on: false, at: Some((7, 9)) };
+        s[0] = Spot { on: true, at: Some((-1200, 40)), size: Some(Size::Large) };
+        s[2] = Spot { on: false, at: Some((7, 9)), size: None };
+        s[4].size = Some(Size::Small);
         s[3].on = true;
         assert_eq!(parse(&text(&s)), s);
         assert_eq!(parse(""), Spots::default()); // nothing on the desktop until it is asked for
-        assert_eq!(parse("weather\ton\t1\t2\nclock\ton\tx\t5\n\n")[0], Spot { on: true, at: None });
+        assert_eq!(parse("weather\ton\t1\t2\nclock\ton\tx\t5\n\n")[0], Spot { on: true, at: None, size: None });
+        // a file from before there were sizes
+        let old = parse("clock\ton\t3\t4\nsystem\toff\nmusic\ton\t5\t6\thuge\n");
+        assert_eq!(old[0], Spot { on: true, at: Some((3, 4)), size: None });
+        assert_eq!([old[0].size(Kind::Clock), old[3].size(Kind::System), old[4].size(Kind::Music)], [Size::Small, Size::Medium, Size::Medium]);
     }
 }

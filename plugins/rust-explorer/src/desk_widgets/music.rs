@@ -4,22 +4,27 @@
 use super::canvas::Canvas;
 use std::{cell::Cell, ptr::null_mut, result::Result::Ok /* GDI+ has one too */, sync::{Mutex, atomic::AtomicBool}};
 use windows_sys::Win32::{Foundation::HWND, Graphics::{Gdi::{DT_CENTER, DT_LEFT, DT_RIGHT}, GdiPlus::*}, UI::WindowsAndMessaging::{PostMessageW, WM_APP}};
-use winrust_common::{media::{self, cover}, style, work};
+use winrust_common::{desk_widgets::Size, media::{self, cover}, style, work};
 
 /// From the reading thread to the card: something may be new.
 pub(super) const NEWS: u32 = WM_APP + 1;
 /// Seconds without music until the card goes; a paused track can be started again so long.
 const LINGER: u32 = 30;
 
-const COVER: [f32; 4] = [16.0, 16.0, 132.0, 132.0];
 /// The cover is kept as a square of so many px.
-const PX: i32 = 288;
-const LEFT: f32 = 166.0;
-const WIDE: f32 = 157.0;
-const LINE: f32 = 80.0;
-const ROW: f32 = 125.0;
-const MID: f32 = LEFT + WIDE / 2.0;
+const PX: i32 = 400;
 const STEP: f32 = 48.0;
+/// Where things are on a card of one size: the texts, the line and the buttons share `left` and `wide`.
+struct Plan { cover: [f32; 4], left: f32, wide: f32, title: f32, line: f32, row: f32 }
+
+fn plan(size: Size) -> Plan {
+    match size {
+        Size::Small => Plan { cover: [16.0, 16.0, 78.0, 78.0], left: 16.0, wide: 132.0, title: 103.0, line: -99.0, row: 55.0 },
+        Size::Medium => Plan { cover: [16.0, 16.0, 132.0, 132.0], left: 166.0, wide: 157.0, title: 22.0, line: 80.0, row: 125.0 },
+        Size::Large => Plan { cover: [73.0, 20.0, 195.0, 195.0], left: 24.0, wide: 293.0, title: 224.0, line: 272.0, row: 311.0 },
+    }
+}
+
 const TRIES: u32 = 4; // a player may name the track before it has its cover
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -123,25 +128,32 @@ unsafe fn decode(file: &[u8]) -> Option<Vec<u32>> {
     done.then_some(px)
 }
 
-fn button(i: u8) -> f32 {
-    MID + (i as f32 - 1.0) * STEP
+/// The small card has room for one button only, beside the cover.
+fn buttons(size: Size) -> std::ops::Range<u8> {
+    if size == Size::Small { 1..2 } else { 0..3 }
 }
 
-fn part((x, y): (f32, f32), long: bool) -> Part {
-    if let Some(i) = (0..3).find(|&i| (x - button(i)).powi(2) + (y - ROW).powi(2) <= 21.0 * 21.0) { return Part::Button(i); }
-    if long && (LEFT - 4.0..=LEFT + WIDE + 4.0).contains(&x) && (y - LINE).abs() <= 8.0 { Part::Line } else { Part::Rest }
+fn button(size: Size, i: u8) -> f32 {
+    let p = plan(size);
+    if size == Size::Small { 122.0 } else { p.left + p.wide / 2.0 + (i as f32 - 1.0) * STEP }
+}
+
+fn part((x, y): (f32, f32), long: bool, size: Size) -> Part {
+    let p = plan(size);
+    if let Some(i) = buttons(size).find(|&i| (x - button(size, i)).powi(2) + (y - p.row).powi(2) <= 21.0 * 21.0) { return Part::Button(i); }
+    if long && (p.left - 4.0..=p.left + p.wide + 4.0).contains(&x) && (y - p.line).abs() <= 8.0 { Part::Line } else { Part::Rest }
 }
 
 /// The pointer is there, or gone; whether that changes the picture.
-pub(super) fn point(at: Option<(f32, f32)>) -> bool {
-    let hot = at.map(|p| part(p, track().is_some_and(|t| t.len > 0)));
+pub(super) fn point(at: Option<(f32, f32)>, size: Size) -> bool {
+    let hot = at.map(|p| part(p, track().is_some_and(|t| t.len > 0), size));
     HOT.replace(hot) != hot
 }
 
 /// A click; false when it was on no control: it is for the player's window then.
-pub(super) fn press(at: (f32, f32)) -> bool {
+pub(super) fn press(at: (f32, f32), size: Size) -> bool {
     let Some(t) = track() else { return true }; // nothing to control or to show
-    match part(at, t.len > 0) {
+    match part(at, t.len > 0, size) {
         #[cfg(test)]
         Part::Button(i) => SENT.with_borrow_mut(|s| s.push(i)),
         #[cfg(test)]
@@ -149,51 +161,53 @@ pub(super) fn press(at: (f32, f32)) -> bool {
         #[cfg(not(test))]
         Part::Button(i) => media::media(i),
         #[cfg(not(test))]
-        Part::Line => media::seek(((at.0 - LEFT) / WIDE).clamp(0.0, 1.0)),
+        Part::Line => { let p = plan(size); media::seek(((at.0 - p.left) / p.wide).clamp(0.0, 1.0)) }
         Part::Rest => return false,
     }
     true
 }
 
-pub(super) unsafe fn paint(c: &Canvas, light: bool, [ink, dim]: [u32; 2], song: &Song) {
+pub(super) unsafe fn paint(c: &Canvas, size: Size, light: bool, [ink, dim]: [u32; 2], song: &Song) {
+    let (Plan { cover, left, wide, title: top, line, row }, large) = (plan(size), size == Size::Large);
+    let (align, round) = if large { (DT_CENTER, 18.0) } else { (DT_LEFT, 14.0) };
     let wash = |part: u32| ink & 0x00FF_FFFF | part << 24;
     {
         // held while it is drawn: the reading thread waits that long
         let art = ART.lock().ok().filter(|a| song.track.is_some() && !a.px.is_empty());
         if let Some(a) = art {
-            c.picture((PX, PX, &a.px), COVER, 14.0);
+            c.picture((PX, PX, &a.px), cover, round);
         } else {
-            let [x, y, w, h] = COVER;
-            c.round(x, y, w, h, 14.0, wash(if light { 0x12 } else { 0x1E }));
-            c.line_of("\u{EC4F}", COVER, (44, 400, style::icon_face()), dim, DT_CENTER);
+            let [x, y, w, h] = cover;
+            c.round(x, y, w, h, round, wash(if light { 0x12 } else { 0x1E }));
+            c.line_of("\u{EC4F}", cover, ((w / 3.0) as i32, 400, style::icon_face()), dim, DT_CENTER);
         }
     }
     let Some(t) = &song.track else {
-        return c.text(media::nothing(), [LEFT, 60.0, WIDE, 44.0], (14, 600), dim, DT_LEFT);
+        return c.text(media::nothing(), [left, if size == Size::Medium { 60.0 } else { top }, wide, 44.0], (14, 600), dim, align);
     };
     let title = if t.title.is_empty() { media::untitled() } else { &t.title };
-    c.text(title, [LEFT, if t.artist.is_empty() { 33.0 } else { 22.0 }, WIDE, 22.0], (15, 600), ink, DT_LEFT);
-    c.text(&t.artist, [LEFT, 43.0, WIDE, 18.0], (13, 400), dim, DT_LEFT);
-    if t.len > 0 {
+    c.text(title, [left, top + if t.artist.is_empty() { 11.0 } else { 0.0 }, wide, 22.0], (if large { 17 } else { 15 }, 600), ink, align);
+    c.text(&t.artist, [left, top + 21.0, wide, 18.0], (if large { 14 } else { 13 }, 400), dim, align);
+    if t.len > 0 && size != Size::Small {
         let thick = if song.hot == Some(Part::Line) { 6.0 } else { 4.0 };
-        let y = LINE - thick / 2.0;
-        c.round(LEFT, y, WIDE, thick, thick / 2.0, wash(0x26));
-        c.round(LEFT, y, (WIDE * t.now as f32 / t.len as f32).max(thick), thick, thick / 2.0, wash(0xD9));
-        c.text(&media::clock(t.now), [LEFT, 86.0, 60.0, 14.0], (10, 500), dim, DT_LEFT);
-        c.text(&format!("-{}", media::clock(t.len - t.now)), [LEFT + WIDE - 60.0, 86.0, 60.0, 14.0], (10, 500), dim, DT_RIGHT);
+        let y = line - thick / 2.0;
+        c.round(left, y, wide, thick, thick / 2.0, wash(0x26));
+        c.round(left, y, (wide * t.now as f32 / t.len as f32).max(thick), thick, thick / 2.0, wash(0xD9));
+        c.text(&media::clock(t.now), [left, line + 6.0, 60.0, 14.0], (10, 500), dim, DT_LEFT);
+        c.text(&format!("-{}", media::clock(t.len - t.now)), [left + wide - 60.0, line + 6.0, 60.0, 14.0], (10, 500), dim, DT_RIGHT);
     }
-    for i in 0..3 {
-        let x = button(i);
-        if song.hot == Some(Part::Button(i)) { c.dot(x, ROW, 20.0, wash(0x1C)); }
+    for i in buttons(size) {
+        let x = button(size, i);
+        if song.hot == Some(Part::Button(i)) { c.dot(x, row, 20.0, wash(0x1C)); }
         if i == 1 && t.playing {
-            c.round(x - 8.0, ROW - 9.5, 5.6, 19.0, 1.8, ink);
-            c.round(x + 2.4, ROW - 9.5, 5.6, 19.0, 1.8, ink);
+            c.round(x - 8.0, row - 9.5, 5.6, 19.0, 1.8, ink);
+            c.round(x + 2.4, row - 9.5, 5.6, 19.0, 1.8, ink);
             continue;
         }
         // from the flat side to the tip, a little inside: the soft corners add the rest
         let heads: &[(f32, f32, f32)] = match i { 0 => &[(-0.5, -9.5, 5.5), (10.5, 1.5, 5.5)], 1 => &[(-6.0, 9.0, 9.0)], _ => &[(-10.5, -1.5, 5.5), (0.5, 9.5, 5.5)] };
         for &(flat, tip, half) in heads {
-            c.shape(&[(x + flat, ROW - half), (x + tip, ROW), (x + flat, ROW + half)], ink);
+            c.shape(&[(x + flat, row - half), (x + tip, row), (x + flat, row + half)], ink);
         }
     }
 }
@@ -226,8 +240,12 @@ mod tests {
 
     #[test]
     fn each_place_has_its_control() {
-        assert_eq!([0, 1, 2].map(|i| part((button(i), ROW), true)), [0, 1, 2].map(Part::Button));
-        assert_eq!([part((LEFT, LINE), true), part((LEFT, LINE), false), part((80.0, 80.0), true)], [Part::Line, Part::Rest, Part::Rest]);
-        assert!(button(2) + 21.0 < 341.0 - 10.0);
+        for s in [Size::Medium, Size::Large] { assert_eq!([0, 1, 2].map(|i| part((button(s, i), plan(s).row), true, s)), [0, 1, 2].map(Part::Button)); }
+        let at = |x, y, long| part((x, y), long, Size::Medium);
+        assert_eq!([at(166.0, 80.0, true), at(166.0, 80.0, false), at(80.0, 80.0, true)], [Part::Line, Part::Rest, Part::Rest]);
+        assert!(button(Size::Medium, 2) + 21.0 < 341.0 - 10.0);
+        // a small card: play or pause, and the rest is for the player's window
+        assert_eq!([(122.0, 55.0), (50.0, 55.0), (60.0, 120.0)].map(|p| part(p, true, Size::Small)), [Part::Button(1), Part::Rest, Part::Rest]);
+        assert!(button(Size::Small, 1) - 21.0 > 16.0 + 78.0, "not over the cover");
     }
 }
