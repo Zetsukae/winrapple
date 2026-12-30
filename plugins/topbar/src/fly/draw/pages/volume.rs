@@ -15,8 +15,8 @@ pub(in crate::fly) fn volume_size() -> (i32, i32) {
 pub(in crate::fly) fn volume_rects(w: i32, _h: i32) -> Vec<(RECT, Act)> {
     vec![
         (r(14, 12, w - 14, 46), Act::Outputs),
-        (r(16, 56, 52, 96), Act::Mute),
-        (r(56, 56, w - 16, 96), Act::VolSlide),
+        (r(if crate::mac() { 12 } else { 16 }, 56, 52, 96), Act::Mute),
+        (r(if crate::mac() { 52 } else { 56 }, 56, w - if crate::mac() { 14 } else { 16 }, 96), Act::VolSlide),
     ]
 }
 
@@ -59,7 +59,7 @@ pub(in crate::fly::draw) unsafe fn paint_volume(dc: HDC, w: i32, h: i32, f_txt: 
         SelectObject(dc, f_gs);
         crate::status::themes::control(dc, "\u{E76C}", RECT { left: out_rc.right - sc(30), ..out_rc }, soft, DT_CENTER);
         // Mute button
-        let mb = RECT { left: mute_rc.left + sc(2), top: mute_rc.top + sc(4), right: mute_rc.right - sc(2), bottom: mute_rc.bottom - sc(4) };
+        let mb = RECT { left: mute_rc.left + sc(2), top: mute_rc.top + sc(4), right: mute_rc.left + sc(34), bottom: mute_rc.bottom - sc(4) };
         wash(dc, mb, if hot(Act::Mute) { 0.18 } else { 0.09 }, (mb.bottom - mb.top) / 2);
         SelectObject(dc, f_glyph);
         crate::status::themes::control(dc, if muted || vol == 0 { "\u{E74F}" } else { "\u{E767}" }, mb, if muted { BAD } else { icon_ink() }, DT_CENTER);

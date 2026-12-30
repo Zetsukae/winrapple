@@ -3,9 +3,9 @@
 
 use super::*;
 
-const PAD: i32 = 16;
+const PAD: i32 = SIDE_PAD;
 const HEAD: i32 = 50;
-const GAP: i32 = 12;
+const GAP: i32 = CARD_GAP;
 const IN: i32 = 6; // from a tile's edge to its parts
 const COLS: usize = 3;
 const MOST: usize = 4;
@@ -127,7 +127,7 @@ pub(super) unsafe fn paint(dc: HDC, w: i32, [f_small, _, f_title, _]: [HFONT; 4]
     draw::ground(dc, w, size().1, 20);
     SelectObject(dc, f_title);
     let title = t!("Расположение окна", "Window layout", ar: "تخطيط النافذة", ja: "ウィンドウの配置", pt: "Layout da janela", zh: "窗口布局", cs: "Rozložení okna", es: "Diseño de ventana", de: "Fensteranordnung", fr: "Disposition de la fenêtre", tr: "Pencere düzeni", tw: "視窗版面配置", ko: "창 레이아웃", uk: "Розташування вікна", pl: "Układ okna");
-    text(dc, title, r(PAD + 2, 8, w - PAD, 42), pal().text, DT_LEFT);
+    text(dc, title, r(TITLE_X, 9, w - PAD, 41), pal().text, DT_LEFT);
     let title_w = crate::text_size(dc, f_title, title).0;
     let fill = |rc: RECT, c: u32, rad: i32| fill_round(dc, rc.left as f32, rc.top as f32, (rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32, sc(rad) as f32, c, 1.0);
     for i in 0..LAYOUTS.len() {
@@ -142,7 +142,7 @@ pub(super) unsafe fn paint(dc: HDC, w: i32, [f_small, _, f_title, _]: [HFONT; 4]
     if !some {
         SelectObject(dc, f_small);
         let says = t!("Нет окна, размер которого можно изменить", "No window here can be resized", ar: "لا توجد نافذة يمكن تغيير حجمها", ja: "サイズを変更できるウィンドウがありません", pt: "Nenhuma janela pode ser redimensionada", zh: "没有可调整大小的窗口", cs: "Žádné okno nelze zvětšit ani zmenšit", es: "Ninguna ventana se puede redimensionar", de: "Kein Fenster mit änderbarer Größe", fr: "Aucune fenêtre redimensionnable", tr: "Boyutu değiştirilebilen pencere yok", tw: "沒有可調整大小的視窗", ko: "크기를 조절할 수 있는 창이 없습니다", uk: "Немає вікна, розмір якого можна змінити", pl: "Brak okna o zmiennym rozmiarze");
-        text(dc, says, RECT { left: sc(PAD + 14) + title_w, ..r(PAD, 8, w - PAD, 42) }, pal().dim, DT_RIGHT);
+        text(dc, says, RECT { left: sc(PAD + 14) + title_w, ..r(PAD, 9, w - PAD, 41) }, pal().dim, DT_RIGHT);
     }
     peek(over);
 }

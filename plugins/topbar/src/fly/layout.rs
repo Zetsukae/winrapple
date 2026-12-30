@@ -51,8 +51,8 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             let cm = cal_metrics();
             let cy = cm.clock_h;
             let mut v = vec![
-                (rm(CAL_W - 84, cy + 10, CAL_W - 52, cy + 42), Act::CalPrev),
-                (rm(CAL_W - 48, cy + 10, CAL_W - 16, cy + 42), Act::CalNext),
+                (rm(month_arrows() - 68, cy + 10, month_arrows() - 36, cy + 42), Act::CalPrev),
+                (rm(month_arrows() - 32, cy + 10, month_arrows(), cy + 42), Act::CalNext),
                 (rm(16, cy + 10, CAL_W - 100, cy + 42), Act::CalToday),
             ];
             let (y, m) = CAL.get();
@@ -71,7 +71,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             }
             if cm.show_notifs {
                 if let Some(list) = page.notes.as_ref().filter(|l| !l.is_empty()) {
-                    v.push((r(w - 110, cm.note_y + 6, w - 16, cm.note_y + 34), Act::NoteClear));
+                    v.push((r(w - 110, cm.note_y + 6, w - if crate::mac() { SIDE_PAD } else { 16 }, cm.note_y + 34), Act::NoteClear));
                     v.extend(note_cards(list, w).flat_map(|(n, rect, x)| [(rect, Act::NoteOpen(n.id)), (x, Act::Note(n.id))]));
                 }
             }
@@ -81,7 +81,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             // the password box covers the list: no row under it takes a click
             let portal = wifi_portal_shown();
             let rows = if PASS.with_borrow(|p| p.is_some()) { Vec::new() } else { wifi_rows().0 };
-            let mut v: Vec<_> = rows.iter().enumerate().map(|(i, &(t, b))| (r(12, t, w - 12, b), Act::Net(i))).collect();
+            let mut v: Vec<_> = rows.iter().enumerate().map(|(i, &(t, b))| (r(side_pad(), t, w - side_pad(), b), Act::Net(i))).collect();
             NETS.with_borrow(|n| {
                 for (i, &(t, b)) in rows.iter().enumerate().filter(|(i, _)| n[*i].connected) {
                     v.push((r(w - 12 - 108, t + 14, w - 24, t + 46), Act::NetOff(i)));
@@ -94,7 +94,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             if let Some([l, t, ri, b]) = hdr.back { v.push((r(l, t, ri, b), Act::WifiBack)); }
             v.push((r(hdr.switch[0], hdr.switch[1], hdr.switch[2], hdr.switch[3]), Act::WifiSwitch));
             if let Some([l, t, ri, b]) = hdr.scan { v.push((r(l, t, ri, b), Act::WifiScan)); }
-            v.push((r(12, h - 44, w - 84, h - 8), Act::Settings("ms-settings:network-wifi")));
+            v.push((r(foot_x(), h - 44, w - 84, h - 8), Act::Settings("ms-settings:network-wifi")));
             v.push((r(w - 80, h - 44, w - 12, h - 8), Act::Settings("ms-settings:network-vpn"))); // #340
             v.extend(ctx_rects()); // last: on top of the rows
             v
@@ -104,7 +104,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             let mut v = Vec::with_capacity(rows.len() + 4);
             BT_DEVS.with_borrow(|devs| {
                 for (i, &(t, b)) in rows.iter().enumerate() {
-                    v.push((r(12, t, w - 12, b), Act::BtDev(i)));
+                    v.push((r(side_pad(), t, w - side_pad(), b), Act::BtDev(i)));
                     if devs.get(i).is_some_and(|d| d.connected) {
                         v.push((r(w - 12 - 108, t + 14, w - 24, b - 14), Act::BtOff(i)));
                     }
@@ -114,7 +114,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             if let Some([l, t, ri, b]) = hdr.back { v.push((r(l, t, ri, b), Act::BtBack)); }
             v.push((r(hdr.switch[0], hdr.switch[1], hdr.switch[2], hdr.switch[3]), Act::BtSwitch));
             if let Some([l, t, ri, b]) = hdr.scan { v.push((r(l, t, ri, b), Act::BtScan)); }
-            v.push((r(12, h - 44, w - 12, h - 8), Act::Settings("ms-settings:bluetooth")));
+            v.push((r(foot_x(), h - 44, w - foot_x(), h - 8), Act::Settings("ms-settings:bluetooth")));
             v
         }
         Kind::Mixer => mixer::mixer_rects(),

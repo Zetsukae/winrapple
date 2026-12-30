@@ -128,7 +128,7 @@ pub(in crate::fly::draw) unsafe fn paint_wifi(dc: HDC, k: Kind, w: i32, f_txt: H
                 // the connected network on its own card, the others together on one, split by hairlines
                 let others: Vec<usize> = (0..nets.len()).filter(|&i| !nets[i].connected).collect();
                 if let (Some(&a), Some(&b)) = (others.first(), others.last()) {
-                    surface(dc, r(12, rows[a].0, w - 12, rows[b].1), card, sc(14));
+                    surface(dc, r(side_pad(), rows[a].0, w - side_pad(), rows[b].1), card, sc(14));
                 }
                 for (i, n) in nets.iter().enumerate() {
                     let rc = rs[i].0;

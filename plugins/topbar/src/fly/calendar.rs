@@ -46,8 +46,9 @@ pub(super) fn note_cards(list: &[crate::notif::Note], w: i32) -> impl Iterator<I
     let reading = READING.get().filter(|id| list.iter().any(|n| n.id == *id));
     list.iter().filter(move |n| reading.is_none_or(|id| id == n.id))
         .take(crate::notif::ROWS).enumerate().map(move |(i, n)| {
-            let top = cm.note_y + 40 + 56 * i as i32;
-            let bottom = if reading.is_some() { cm.note_y + cm.note_h - 10 } else { top + 50 };
+            let mac = crate::mac(); // its cards are 8 apart, not 6
+            let top = cm.note_y + if mac { 42 } else { 40 } + 56 * i as i32;
+            let bottom = if reading.is_some() { cm.note_y + cm.note_h - if mac { SIDE_PAD } else { 10 } } else { top + if mac { 56 - CARD_GAP } else { 50 } };
             (n, r(14, top, w - 14, bottom), r(w - 48, top + 8, w - 20, top + 36))
         })
 }
@@ -129,14 +130,14 @@ pub(super) fn day_heading(picked: (i32, i32, i32), day: Option<&crate::days::Day
 }
 
 /// The input pill, its Add button, and the delete button of reminder row `i`.
-pub(super) fn rem_input(w: i32) -> RECT { let y = cal_metrics().rem_y; r(16, y + 38, w - 108, y + 68) }
+pub(super) fn rem_input(w: i32) -> RECT { let y = cal_metrics().rem_y; if crate::mac() { r(22, y + 38, w - 98, y + 68) } else { r(16, y + 38, w - 108, y + 68) } }
 
-pub(super) fn rem_add(w: i32) -> RECT { let y = cal_metrics().rem_y; r(w - 66, y + 38, w - 16, y + 68) }
+pub(super) fn rem_add(w: i32) -> RECT { let y = cal_metrics().rem_y; if crate::mac() { r(w - 52, y + 38, w - 22, y + 68) } else { r(w - 66, y + 38, w - 16, y + 68) } }
 
-pub(super) fn rem_del(w: i32, i: i32) -> RECT { let y = cal_metrics().rem_y; r(w - 44, y + 74 + 30 * i, w - 18, y + 100 + 30 * i) }
+pub(super) fn rem_del(w: i32, i: i32) -> RECT { let (y, right) = (cal_metrics().rem_y, w - if crate::mac() { 22 } else { 18 }); r(right - 26, y + 74 + 30 * i, right, y + 100 + 30 * i) }
 
 /// The repeat button at the right of the title: its glyph alone, or how the reminder being typed repeats.
-pub(super) fn rem_every(w: i32) -> RECT { let y = cal_metrics().rem_y; r(if every_label(REM_EVERY.get()).is_empty() { w - 44 } else { w - 122 }, y + 6, w - 16, y + 34) }
+pub(super) fn rem_every(w: i32) -> RECT { let (y, right) = (cal_metrics().rem_y, w - if crate::mac() { 22 } else { 16 }); r(right - if every_label(REM_EVERY.get()).is_empty() { 28 } else { 106 }, y + 6, right, y + 34) }
 
 pub(super) fn every_label(e: crate::rem::Every) -> &'static str {
     match e {

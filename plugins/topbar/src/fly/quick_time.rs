@@ -74,11 +74,14 @@ pub(super) fn activate(choice: Option<usize>) {
 
 fn top() -> i32 { cal_metrics().rem_y + 28 - CTX_ROW * TIMES.len() as i32 }
 
-fn button() -> RECT { let y = cal_metrics().rem_y; r(CAL_W - 102, y + 38, CAL_W - 72, y + 68) }
+/// The right side of the button and of its list, beside the plus.
+fn right() -> i32 { CAL_W - if crate::mac() { 60 } else { 72 } }
+
+fn button() -> RECT { let y = cal_metrics().rem_y; r(right() - 30, y + 38, right(), y + 68) }
 
 fn row(i: usize) -> RECT {
     let y = top() + i as i32 * CTX_ROW;
-    r(CAL_W - 211, y, CAL_W - 72, y + CTX_ROW)
+    r(right() - 139, y, right(), y + CTX_ROW)
 }
 
 fn enabled() -> bool {
@@ -113,7 +116,7 @@ pub(super) unsafe fn paint(dc: HDC, glyph: HFONT, label: HFONT) {
     text(dc, "\u{E823}", button(), if enabled() { icon_ink() } else { pal().dim }, DT_CENTER);
     if !open() { return; }
     // The grid text batch has already been flushed, so its numbers stay under this surface.
-    draw::surface(dc, r(CAL_W - 217, top() - 6, CAL_W - 66, cal_metrics().rem_y + 34), base, sc(12));
+    draw::surface(dc, r(right() - 145, top() - 6, right() + 6, cal_metrics().rem_y + 34), base, sc(12));
     SelectObject(dc, label);
     for (i, preset) in TIMES.iter().enumerate() {
         let rc = row(i);

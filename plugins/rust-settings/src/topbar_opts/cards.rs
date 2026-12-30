@@ -37,7 +37,7 @@ thread_local! {
 
 const CARD_TOP: i32 = HEAD + 12;
 const CARD_H: i32 = 92;
-const CARD_GAP: i32 = 12;
+const CARD_GAP: i32 = 14;
 
 pub(crate) fn current_view() -> TopbarView { VIEW.get() }
 pub(crate) fn is_home() -> bool { VIEW.get() == TopbarView::Home }

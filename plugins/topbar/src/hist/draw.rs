@@ -110,7 +110,7 @@ pub(super) unsafe fn draw(wdc: HDC, cr: RECT) {
     if !bare { crate::text(dc, if query.is_empty() { "\u{E77F}" } else { "\u{E721}" }, rc(PAD_X, 30, PAD_X + 22, 56), p.accent, DT_CENTER); }
     SelectObject(dc, f_title);
     let title = winrust_common::t!("Буфер обмена", "Clipboard", ar: "الحافظة", ja: "クリップボード", pt: "Área de transferência", zh: "剪贴板", es: "Portapapeles", de: "Zwischenablage", fr: "Presse-papiers", tr: "Pano", tw: "剪貼簿", uk: "Буфер обміну", pl: "Schowek");
-    crate::text(dc, if query.is_empty() { title } else { &query }, rc(PAD_X + if bare { 4 } else { 26 }, 30, PANEL_W - PAD_X - 96, 56), p.text, DT_LEFT | DT_END_ELLIPSIS);
+    crate::text(dc, if query.is_empty() { title } else { &query }, rc(PAD_X + if bare { 4 } else { 26 }, 30, PANEL_W - PAD_X - if apple { 112 } else { 96 }, 56), p.text, DT_LEFT | DT_END_ELLIPSIS);
 
     search::with_view(|v| {
         if !v.is_empty() {

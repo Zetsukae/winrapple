@@ -7,9 +7,9 @@ use windows_sys::Win32::Devices::Display::{
     SDC_APPLY, SetDisplayConfig,
 };
 
-const PAD: i32 = 16;
+const PAD: i32 = SIDE_PAD;
 const TILE: (i32, i32) = (124, 122);
-const GAP: i32 = 8;
+const GAP: i32 = CARD_GAP;
 const HEAD: i32 = 50;
 
 /// The modes in the order of Win+P, as Windows numbers them (DISPLAYCONFIG_TOPOLOGY_*, also the SDC_TOPOLOGY_* flag).
@@ -134,7 +134,7 @@ pub(super) unsafe fn paint(dc: HDC, w: i32, [f_small, f_glyph, f_title, f_semi]:
     let over = OVER.get();
     draw::ground(dc, w, size().1, 20);
     SelectObject(dc, f_title);
-    text(dc, t!("Экраны", "Screens", ar: "الشاشات", ja: "画面", pt: "Telas", zh: "屏幕", cs: "Obrazovky", es: "Pantallas", de: "Bildschirme", fr: "Écrans", tr: "Ekranlar", tw: "螢幕", ko: "화면", uk: "Екрани", pl: "Ekrany"), r(PAD + 4, 9, 220, 41), pal().text, DT_LEFT);
+    text(dc, t!("Экраны", "Screens", ar: "الشاشات", ja: "画面", pt: "Telas", zh: "屏幕", cs: "Obrazovky", es: "Pantallas", de: "Bildschirme", fr: "Écrans", tr: "Ekranlar", tw: "螢幕", ko: "화면", uk: "Екрани", pl: "Ekrany"), r(TITLE_X, 9, 220, 41), pal().text, DT_LEFT);
     if !second {
         SelectObject(dc, f_small);
         text(dc, t!("Второй экран не подключён", "No second screen is connected", ar: "لا توجد شاشة ثانية متصلة", ja: "2 番目の画面は接続されていません", pt: "Nenhuma segunda tela conectada", zh: "未连接第二个屏幕", cs: "Druhá obrazovka není připojena", es: "No hay una segunda pantalla conectada", de: "Kein zweiter Bildschirm verbunden", fr: "Aucun second écran connecté", tr: "İkinci ekran bağlı değil", tw: "未連接第二個螢幕", ko: "연결된 두 번째 화면이 없습니다", uk: "Другий екран не підключено", pl: "Brak podłączonego drugiego ekranu"), r(180, 9, w - PAD - 46, 41), pal().dim, DT_RIGHT);

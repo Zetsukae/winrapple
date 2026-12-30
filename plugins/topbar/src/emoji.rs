@@ -68,6 +68,7 @@ unsafe fn paint(hw: HWND) {
 /// The whole panel, `rc` large, onto `hdc`; what can be clicked goes into `HITS`.
 unsafe fn draw(hdc: HDC, rc: RECT) {
     let (w, h) = (rc.right, rc.bottom);
+    let side = sc(if mac() { 14 } else { 12 }); // as in the other panels
     let apple = mac(); // one control for the two modes, a round search field, round marks instead of underlines
 
     let mem = CreateCompatibleDC(hdc);
@@ -153,7 +154,7 @@ unsafe fn draw(hdc: HDC, rc: RECT) {
     }
 
     // WinUI 3 Search Box (subtle hairline + 2px accent bottom stroke + caret/selection)
-    let sr = RECT { left: sc(12), top: sc(58), right: w - sc(12), bottom: sc(88) };
+    let sr = RECT { left: side, top: sc(58), right: w - side, bottom: sc(88) };
     fill(mem, sr, mix(p.bg, p.text, if apple { 0.09 } else { 0.06 }), sc(if apple { 30 } else { 6 }));
     let accent_line = RECT { left: sr.left + sc(2), top: sr.bottom - sc(2), right: sr.right - sc(2), bottom: sr.bottom };
     if !apple { fill(mem, accent_line, p.accent, sc(2)); }
@@ -187,7 +188,7 @@ unsafe fn draw(hdc: HDC, rc: RECT) {
     let status_h = sc(20);
     let strip_top = if sym_mode { h } else { h - sc(40) };
     let footer_top = strip_top - status_h;
-    let pad_x = sc(12);
+    let pad_x = side;
     let cell_w = (w - pad_x * 2) / COLS as i32;
     let cell_h = sc(38);
     let query_empty = QUERY.with_borrow(|q| q.is_empty());

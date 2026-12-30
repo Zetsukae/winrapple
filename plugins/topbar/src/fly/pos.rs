@@ -3,6 +3,16 @@
 use super::*;
 
 pub(super) const CAL_W: i32 = 330; // the calendar panel, which the month's layout is made for
+/// The measures every panel of the Apple look shares, DIP: from its side to what is in it, between two cards, and to its title.
+pub(super) const SIDE_PAD: i32 = 14;
+pub(super) const CARD_GAP: i32 = 8;
+pub(super) const TITLE_X: i32 = SIDE_PAD + 4;
+/// The link under a list: its words, 8 further in, stand under the title.
+pub(super) fn foot_x() -> i32 { if crate::mac() { TITLE_X - 8 } else { 12 } }
+/// The right side of the arrows over the month.
+pub(super) fn month_arrows() -> i32 { CAL_W - if crate::mac() { SIDE_PAD - 2 } else { 16 } } // their circle is 2 narrower
+/// From the side to the cards of a panel that other looks have too.
+pub(super) fn side_pad() -> i32 { if crate::mac() { SIDE_PAD } else { 12 } }
 pub(super) const CAL_H: i32 = 328; // the month (ends cleanly under the 6th week row at y+320)
 const MONTH_PCT: i32 = 115; // the island's month alone is a little larger than the bar's calendar
 

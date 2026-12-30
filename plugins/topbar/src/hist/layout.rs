@@ -57,7 +57,7 @@ pub(super) fn content_and_panel_h<E: Borrow<Entry>>(v: &[E]) -> (i32, i32) {
     if v.is_empty() {
         return (0, HEAD_H + EMPTY_H);
     }
-    let cards: i32 = v.iter().map(|e| e.borrow().card_height() + CARD_GAP).sum::<i32>() + 6;
+    let cards: i32 = v.iter().map(|e| e.borrow().card_height() + CARD_GAP).sum::<i32>() + if crate::mac() { PAD_X - CARD_GAP } else { 6 };
     let total = (HEAD_H + cards).clamp(HEAD_H + TEXT_CARD_H + 18, PANEL_MAX_H);
     (cards, total)
 }
@@ -82,7 +82,7 @@ pub(super) fn close_btn_rect() -> RECT {
 
 /// Right edge aligns flush with the clipboard cards (`PANEL_W - PAD_X`).
 pub(super) fn clear_btn_rect() -> RECT {
-    rc(PANEL_W - PAD_X - 88, 30, PANEL_W - PAD_X, 56)
+    rc(PANEL_W - PAD_X - if crate::mac() { 104 } else { 88 }, 30, PANEL_W - PAD_X, 56)
 }
 
 /// Logical `(top, bottom)` of each card inside the scroll container (before scroll offset).

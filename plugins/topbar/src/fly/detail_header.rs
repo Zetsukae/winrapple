@@ -47,7 +47,8 @@ pub(super) fn detail_header_rects(w: i32, has_back: bool, has_sub: bool, scan_on
     let title = if has_sub { [tx, 13, tr, 33] } else { [tx, 18, tr, 42] };
     let sub = has_sub.then_some([tx, 33, tr, 51]);
     let scan = scan_on.then_some([w - 96, 14, w - 64, 46]);
-    let switch = [w - 58, 18, w - 16, 42];
+    let right = w - if crate::mac() { SIDE_PAD } else { 16 };
+    let switch = [right - 42, 18, right, 42];
     DetailHeader { back, title, sub, scan, switch }
 }
 

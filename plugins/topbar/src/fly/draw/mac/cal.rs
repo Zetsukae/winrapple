@@ -6,7 +6,8 @@ use crate::mac::{draw_app, fill_round, wash};
 use crate::fly::draw::pages::cal::{weeks, words};
 use crate::notify_ui::{icon_of_app, toast_meta};
 
-const EDGE: i32 = 10; // from the panel's side to the groups in it
+const EDGE: i32 = SIDE_PAD;
+const IN: i32 = EDGE + 12; // to the words in a group
 
 /// A veil of the panel's own colour over the glass: small text has to be readable over any wallpaper.
 pub(in crate::fly) unsafe fn ground(dc: HDC, w: i32, h: i32, rad: i32) {
@@ -37,21 +38,21 @@ pub(in crate::fly::draw) unsafe fn mac_cal(dc: HDC, w: i32, h: i32, [f_txt, f_sm
     if cm.show_clock {
         let now = display_now();
         SelectObject(dc, f_big);
-        text(dc, &cal_clock_time(&now), r(20, 12, w - 18, 50), pal().text, DT_LEFT);
+        text(dc, &cal_clock_time(&now), r(TITLE_X, 12, w - 18, 50), pal().text, DT_LEFT);
         SelectObject(dc, f_small);
-        text(dc, &cal_clock_date(&now), r(20, 50, w - 18, 70), pal().dim, DT_LEFT);
+        text(dc, &cal_clock_date(&now), r(TITLE_X, 50, w - 18, 70), pal().dim, DT_LEFT);
     }
 
     // the month
     let (y, m) = CAL.get();
     SelectObject(dc, f_title);
-    text(dc, &month_title(y, m), rm(20, cy + 10, CAL_W - 100, cy + 42), pal().text, DT_LEFT);
+    text(dc, &month_title(y, m), rm(TITLE_X, cy + 10, CAL_W - 100, cy + 42), pal().text, DT_LEFT);
     if let Some(day) = lunar_ui().and_then(|tw| lunar_today(y, m, tw)) {
         SelectObject(dc, f_small);
         text(dc, &day, rm(120, cy + 12, CAL_W - 92, cy + 42), pal().dim, DT_RIGHT);
     }
     SelectObject(dc, f_gs);
-    for (a, glyph, x) in [(Act::CalPrev, "\u{E76B}", CAL_W - 84), (Act::CalNext, "\u{E76C}", CAL_W - 48)] {
+    for (a, glyph, x) in [(Act::CalPrev, "\u{E76B}", month_arrows() - 68), (Act::CalNext, "\u{E76C}", month_arrows() - 32)] {
         let rc = rm(x, cy + 10, x + 32, cy + 42);
         let c = round(rc, mz(28));
         wash(dc, c, if hot(a) { 0.18 } else { 0.08 }, (c.right - c.left) / 2);
@@ -61,7 +62,7 @@ pub(in crate::fly::draw) unsafe fn mac_cal(dc: HDC, w: i32, h: i32, [f_txt, f_sm
     if SELDAY.get().0 != 0 && (picked.0, picked.1) == (y, m) {
         if let Some(label) = day_distance(cal_today(), picked) {
             SelectObject(dc, f_tiny);
-            text(dc, &label, rm(20, cy + 38, CAL_W - 18, cy + 54), pal().accent, DT_LEFT);
+            text(dc, &label, rm(TITLE_X, cy + 38, CAL_W - 18, cy + 54), pal().accent, DT_LEFT);
         }
     }
     SelectObject(dc, f_tiny);
@@ -81,12 +82,12 @@ unsafe fn reminders(dc: HDC, w: i32, cm: &CalMetrics, page: &CalendarPage, hot: 
     let every = rem_every(w);
     if REM_PAST.get() {
         SelectObject(dc, f_small);
-        text(dc, words::refused(), r(22, ry + 6, w - 22, ry + 34), WARN, DT_LEFT);
+        text(dc, words::refused(), r(IN, ry + 6, w - IN, ry + 34), WARN, DT_LEFT);
     } else {
         // "Reminders · 29 December 2026": the first part leads, the rest is said quietly after it
         let all = day_heading(pick_day(), page.picked_day.as_ref());
         let (lead, rest) = all.split_once(" · ").unwrap_or((&all, ""));
-        let line = RECT { right: every.left - sc(4), ..r(22, ry + 6, w, ry + 34) };
+        let line = RECT { right: every.left - sc(4), ..r(IN, ry + 6, w, ry + 34) };
         let lead_w = crate::text_size(dc, f_semi, lead).0;
         text(dc, lead, line, pal().text, DT_LEFT);
         SelectObject(dc, f_small);
@@ -123,10 +124,10 @@ unsafe fn reminders(dc: HDC, w: i32, cm: &CalMetrics, page: &CalendarPage, hot: 
         let top = ry + 74 + 30 * i as i32;
         SelectObject(dc, f_semi);
         let ink = if crate::rem::missed(rem.at, crate::rem::now()) { WARN } else { pal().accent };
-        text(dc, &format!("{:02}:{:02}", rem.at.3, rem.at.4), r(22, top, 66, top + 26), ink, DT_LEFT);
+        text(dc, &format!("{:02}:{:02}", rem.at.3, rem.at.4), r(IN, top, 70, top + 26), ink, DT_LEFT);
         SelectObject(dc, f_small);
         let label = every_label(rem.every);
-        text(dc, &if label.is_empty() { rem.text.clone() } else { format!("{label} · {}", rem.text) }, r(68, top, w - 50, top + 26), pal().text, DT_LEFT);
+        text(dc, &if label.is_empty() { rem.text.clone() } else { format!("{label} · {}", rem.text) }, r(72, top, w - 54, top + 26), pal().text, DT_LEFT);
         cross(dc, rem_del(w, i as i32), hot(Act::RemDel(i)), f_gs);
     }
     mark(dc, w, ry + 74, 30 * REM_ROWS as i32 - 4, REM_ROWS, *first, *total);
@@ -142,7 +143,7 @@ unsafe fn cross(dc: HDC, rc: RECT, hot: bool, f_gs: HFONT) {
 unsafe fn notifications(dc: HDC, w: i32, cm: &CalMetrics, page: &CalendarPage, hot: &dyn Fn(Act) -> bool, [f_small, f_semi, f_gs, f_tiny]: [HFONT; 4]) {
     let ny = cm.note_y;
     SelectObject(dc, f_semi);
-    text(dc, words::notifications(), r(22, ny + 6, w - 120, ny + 34), pal().text, DT_LEFT);
+    text(dc, words::notifications(), r(TITLE_X, ny + 6, w - 120, ny + 34), pal().text, DT_LEFT);
     let notes = match page.notes.as_deref() {
         Some(notes @ [_, ..]) => notes,
         other => {
@@ -157,14 +158,14 @@ unsafe fn notifications(dc: HDC, w: i32, cm: &CalMetrics, page: &CalendarPage, h
     wash(dc, pill, if hot(Act::NoteClear) { 0.2 } else { 0.1 }, sc(12));
     text(dc, words::clear(), pill, pal().text, DT_CENTER);
     if READING.get().is_none() {
-        mark(dc, w, ny + 40, cm.note_h - 48, crate::notif::ROWS, page.first, page.total);
+        mark(dc, w, ny + 42, cm.note_h - 54, crate::notif::ROWS, page.first, page.total);
     }
     for (n, rect, x) in note_cards(notes, w) {
         let card = RECT { left: sc(EDGE), right: sc(w - EDGE), ..rect };
         let lit = hot(Act::NoteOpen(n.id)) || hot(Act::Note(n.id));
         wash(dc, card, if lit { 0.17 } else { 0.1 }, sc(14));
         let side = sc(32);
-        let (ix, iy) = (card.left + sc(9), card.top + sc(9));
+        let (ix, iy) = (card.left + sc(8), card.top + sc(8));
         match icon_of_app(n.id, &n.aumid, &n.app) {
             Some(ic) => draw_app(dc, ic, ix as f32, iy as f32, side as f32, side as f32, 0.0),
             None => {
@@ -177,7 +178,7 @@ unsafe fn notifications(dc: HDC, w: i32, cm: &CalMetrics, page: &CalendarPage, h
         }
         // the title as on the card that popped up; without one the app's name
         let (title, body) = toast_meta(n.id).filter(|t| !t.0.is_empty()).map_or_else(|| (n.app.clone(), n.text.clone()), |t| (t.0, t.1));
-        let area = RECT { left: ix + side + sc(10), top: card.top + sc(7), right: if lit { x.left - sc(2) } else { card.right - sc(12) }, bottom: card.bottom - sc(7) };
+        let area = RECT { left: ix + side + sc(10), top: card.top + sc(6), right: if lit { x.left - sc(2) } else { card.right - sc(12) }, bottom: card.bottom - sc(6) };
         let head = RECT { bottom: area.top + sc(18), ..area };
         let mut head_right = head.right;
         if title != n.app && !lit {

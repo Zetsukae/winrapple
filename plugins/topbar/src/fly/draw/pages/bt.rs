@@ -77,7 +77,7 @@ pub(in crate::fly::draw) unsafe fn paint_bt(dc: HDC, k: Kind, w: i32, f_txt: HFO
         }
         let others: Vec<usize> = (0..devs.len()).filter(|&i| !devs[i].connected).collect();
         if let (Some(&a), Some(&b)) = (others.first(), others.last()) {
-            surface(dc, r(12, rows[a].0, w - 12, rows[b].1), card, sc(14));
+            surface(dc, r(side_pad(), rows[a].0, w - side_pad(), rows[b].1), card, sc(14));
         }
         for (i, d) in devs.iter().enumerate() {
             let Some(&(rc, _)) = rs.iter().find(|(_, a)| *a == Act::BtDev(i)) else { continue };

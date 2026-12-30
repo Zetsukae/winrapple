@@ -7,7 +7,7 @@ use windows_sys::Win32::Devices::Display::{
 };
 
 const W: i32 = 344;
-const PAD: i32 = 12;
+const PAD: i32 = SIDE_PAD;
 const HEAD: i32 = 50;
 const ROW: i32 = 44;
 const BUTTON: i32 = 36;
@@ -62,15 +62,15 @@ fn invented() -> Seen {
 }
 
 fn shown() -> i32 { SEEN.with_borrow(|s| s.screens.len().clamp(1, MOST)) as i32 }
-fn button_y(rows: i32) -> i32 { HEAD + rows * ROW + 8 }
-fn air_y(rows: i32) -> i32 { button_y(rows) + BUTTON + 8 }
+fn button_y(rows: i32) -> i32 { HEAD + rows * ROW + CARD_GAP }
+fn air_y(rows: i32) -> i32 { button_y(rows) + BUTTON + CARD_GAP }
 fn size_of_rows(rows: i32) -> (i32, i32) { (W, air_y(rows) + AIR + PAD) }
 
 pub(super) fn size() -> (i32, i32) { size_of_rows(shown()) }
 
 fn rects_of(rows: i32, wifi: bool) -> Vec<(RECT, Act)> {
     let mut v = vec![
-        (r(W - PAD - 34, 9, W - PAD - 2, 41), Act::Settings("ms-settings:display")),
+        (r(W - PAD - 32, 9, W - PAD, 41), Act::Settings("ms-settings:display")),
         (r(PAD, button_y(rows), W - PAD, button_y(rows) + BUTTON), Act::Modes),
     ];
     if wifi { v.push((r(PAD, air_y(rows), W - PAD, air_y(rows) + AIR), Act::Settings(DISCOVER))); }
@@ -85,7 +85,7 @@ pub(super) unsafe fn paint(dc: HDC, w: i32, [f_small, f_glyph, f_title, f_semi]:
     let (rows, hot) = (shown(), |a: Act| OVER.get() == Some(a));
     draw::ground(dc, w, size().1, 20);
     SelectObject(dc, f_title);
-    text(dc, t!("Повтор экрана", "Screen mirroring", ar: "انعكاس الشاشة", ja: "画面ミラーリング", pt: "Espelhamento de tela", zh: "屏幕镜像", cs: "Zrcadlení obrazovky", es: "Duplicar pantalla", de: "Bildschirmsynchronisierung", fr: "Recopie de l’écran", tr: "Ekran Yansıtma", tw: "螢幕鏡像輸出", ko: "화면 미러링", uk: "Повтор екрана", pl: "Klonowanie ekranu"), r(PAD + 6, 9, W - 60, 41), pal().text, DT_LEFT);
+    text(dc, t!("Повтор экрана", "Screen mirroring", ar: "انعكاس الشاشة", ja: "画面ミラーリング", pt: "Espelhamento de tela", zh: "屏幕镜像", cs: "Zrcadlení obrazovky", es: "Duplicar pantalla", de: "Bildschirmsynchronisierung", fr: "Recopie de l’écran", tr: "Ekran Yansıtma", tw: "螢幕鏡像輸出", ko: "화면 미러링", uk: "Повтор екрана", pl: "Klonowanie ekranu"), r(TITLE_X, 9, W - 60, 41), pal().text, DT_LEFT);
     let all = rects();
     let gear = all[0].0;
     wash(dc, gear, if hot(all[0].1) { 0.18 } else { 0.08 }, sc(16));
