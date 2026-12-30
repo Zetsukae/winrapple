@@ -40,6 +40,7 @@ fn dock_picture() {
             // DOCK_X: the pointer, in tenths of a cell from the first app
             if let Some(x) = std::env::var("DOCK_X").ok().and_then(|v| v.parse::<i32>().ok()) { pointed(null_mut(), apps_x0() + x * cell() / 10, true); }
         }
+        if std::env::var_os("DOCK_ONE").is_some() { crate::opt_vals()[Opt::OneDock as usize].store(1, Relaxed); }
         if std::env::var_os("DOCK_MUSIC").is_some() { music_show(Playing::On); }
         let (w, h) = (fitted_w(4000), bar_height());
         let scr = GetDC(null_mut());
@@ -125,6 +126,16 @@ fn the_two_docks_stand_apart_and_hold_their_own_things() {
             let last = n as i32 - 1;
             assert!(l.btn_pos(last) + l.btn_width(last) <= left - pad() + 1, "{n} buttons");
             assert!(w <= 1920 && right < w);
+            // joined: no gap in the glass, the line stands in the free room between both sides, and it is narrower
+            let one = &crate::opt_vals()[Opt::OneDock as usize];
+            one.store(1, Relaxed);
+            let (w1, l1) = (fitted_w(1920), layout(fitted_w(1920)));
+            let (gap, line) = (split(w1), tray_line(&l1));
+            one.store(0, Relaxed);
+            assert_eq!(gap, None);
+            assert!(w1 <= w && l1.btn_pos(last) + l1.btn_width(last) <= l1.apps.0, "{n} buttons");
+            assert_eq!(line.is_some(), n > 1);
+            assert!(line.is_none_or(|x| x > l1.btn_pos(last) + l1.btn_width(last) && x < l1.apps.0), "{n} buttons");
         }
     }
 }

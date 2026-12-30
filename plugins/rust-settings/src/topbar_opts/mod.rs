@@ -85,6 +85,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (109, "topbar-opaque-maximized.txt", false), // 1: bar turns 100% opaque while a window is maximized on its monitor (#4153)
     (110, "topbar-no-tray-line.txt", false), // 1: no hairline between the app buttons and the tray side
     (111, "topbar-no-music.txt", true), // 1: no music icon on the dock while something plays
+    (112, "topbar-one-dock.txt", true), // 1: the apps and the status side share one dock
 ];
 fn appdata_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)
@@ -669,6 +670,12 @@ mod tests {
         assert!(editors::extra_flag_state(111).is_none());
         let on_it = |v| sections::rows_for(v).iter().any(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::BarFlag(111)))));
         assert!(on_it(cards::TopbarView::Buttons));
+    }
+
+    #[test]
+    fn two_docks_is_a_switch_that_is_on_by_default() {
+        assert!(FLAGS.contains(&(112, "topbar-one-dock.txt", true)));
+        assert!(editors::extra_flag_state(112).is_none());
     }
 
     #[test]

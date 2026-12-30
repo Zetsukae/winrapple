@@ -54,6 +54,7 @@ pub(crate) unsafe fn paint(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) -> 
     if n > 1 && apps_x0() > pad() {
         divider(dc, apps_x0() - divider_room() / 2, h);
     }
+    if let Some(x) = tray_line(&l) { divider(dc, x, h); }
     let _a = liquid::Span::new("    apps");
 
     // the apps: the one under the pointer grows a little, a dot stands under each running one

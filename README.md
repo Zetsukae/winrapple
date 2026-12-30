@@ -25,7 +25,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 
 ### Dock, music and notifications
 
-The dock is WinRust's glass dock in two pieces: Start and the apps in one, background apps, network, sound and the clock in the other. Every app icon has the same rounded tile, with small round dots under the running ones and a plain grid for Start.
+The dock is WinRust's glass dock in two pieces: Start and the apps in one, background apps, network, sound and the clock in the other. Every app icon has the same rounded tile, with small round dots under the running ones and a plain grid for Start. If you prefer a single dock, switch off "Two docks" in Settings, Taskbar, "Position & size".
 
 - **Magnification**: the app icons grow out of the dock under the pointer and their neighbours move aside. The dock keeps its size. Settings, Taskbar, "Position & size" sets how much they grow, or turns it off.
 - **Music**: while something plays, a music icon stands on the dock. Hover or click it for the cover, the title and the controls. Settings, Taskbar, "Buttons & widgets" has a switch for it.

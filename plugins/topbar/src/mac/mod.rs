@@ -230,18 +230,32 @@ fn split_gap() -> i32 {
     sc(10)
 }
 
+/// Whether the apps and the status side share one dock (Settings, "Two docks" off).
+fn joined() -> bool {
+    crate::opt(Opt::OneDock) != 0
+}
+
 /// From the last app to the first thing of the right dock: the end of one dock, the gap and the start of the other.
+/// On a single dock, the air its divider stands in.
 pub(crate) fn split_room() -> i32 {
+    if joined() { return divider_room(); }
     2 * pad() + split_gap()
 }
 
-/// Where the first dock ends and the second begins, px from the window's left edge. None while one of them would be empty.
+/// Where the first dock ends and the second begins, px from the window's left edge. None while one of them would be empty,
+/// or when they are one.
 pub(crate) unsafe fn split(w: i32) -> Option<(i32, i32)> {
+    if joined() { return None; }
     let l = layout(w);
     let right = l.apps.0 - pad();
     // narrowed cells leave a few px over: they stay glass
     let left = if l.bw < cell() { right - split_gap() } else { (apps_right(&l) + pad()).min(right - split_gap()) };
     (left > 2 * pad() && w - right > 2 * pad()).then_some((left, right))
+}
+
+/// The line between the apps and the status side of a single dock, px from its left edge.
+unsafe fn tray_line(l: &Layout) -> Option<i32> {
+    (joined() && crate::opt(Opt::NoTrayLine) == 0 && primary_n() > 1).then(|| apps_right(l) + divider_room() / 2)
 }
 
 /// Where the last app ends, or what stands before the apps when there are none.
