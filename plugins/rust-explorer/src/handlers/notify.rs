@@ -139,14 +139,16 @@ pub(crate) unsafe fn on_notify(h: HWND, lp: LPARAM) -> LRESULT {
                 }
                 if !paths.is_empty() {
                     let is_desk = desk();
+                    let taken = &*(lp as *const NMLISTVIEW);
+                    let p = taken.ptAction;
                     if is_desk {
-                        let p = (*(lp as *const NMLISTVIEW)).ptAction;
                         desk::drag_start((p.x, p.y));
                         desk::drag_preview_begin(list);
                     }
-                    // the desktop shows where the icons will land by itself; under the pointer go the icons in the Apple look
-                    let r = match desk::carry::picture().filter(|_| is_desk) {
-                        Some(p) => sh::carry(h, p, &paths),
+                    // the desktop shows where the icons will land by itself; under the pointer goes the icon in the Apple look
+                    let picture = if is_desk { desk::carry::picture() } else { desk::carry::of_row(list, taken.iItem, (p.x, p.y), paths.len()) };
+                    let r = match picture {
+                        Some(p) => sh::carry(h, p, &paths, code == LVN_BEGINRDRAG),
                         None => sh::drag(h, if is_desk { std::ptr::null_mut() } else { list as _ }, &paths),
                     };
                     drag_log(&format!("drag finished: {r:?}"));
