@@ -89,6 +89,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
     }
     if msg != 0 && msg == OPEN_BAR_SETTINGS_MSG.get() { settings::bar_settings(); return 0; }
     if msg != 0 && msg == RELOAD_OPTS_MSG.get() { reload_bar_opts(hwnd, wp); return 0; }
+    if msg != 0 && msg == i18n::desk_widgets::date_msg() { second::panel_near(wp as HWND, fly::Kind::Cal); dim::wake(hwnd); return 0; }
     match msg {
         WM_INPUT => {
             touchpad::input(lp);

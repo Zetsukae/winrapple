@@ -89,6 +89,12 @@ pub fn msg() -> u32 {
     *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(windows_sys::w!("WinRappleWidgetsChanged")) })
 }
 
+/// The message that asks the bar for the date panel, or to close it again; wp: the widget that was clicked.
+pub fn date_msg() -> u32 {
+    static MSG: OnceLock<u32> = OnceLock::new();
+    *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(windows_sys::w!("WinRappleDatePanel")) })
+}
+
 /// Shows or hides a widget.
 pub fn flip(kind: Kind) {
     let mut s = load();

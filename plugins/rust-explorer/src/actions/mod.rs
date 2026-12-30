@@ -234,7 +234,7 @@ pub(super) unsafe fn activate(h: HWND, p: PathBuf, is_dir: bool) {
 /// Opens a file with the user's default program on a worker thread (a zip too, when the folder menu's option is on,
 /// #1788). Shortcuts marked "Run as administrator" (`SLDF_RUNAS_USER`) use the Shell's runas verb so
 /// elevation is preserved instead of running the unelevated `"open"` verb (#3106).
-fn shell_open(h: HWND, p: PathBuf) {
+pub(crate) fn shell_open(h: HWND, p: PathBuf) {
     // On a worker: a handler can hold the call a long time (Media Player's "play" verb starts its COM
     // server, a phone or a slow network file), and the window's messages (right click, keys) must keep
     // running meanwhile. For regular files, "open" comes first: on Media Player's file types the default

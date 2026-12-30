@@ -30,6 +30,7 @@ pub(crate) unsafe fn register_bar_msgs(hwnd: HWND) {
     ChangeWindowMessageFilterEx(hwnd, TB_MSG.get(), MSGFLT_ALLOW, null_mut());
     ChangeWindowMessageFilterEx(hwnd, OPEN_BAR_SETTINGS_MSG.get(), MSGFLT_ALLOW, null_mut());
     ChangeWindowMessageFilterEx(hwnd, RELOAD_OPTS_MSG.get(), MSGFLT_ALLOW, null_mut());
+    ChangeWindowMessageFilterEx(hwnd, i18n::desk_widgets::date_msg(), MSGFLT_ALLOW, null_mut());
 }
 pub(crate) const GEAR_X: (i32, i32) = (6, 36); // its left edge and width, before scaling (sc() is applied where used)
 pub(crate) const POW_R: i32 = -15; // Restart button next to the clock (#173)

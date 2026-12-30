@@ -35,6 +35,9 @@ thread_local! {
     static CARDS: RefCell<[Card; ALL.len()]> = RefCell::default();
     static SHOWN: RefCell<[Option<Shown>; ALL.len()]> = const { RefCell::new([const { None }; ALL.len()]) };
     static GRIP: Cell<Option<POINT>> = const { Cell::new(None) }; // from the pointer to the corner of the cells, while dragging
+    static PRESS: Cell<Option<POINT>> = const { Cell::new(None) }; // where the button went down, until that is a drag
+    #[cfg(test)]
+    static STARTED: RefCell<Vec<std::path::PathBuf>> = const { RefCell::new(vec![]) }; // tests start no programs
 }
 
 fn kind_of(h: HWND) -> Kind {
@@ -193,6 +196,21 @@ unsafe fn look(h: HWND, anyway: bool) {
     SHOWN.with_borrow_mut(|s| s[kind as usize] = Some(shown));
 }
 
+/// A click: the bar's date panel, or Task Manager.
+unsafe fn click(h: HWND) {
+    AllowSetForegroundWindow(u32::MAX); // ASFW_ANY: what opens takes the focus, and closes when it loses that
+    if kind_of(h) != Kind::System {
+        PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, 0);
+        return;
+    }
+    // the installer puts ours in place of Windows' own
+    let exe = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(r"System32\taskmgr.exe");
+    #[cfg(test)]
+    STARTED.with_borrow_mut(|s| s.push(exe));
+    #[cfg(not(test))]
+    crate::actions::shell_open(GetWindow(h, GW_OWNER), exe);
+}
+
 unsafe fn now_even() -> bool {
     data::now().time[2] % 2 == 0
 }
@@ -221,6 +239,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_LBUTTONDOWN => {
             let (mut p, k) = (mouse_point(lp), kind_of(h));
             ClientToScreen(h, &mut p);
+            PRESS.set(Some(p));
             if let Some(b) = CARDS.with_borrow(|c| c[k as usize].block.clone()) {
                 GRIP.set(Some(POINT { x: b.rect[0] - p.x, y: b.rect[1] - p.y }));
                 SetCapture(h);
@@ -231,6 +250,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             if let Some(g) = GRIP.get().filter(|_| GetCapture() == h) {
                 let (mut p, k) = (mouse_point(lp), kind_of(h));
                 ClientToScreen(h, &mut p);
+                if let Some(from) = PRESS.get() {
+                    if (p.x - from.x).abs() < GetSystemMetrics(SM_CXDRAG) && (p.y - from.y).abs() < GetSystemMetrics(SM_CYDRAG) { return 0; }
+                    PRESS.set(None);
+                }
                 if let Some(b) = find(k, Some((g.x + p.x, g.y + p.y))) {
                     let at = Some((b.rect[0], b.rect[1]));
                     if CARDS.with_borrow_mut(|c| std::mem::replace(&mut c[k as usize].at, at)) != at {
@@ -240,8 +263,14 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
             0
         }
-        WM_LBUTTONUP => { ReleaseCapture(); 0 }
+        WM_LBUTTONUP => {
+            let clicked = PRESS.take().is_some() && GetCapture() == h;
+            ReleaseCapture();
+            if clicked { click(h); }
+            0
+        }
         WM_CAPTURECHANGED => {
+            PRESS.set(None);
             let at = CARDS.with_borrow(|c| c[kind_of(h) as usize].at);
             if let Some(at) = at.filter(|_| GRIP.take().is_some() && store::load()[kind_of(h) as usize].at != at) {
                 store::place(kind_of(h), at);

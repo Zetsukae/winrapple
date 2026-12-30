@@ -35,6 +35,15 @@ pub(super) unsafe fn panel(hwnd: HWND, kind: fly::Kind) {
     fly::move_to_bar(kind, hwnd, at_top());
 }
 
+/// The same for a click on `w`, which is no bar: over the bar of its monitor.
+pub(crate) unsafe fn panel_near(w: HWND, kind: fly::Kind) {
+    let on = |w| MonitorFromWindow(w, MONITOR_DEFAULTTOPRIMARY);
+    match bars().into_iter().find(|&(bar, _)| on(bar) == on(w)) {
+        Some((bar, _)) => panel(bar, kind),
+        None => fly::toggle_click(kind),
+    }
+}
+
 /// The windows button `i` stands for on this bar.
 pub(super) unsafe fn wins_here(hwnd: HWND, i: i32) -> Vec<HWND> {
     let mut wins = BTNS.with_borrow(|b| b.get(i as usize).map(|b| b.wins.clone())).unwrap_or_default();

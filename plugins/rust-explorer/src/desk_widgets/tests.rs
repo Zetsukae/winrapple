@@ -60,6 +60,15 @@ fn widgets_picture() {
     }
 }
 
+thread_local! {
+    static ASKED: RefCell<Vec<usize>> = const { RefCell::new(vec![]) };
+}
+
+unsafe extern "system" fn bar(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if m == store::date_msg() { ASKED.with_borrow_mut(|a| a.push(wp)); }
+    unsafe { DefWindowProcW(h, m, wp, lp) }
+}
+
 /// Real windows, over a window that plays the desktop. It writes widgets.txt, so it only runs where APPDATA is a folder for tests.
 #[test]
 #[ignore = "needs WIDGETS_LIVE and an APPDATA of its own"]
@@ -73,6 +82,11 @@ fn widgets_come_move_and_go() {
         let make = |x: i32, w_: i32| CreateWindowExW(WS_EX_NOACTIVATE, w("STATIC").as_ptr(), null(), WS_POPUP | WS_VISIBLE | 0x100, x, 0, w_, 1000, null_mut(), null_mut(), null_mut(), null());
         let pump = |ms: u64| { let end = std::time::Instant::now() + std::time::Duration::from_millis(ms); let mut m: MSG = zeroed(); while std::time::Instant::now() < end { while PeekMessageW(&mut m, null_mut(), 0, 0, PM_REMOVE) != 0 { DispatchMessageW(&m); } std::thread::sleep(std::time::Duration::from_millis(5)); } };
         let at = |k: Kind| CARDS.with_borrow(|c| c[k as usize].h) as HWND;
+        // plays the bar, on a desktop where there is none
+        assert!(FindWindowW(w("topbar").as_ptr(), null()).is_null(), "only on a desktop without the bar");
+        let class = w("topbar");
+        RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(bar), lpszClassName: class.as_ptr(), ..zeroed() });
+        CreateWindowExW(0, class.as_ptr(), null(), WS_POPUP, 0, 0, 1, 1, null_mut(), null_mut(), null_mut(), null());
         let desk = make(0, 4000);
         sync(desk);
         assert!(ALL.iter().all(|&k| at(k).is_null())); // nothing until it is asked for
@@ -126,6 +140,26 @@ fn widgets_come_move_and_go() {
         pick(FIRST);
         sync(desk);
         assert_eq!(card(at(Kind::Clock)), now);
+        // a click asks the bar for the date panel, System starts Task Manager; the drags before did neither
+        pump(30);
+        assert!(ASKED.take().is_empty() && STARTED.take().is_empty());
+        let click = |k: Kind, to: i32| {
+            let place = card(at(k));
+            SendMessageW(at(k), WM_LBUTTONDOWN, 1, lp(60, 60));
+            SendMessageW(at(k), WM_MOUSEMOVE, 1, lp(60 + to, 60)); // no hand is still
+            SendMessageW(at(k), WM_LBUTTONUP, 0, lp(60 + to, 60));
+            pump(30);
+            assert_eq!(card(at(k)), place, "{k:?} stays where it is");
+        };
+        for k in [Kind::Clock, Kind::Today, Kind::Month] {
+            click(k, 1);
+            assert_eq!(ASKED.take(), [at(k) as usize]);
+        }
+        click(Kind::System, 0);
+        assert!(STARTED.take()[0].is_file() && ASKED.take().is_empty());
+        click(Kind::System, 30); // a drag too short for the next cells is no click either
+        SendMessageW(at(Kind::System), WM_LBUTTONUP, 0, lp(60, 60)); // let go without a press
+        assert!(STARTED.take().is_empty());
         // a screen that is gone: the card comes to the main one, its own place stays written down
         pick(FIRST);
         sync(desk);

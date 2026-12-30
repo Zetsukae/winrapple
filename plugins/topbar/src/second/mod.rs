@@ -248,6 +248,7 @@ mod monitors;
 mod search;
 mod vertical;
 mod wnd;
+pub(crate) use wnd::panel_near;
 #[cfg(test)]
 mod second_tests;
 
