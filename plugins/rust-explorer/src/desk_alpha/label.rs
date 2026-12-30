@@ -106,18 +106,6 @@ pub(super) unsafe fn label_height(text: &str, max_w: i32, m: &Metrics, sel: bool
     ensure_label(text, max_w, font_px, label_lines(sel), m.dpi).map_or((font_px * 1.4).ceil() as i32, |v| v.3)
 }
 
-pub(super) unsafe fn draw_crisp_marquee(g: *mut GpGraphics, mr: RECT, accent: u32) {
-    let (w, h) = (mr.right - mr.left, mr.bottom - mr.top);
-    if w <= 1 || h <= 1 { return; }
-    GdipSetSmoothingMode(g, SmoothingModeNone);
-    GdipSetPixelOffsetMode(g, PixelOffsetModeNone);
-    let (mut br, mut pen) = (ptr::null_mut(), ptr::null_mut());
-    if GdipCreateSolidFill(argb(66, accent), &mut br) == 0 && !br.is_null() { GdipFillRectangleI(g, br as *mut GpBrush, mr.left, mr.top, w, h); GdipDeleteBrush(br as *mut GpBrush); }
-    if GdipCreatePen1(argb(225, accent), 1.0, UnitPixel, &mut pen) == 0 && !pen.is_null() { GdipDrawRectangleI(g, pen, mr.left, mr.top, w - 1, h - 1); GdipDeletePen(pen); }
-    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
-    GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
-}
-
 thread_local! {
     static LINE_HEIGHT: std::cell::Cell<Option<(u32, i32)>> = const { std::cell::Cell::new(None) };
 }

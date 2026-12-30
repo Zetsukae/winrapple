@@ -54,6 +54,16 @@ pub(crate) struct Surface { pub(crate) w: i32, pub(crate) h: i32, pub(crate) px:
 impl Surface {
     pub(crate) fn new(w: i32, h: i32) -> Surface { Surface { w, h, px: vec![0; (w.max(1) * h.max(1)) as usize] } }
 
+    #[allow(unsafe_op_in_unsafe_fn)]
+    pub(crate) unsafe fn select_box(&mut self, r: RECT, inks: [u32; 3]) {
+        use windows_sys::Win32::Graphics::GdiPlus::*;
+        let (mut img, mut g) = (std::ptr::null_mut(), std::ptr::null_mut());
+        GdipCreateBitmapFromScan0(self.w, self.h, self.w * 4, 0x0026_200A, self.px.as_mut_ptr() as *const u8, &mut img); // PixelFormat32bppARGB
+        GdipGetImageGraphicsContext(img as *mut GpImage, &mut g);
+        if !g.is_null() { crate::ui::select_box(g, r, inks); GdipDeleteGraphics(g); }
+        if !img.is_null() { GdipDisposeImage(img as *mut GpImage); }
+    }
+
     /// Source-over of a straight-alpha colour onto the buffer, inside a rounded rect `r` (rad 0 = square).
     pub(crate) fn fill_round(&mut self, r: RECT, argb: u32, rad: i32) {
         let (l, t, rr, b) = (r.left.max(0), r.top.max(0), r.right.min(self.w), r.bottom.min(self.h));

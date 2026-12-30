@@ -1,6 +1,6 @@
 use super::*;
 use std::result::Result::Ok;
-use super::label::{draw_crisp_marquee, ensure_label, label_height, request_render, surface_extent};
+use super::label::{ensure_label, label_height, request_render, surface_extent};
 use super::edit_box::draw_edit_text;
 use super::rename::{blink_on, blink_start, blink_stop, box_for_text};
 use std::{mem::size_of, ptr};
@@ -246,7 +246,7 @@ pub(super) unsafe fn render_core(list: HWND, dirty_opt: Option<RECT>, paint_dc: 
                 }
                 if let Some((a, b)) = marquee {
                     let mr = norm_rect(a, b);
-                    if rects_intersect(rect_inflate(mr, 2), eff) { draw_crisp_marquee(g, mr, accent); }
+                    if rects_intersect(rect_inflate(mr, 2), eff) { ui::select_box(g, mr, ui::ON_WALLPAPER); }
                 }
                 if let Some(ghost) = &drag_ghost {
                     let mut ia: *mut GpImageAttributes = ptr::null_mut();

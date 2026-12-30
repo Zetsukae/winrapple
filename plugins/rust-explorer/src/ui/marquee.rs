@@ -1,6 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use super::*;
-use std::cell::{RefCell};
+use std::cell::RefCell;
+use windows_sys::Win32::Graphics::GdiPlus::*;
 
 /// True when the point (x, y) is inside list rectangle `r` or within `margin` pixels left of it.
 pub(crate) fn in_list_area(r: RECT, x: i32, y: i32, margin: i32) -> bool {
@@ -267,33 +268,39 @@ pub(crate) unsafe fn finish_margin_drag(h: HWND, release: bool, pt: Option<POINT
     if release && GetCapture() == h { ReleaseCapture(); }
 }
 
-/// Paints the drag box above the list: a translucent accent fill (the rows stay visible) and a crisp 1 px border,
-/// clipped to `clip`.
+/// The box of a mouse selection, as on a Mac: a neutral veil without the accent colour, with a thin edge. `inks`: the
+/// veil, its edge and a line around it that keeps a light edge visible on a light picture, all ARGB.
+pub(crate) unsafe fn select_box(g: *mut GpGraphics, r: RECT, [veil, edge, around]: [u32; 3]) {
+    let rad = sc(4) as f32;
+    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+    GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
+    crate::desk_icons::draw_rounded_rect(g, r, rad, veil, None);
+    GdipSetPixelOffsetMode(g, PixelOffsetModeNone); // a line runs through the middle of its pixels: one sharp pixel
+    let line = |out: i32, ink: u32| crate::desk_icons::draw_rounded_rect(g, rc(r.left - out, r.top - out, r.right - 1 + out, r.bottom - 1 + out), rad + out as f32, 0, Some((ink, 1.0)));
+    line(1, around);
+    line(0, edge);
+    GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
+}
+
+/// `select_box` on the wallpaper, whatever its colours.
+pub(crate) const ON_WALLPAPER: [u32; 3] = [0x3DE6_E6EB, 0xB3FF_FFFF, 0x3000_0000];
+
+/// `select_box` where text of the colour `text` is written: grey on light, white on dark.
+pub(crate) fn box_inks(text: u32) -> [u32; 3] {
+    [crate::desk_icons::argb(24, text), crate::desk_icons::argb(88, text), 0]
+}
+
+/// Paints the drag box above the list, clipped to `clip`; the rows stay visible.
 pub(crate) unsafe fn draw_marquee(dc: HDC, clip: RECT, mut mr: RECT) {
     if mr.right == mr.left && mr.bottom > mr.top { mr.right += 1; } else if mr.bottom == mr.top && mr.right > mr.left { mr.bottom += 1; }
     if mr.right <= mr.left || mr.bottom <= mr.top || mr.right <= clip.left || mr.left >= clip.right || mr.bottom <= clip.top || mr.top >= clip.bottom { return; }
     let saved = SaveDC(dc);
     IntersectClipRect(dc, clip.left, clip.top, clip.right, clip.bottom);
-    let (w, h) = (mr.right - mr.left, mr.bottom - mr.top);
-    struct PixelDc(Cell<(isize, isize, u32)>);
-    impl Drop for PixelDc { fn drop(&mut self) { let (d, b, _) = self.0.get(); unsafe {
-        if d != 0 { DeleteDC(d as HDC); }
-        if b != 0 { DeleteObject(b as _); }
-    } } }
-    thread_local! { static PIXEL: PixelDc = const { PixelDc(Cell::new((0, 0, u32::MAX))) }; }
-    let (accent, (mut mdc, mut bmp, col)) = (pal().accent, PIXEL.with(|p| p.0.get()));
-    if mdc == 0 || bmp == 0 {
-        (mdc, bmp) = (CreateCompatibleDC(dc) as isize, CreateCompatibleBitmap(dc, 1, 1) as isize);
-        if mdc != 0 && bmp != 0 { SelectObject(mdc as HDC, bmp as _); PIXEL.with(|p| p.0.set((mdc, bmp, u32::MAX))); }
-        else { if mdc != 0 { DeleteDC(mdc as HDC); } else if bmp != 0 { DeleteObject(bmp as _); } (mdc, bmp) = (0, 0); }
+    let mut g: *mut GpGraphics = ptr::null_mut();
+    if GdipCreateFromHDC(dc, &mut g) == 0 && !g.is_null() {
+        select_box(g, mr, box_inks(pal().text));
+        GdipDeleteGraphics(g);
     }
-    if mdc != 0 && bmp != 0 {
-        if col != accent { fill_rect_solid(mdc as HDC, &rc(0, 0, 1, 1), accent); PIXEL.with(|p| p.0.set((mdc, bmp, accent))); }
-        AlphaBlend(dc, mr.left, mr.top, w, h, mdc as HDC, 0, 0, 1, 1, BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 30, AlphaFormat: 0 });
-    }
-    let (line, t) = (mix(pal().accent, pal().text, 0.12), sc(1).max(1));
-    fill(dc, rc(mr.left, mr.top, mr.right, mr.top + t), line, 0); fill(dc, rc(mr.left, mr.bottom - t, mr.right, mr.bottom), line, 0);
-    fill(dc, rc(mr.left, mr.top, mr.left + t, mr.bottom), line, 0); fill(dc, rc(mr.right - t, mr.top, mr.right, mr.bottom), line, 0);
     RestoreDC(dc, saved);
 }
 
@@ -336,6 +343,37 @@ mod tests {
             move_margin_drag(list, POINT { x: 0, y: top.top + sc(DETAILS_ROW_H) });
             assert_eq!(selected(), [7]);
             MARQUEE.with_borrow_mut(|m| *m = None);
+        }
+    }
+
+    /// SELECT_SHOT=out.bmp also saves the box on a blue, a white and a black ground, and on a light and a dark folder.
+    #[test]
+    fn the_selection_box_has_no_colour_of_its_own() {
+        unsafe {
+            let (mut tok, inp) = (0usize, GdiplusStartupInput { GdiplusVersion: 1, ..std::mem::zeroed() });
+            assert_eq!(GdiplusStartup(&mut tok, &inp, ptr::null_mut()), 0);
+            let (w, h) = (260, 180);
+            let grounds = [(0xFF1E_7FE6, ON_WALLPAPER), (0xFFFF_FFFF, ON_WALLPAPER), (0xFF00_0000, ON_WALLPAPER), (0xFFFF_FFFF, box_inks(0x001D_1D1D)), (0xFF1E_1E1E, box_inks(0x00FF_FFFF))];
+            let mut px: Vec<u32> = (0..w * h * 5).map(|i| grounds[(i / (w * h)) as usize].0).collect();
+            for (i, &(ground, inks)) in grounds.iter().enumerate() {
+                let (mut img, mut g) = (ptr::null_mut(), ptr::null_mut());
+                GdipCreateBitmapFromScan0(w, h, w * 4, 0x0026_200A, px[i * (w * h) as usize..].as_mut_ptr() as *const u8, &mut img);
+                GdipGetImageGraphicsContext(img as *mut GpImage, &mut g);
+                select_box(g, rc(20, 20, 240, 160), inks);
+                GdipDeleteGraphics(g);
+                GdipDisposeImage(img as *mut GpImage);
+                let at = |x: i32, y: i32| px[(i as i32 * w * h + y * w + x) as usize];
+                let (inside, edge) = (at(130, 90), at(130, 20));
+                assert_eq!(at(5, 5), ground);
+                assert_ne!(inside, ground, "{i}: the veil can be seen");
+                assert!(edge != inside || i == 1 && at(130, 19) != ground, "{i}: so can its edge");
+                if i > 0 { assert!([inside, edge].iter().all(|p| { let [b, g, r, _] = p.to_le_bytes(); b.abs_diff(r) < 4 && b.abs_diff(g) < 4 }), "{i}: {inside:x} {edge:x}"); }
+            }
+            let Some(out) = std::env::var_os("SELECT_SHOT") else { return };
+            let mut file = Vec::from(*b"BM");
+            for v in [54 + 4 * px.len() as u32, 0, 54, 40, w as u32, (-h * 5) as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] { file.extend(v.to_le_bytes()); }
+            px.iter().for_each(|p| file.extend(p.to_le_bytes()));
+            std::fs::write(out, file).unwrap();
         }
     }
 }

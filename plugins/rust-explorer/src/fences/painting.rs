@@ -207,18 +207,10 @@ pub(crate) unsafe fn paint(h: HWND, i: usize) {
         let tr = RECT { left: PAD, top: title_h + PAD, right: rc.right - PAD, bottom: rc.bottom - PAD };
         text_at(&mut surf, hint, tr, c.dim, false);
     }
-    // Rubber-band outline and translucent accent fill are drawn last, above icons and labels.
+    // The selection box is drawn last, above icons and labels.
     if let Some(m) = marquee {
         let r = RECT { left: m.start.x.min(m.current.x), top: m.start.y.min(m.current.y), right: m.start.x.max(m.current.x), bottom: m.start.y.max(m.current.y) };
-        if r.right > r.left && r.bottom > r.top {
-            let edge = sc(1).max(1);
-            surf.fill_round(r, desk_icons::argb((body_a / 5).max(28), c.accent), 0);
-            let stroke = desk_icons::argb(255, c.accent);
-            surf.fill_round(RECT { right: r.right, bottom: r.top + edge, ..r }, stroke, 0);
-            surf.fill_round(RECT { top: r.bottom - edge, ..r }, stroke, 0);
-            surf.fill_round(RECT { right: r.left + edge, ..r }, stroke, 0);
-            surf.fill_round(RECT { left: r.right - edge, ..r }, stroke, 0);
-        }
+        surf.select_box(r, crate::ui::box_inks(c.text));
     }
     surf.premultiply();
     // the surface goes up through a DIB section the window shows as a whole
