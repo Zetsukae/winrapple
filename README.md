@@ -50,13 +50,27 @@ The dock is WinRust's glass dock in two pieces: Start and the apps in one, backg
 
 ### Desktop widgets
 
-- **Clock, today, month and system**: cards on the wallpaper, behind every window, light or dark as Windows is. The system card shows the CPU, the memory and the disk as three rings. None is there at first: right-click the desktop, "Widgets", or Settings, Personalization. Drag them where you like: they stand on the same grid as the icons, and an icon and a widget never cover each other.
+- **Clock, today, month, system and music**: cards on the wallpaper, behind every window, light or dark as Windows is. The system card shows the CPU, the memory and the disk as three rings. None is there at first: right-click the desktop, "Widgets", or Settings, Personalization. Drag them where you like: they stand on the same grid as the icons, and an icon and a widget never cover each other.
+- **Click them**: the clock and the calendars open the date panel, the system card opens the task manager.
+- **Music**: the cover, the song, a line you can click to jump, and back, play and next. The card is hidden while nothing plays and leaves 30 seconds after a pause; its place stays free. A click on the cover opens the player. The time and the line are there only if the player tells Windows where the song is.
+- **Win+W** moves the windows aside so you see your widgets, and brings them back, like Win+D. The widgets board of Windows no longer opens with it.
+
+<p align="center"><img src="docs/winrapple/widgets.png" alt="The five widgets on a sample wallpaper, light above and dark below: clock, today, month, system and music with a sample song" width="100%"></p>
 
 ### Desktop icons
 
 - **One shape for every app**: square icons lose their corners, others stand on a light or dark tile. Folders and files keep their own shape. The small shortcut arrows are gone too. Settings, Personalization, "Desktop icons" has a switch for each.
+- **Dragging**: under the pointer is the icon itself, a little see-through, with a number when you take several. A fainter one shows where it will land.
 
 <p align="center"><img src="docs/winrapple/icons.png" alt="Six Windows programs on the desktop, with rounded app icons off and on" width="70%"></p>
+
+<p align="center"><img src="docs/winrapple/dragging.png" alt="A dragged icon under the pointer, and three dragged at once with a red number" width="50%"></p>
+
+### Quick Look
+
+- **Press Space on a file** and it opens on a card over its folder, or over the desktop: a picture, the text of a text file, or the icon with kind, size and date. The arrow keys go on to the next file, Space or Esc closes the card. Videos and PDFs show a still picture when Windows has one; they do not play.
+
+<p align="center"><img src="docs/winrapple/quicklook-photo-light.png" alt="Quick Look with a sample picture, light" width="45%"> <img src="docs/winrapple/quicklook-photo-dark.png" alt="Quick Look with a sample picture, dark" width="45%"><br><img src="docs/winrapple/quicklook-note-light.png" alt="Quick Look with a sample text file, light" width="45%"> <img src="docs/winrapple/quicklook-note-dark.png" alt="Quick Look with a sample text file, dark" width="45%"></p>
 
 ### Everywhere
 
