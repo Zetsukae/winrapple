@@ -1,12 +1,12 @@
 {
-    "version": "1.2.1",
+    "version": "1.2.2",
     "description": "Replace parts of Windows with small Rust programs: taskbar, file manager, Task Manager and more",
     "homepage": "https://github.com/Zetsukae/winrapple",
     "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Zetsukae/winrapple/releases/download/v1.2.1/WinRust.exe",
-            "hash": "8695113b801433f5fb11779379bd13516c935e05ccbf07cfa87533eb73817133"
+            "url": "https://github.com/Zetsukae/winrapple/releases/download/v1.2.2/WinRust.exe",
+            "hash": "7983eb2e707f2f92f9d072e3244d5a6b9ee79b3c5aa1d100677d7b5684c15df4"
         }
     },
     "bin": "WinRust.exe",
