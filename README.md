@@ -62,6 +62,7 @@ The dock is WinRust's glass dock in two pieces: Start and the apps in one, backg
 
 - **Apple is the default style**, light or dark as Windows is. The other styles of WinRust are still there.
 - **Windows**: corners of 18 pixels where Windows 11 has 8, with a title bar, rim and shadow of their own. Maximized and snapped windows stay square.
+- **Selecting with the mouse**: a frosted grey box with a thin edge instead of the blue one, on the desktop and in folders.
 - **Animations**: a minimized window flows into its dock icon and comes back out of it, the windows of winrapple grow and shrink smoothly. Settings, Personalization has a switch that turns all animations of winrapple off.
 - **Font**: [Inter](https://rsms.me/inter/) (SIL Open Font License), for a text that reads calmly on both light and dark.
 - **Icons**: one family for all programs, a rounded tile with a colour and a plain white symbol. They are drawn by code in [scripts/icons/tiles.js](scripts/icons/tiles.js).
