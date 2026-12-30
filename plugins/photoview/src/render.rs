@@ -276,6 +276,17 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
                 SetBkMode(mem, TRANSPARENT as _);
                 SetTextColor(mem, 0x93_8e_8e);
                 let mut r = rc;
+                if winrust_common::style::apple() && a.files.is_empty() {
+                    // the program's icon over the hint
+                    let size = 96 * a.dpi / 96;
+                    let icon = LoadImageW(windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()), 1 as _, IMAGE_ICON, size, size, 0);
+                    if !icon.is_null() {
+                        DrawIconEx(mem, (cw - size) / 2, ch / 2 - size, icon as _, size, size, 0, null_mut(), DI_NORMAL);
+                        DestroyIcon(icon as _);
+                    }
+                    r.top = r.bottom / 2 + size / 6;
+                    r.bottom = r.top + size / 3;
+                }
                 let t = wide(if a.files.is_empty() { winrust_common::t!("Откройте фото этой программой или перетащите его сюда", "Open a picture with this program, or drop one here", ar: "افتح صورة بهذا البرنامج، أو أفلت واحدة هنا", ja: "このプログラムで画像を開くか、ここにドロップしてください", pt: "Abra uma imagem com este programa ou solte uma aqui", zh: "用它打开一张图片，或把图片拖到这里", es: "Abre una imagen con este programa o suéltala aquí", de: "Öffnen Sie ein Bild mit diesem Programm oder ziehen Sie eines hierher", fr: "Ouvrez une image avec ce programme ou déposez-la ici", tr: "Bu programla bir resim aç veya buraya sürükle", tw: "使用此程式開啟圖片，或將圖片拖曳至此", uk: "Відкрийте фото цією програмою або перетягніть його сюди", pl: "Otwórz obraz w tym programie lub upuść go tutaj") } else { &a.note });
                 DrawTextW(mem, t.as_ptr(), -1, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
                 SelectObject(mem, old); // the DC is kept, the font changes with the DPI

@@ -1,3 +1,4 @@
+use super::apple;
 use super::gdip as g;
 use super::icons::{folder_icon, paint_bar, play_pause_icon, prev_next_icon, speaker_icon, trash_icon};
 use super::playlist::clock;
@@ -25,6 +26,9 @@ pub(super) fn paint_screen(dc: HDC, rc: RECT) {
     if kind == ScreenKind::Video {
         draw::fill(dc, &rc, 0);
         return;
+    }
+    if apple::on() {
+        return apple::paint_stage(dc, rc, &kind);
     }
     let sq = style::style().square();
     if sq || !g::gradient(dc, rc, mix(c.bg, c.accent, 0.07), c.bg) {
@@ -84,12 +88,13 @@ pub(super) fn paint_playlist(dc: HDC, g: &Geom) {
     let sq = style::style().square();
     let rad = if sq { 0 } else { px(12) };
     let surface = if sq { mix(c.bg, c.text, 0.04) } else { card() };
-    g::panel(dc, g.playlist, surface, Some(c.line), rad);
+    let apple = apple::on();
+    g::panel(dc, g.playlist, surface, (!apple).then_some(c.line), if apple { px(28) } else { rad });
     let hdr = r(g.playlist.left + px(14), g.playlist.top + px(9), g.playlist.right - px(14), g.playlist.top + px(39));
     let count = LIST.with_borrow(Vec::len);
     label(dc, t!("Список", "Playlist", ar: "قائمة التشغيل", ja: "プレイリスト", pt: "Lista", zh: "播放列表", es: "Lista", de: "Wiedergabeliste", fr: "Liste de lecture", tr: "Oynatma listesi", tw: "播放清單", uk: "Список відтворення", pl: "Playlista"), hdr, c.text, 9, 600, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     label(dc, &count.to_string(), hdr, c.dim, 9, 400, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    draw::fill(dc, &r(g.playlist.left + px(12), g.playlist.top + px(39), g.playlist.right - px(12), g.playlist.top + px(40)), c.line);
+    if !apple { draw::fill(dc, &r(g.playlist.left + px(12), g.playlist.top + px(39), g.playlist.right - px(12), g.playlist.top + px(40)), c.line); }
     let top = g.playlist.top + px(45);
     if count == 0 {
         label(dc, t!("Нет файлов", "No tracks", ar: "لا توجد مسارات", ja: "曲がありません", pt: "Nenhuma faixa", zh: "没有曲目", es: "Sin pistas", de: "Keine Titel", fr: "Aucune piste", tr: "Parça yok", tw: "沒有曲目", uk: "Немає файлів", pl: "Brak utworów"), r(g.playlist.left, top, g.playlist.right, top + px(48)), c.dim, 9, 400, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -108,15 +113,17 @@ pub(super) fn paint_playlist(dc: HDC, g: &Geom) {
         let is_cur = Some(i) == cur;
         let is_hot = hot == Part::Row(i);
         let rr = if sq { 0 } else { px(8) };
-        if is_cur {
+        if is_cur && apple {
+            g::round_fill(dc, row, c.accent, px(14));
+        } else if is_cur {
             g::round_fill(dc, row, mix(surface, c.accent, 0.16), rr);
             g::round_fill(dc, r(row.left + px(4), row.top + px(7), row.left + px(7), row.bottom - px(7)), c.accent, if sq { 0 } else { px(3) });
         } else if is_hot {
             g::round_fill(dc, row, c.hover, rr);
         }
-        label(dc, &(i + 1).to_string(), r(row.left + px(12), row.top, row.left + px(38), row.bottom), if is_cur { c.accent } else { c.dim }, 9, 400, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        label(dc, &(i + 1).to_string(), r(row.left + px(12), row.top, row.left + px(38), row.bottom), if is_cur && apple { draw::on(c.accent) } else if is_cur { c.accent } else { c.dim }, 9, 400, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         let name = LIST.with_borrow(|l| l.get(i).map(|f| f.file_name().unwrap_or_default().to_string_lossy().into_owned()).unwrap_or_default());
-        label(dc, &name, r(row.left + px(46), row.top, row.right - px(8), row.bottom), c.text, 9, 400, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        label(dc, &name, r(row.left + px(46), row.top, row.right - px(8), row.bottom), if is_cur && apple { draw::on(c.accent) } else { c.text }, 9, 400, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     if count > g.visible && g.visible > 0 {
         let track = r(g.playlist.right - px(7), top, g.playlist.right - px(4), top + g.visible as i32 * rh - px(3));
@@ -147,6 +154,9 @@ pub(super) fn paint_main(dc: HDC, rc: RECT) {
     }
     if g.list_shown {
         paint_playlist(dc, &g);
+    }
+    if apple::on() {
+        return apple::paint_controls(dc, &g);
     }
     let (hot, pressed, drag) = UI.with_borrow(|u| (u.hot, u.pressed, u.drag));
     let line_h = px(4);

@@ -225,12 +225,21 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
         }
         WM_SIZE => {
             let (cx, cy) = client(h);
-            let (top, low) = (px(32), cy / 3);
-            place(ctl_h(0), px(4), px(4), px(380), px(400));
-            place(ctl_h(3), px(390), px(4), px(190), px(200));
-            place(ctl_h(4), px(586), px(4), cx - px(590), px(24));
-            place(ctl_h(1), 0, top, cx, cy - top - low);
+            let soft = crate::theme::soft::on();
+            let (top, low) = (px(if soft { 44 } else { 32 }), cy / 3);
+            let (side, gap, tall) = if soft { (px(12), px(8), px(28)) } else { (px(4), px(6), px(24)) };
+            let (level, search) = (side + px(380) + gap, side + px(570) + 2 * gap);
+            place(ctl_h(0), side, side - px(4) * soft as i32, px(380), px(400));
+            place(ctl_h(3), level, side - px(4) * soft as i32, px(190), px(200));
+            if soft {
+                for i in [0, 3] {
+                    crate::theme::soft::combo_height(ctl_h(i), tall);
+                }
+            }
+            place(ctl_h(4), search, side - px(4) * soft as i32, cx - search - side, tall);
+            place(ctl_h(1), 0, top, cx, cy - top - low - if soft { gap } else { 0 });
             place(ctl_h(2), 0, cy - low, cx, low);
+            crate::theme::soft::page(ctl_h(2));
         }
         WM_NOTIFY => {
             let (id, code) = notification(lp);

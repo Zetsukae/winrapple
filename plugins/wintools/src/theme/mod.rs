@@ -110,6 +110,7 @@ pub(super) fn label(dc: HDC, s: &str, r: RECT, colour: u32, format: u32) {
 
 /// Call once the controls exist.
 pub fn attach(main: HWND) {
+    crate::player::gdip::start();
     hook(main);
     apply(main);
 }
@@ -182,17 +183,25 @@ unsafe extern "system" fn style_child(h: HWND, _: LPARAM) -> i32 {
     if many || class == "listbox" {
         unsafe { SetWindowSubclass(h, Some(edge_proc), 2, 0) };
     }
+    if class == "edit" {
+        soft::edit(h, many);
+    }
     match class.as_str() {
         "richedit50w" => colour(h),
+        "combobox" => soft::combo(h),
         "syslistview32" => {
             send(h, LVM_SETBKCOLOR, 0, p.bg as isize);
             send(h, LVM_SETTEXTBKCOLOR, 0, p.bg as isize);
             send(h, LVM_SETTEXTCOLOR, 0, p.text as isize);
             unsafe { SetWindowSubclass(h, Some(header_proc), 2, 0) };
+            unsafe { SetWindowSubclass(h, Some(edge_proc), 3, 1) };
+            soft::list(h);
         }
         "systreeview32" => {
             send(h, TVM_SETBKCOLOR, 0, p.bg as isize);
             send(h, TVM_SETTEXTCOLOR, 0, p.text as isize);
+            unsafe { SetWindowSubclass(h, Some(edge_proc), 3, 1) };
+            soft::tree(h);
         }
         _ => {}
     }
@@ -271,6 +280,7 @@ unsafe extern "system" fn post_restyle(h: HWND, _: LPARAM) -> i32 {
 }
 
 mod paint;
+pub(crate) mod soft;
 use paint::{draw_button, draw_menu, edge_proc, header_proc, measure_menu};
 
 unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
@@ -292,6 +302,10 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
             }
             WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
                 SetTextColor(wp as HDC, pal().text);
+                if soft::is_card(lp as HWND) {
+                    SetBkColor(wp as HDC, style::card());
+                    return soft::card_brush() as LRESULT;
+                }
                 SetBkColor(wp as HDC, pal().bg);
                 return brush() as LRESULT;
             }
@@ -304,6 +318,9 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
                 return 1;
             }
             WM_NOTIFY if (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW => {
+                if soft::on() && let Some(r) = soft::row(&*(lp as *const NMCUSTOMDRAW)) {
+                    return r;
+                }
                 if let Some(r) = draw_button(&*(lp as *const NMCUSTOMDRAW)) {
                     return r;
                 }

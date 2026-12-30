@@ -45,6 +45,7 @@ pub(super) fn press(h: HWND, key: &str) {
             }
             insert(f, "");
         }
+        "EE" => insert(f, "E"), // of 1.5E+10; the key E is a hex digit
         "±" => put(&negated(&s)),
         "MC" => store(Num::default()),
         "MR" => insert(f, &STORED.get().show()),

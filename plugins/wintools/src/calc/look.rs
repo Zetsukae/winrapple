@@ -1,6 +1,6 @@
 //! How big the calculator is, how large it writes the number, and whether the history is beside the keys.
 use super::ui::{FIELD, MODE, Mode, RESULT, item};
-use crate::{gui::*, theme::ui_face};
+use crate::{gui::*, theme::{one_bar, ui_face}};
 use std::cell::{Cell, RefCell};
 use winrust_common::style::apple;
 
@@ -25,10 +25,10 @@ pub(super) fn toggle_history() {
 
 pub(super) fn window_size(mode: Mode) -> (i32, i32) {
     let (w, h) = match (apple(), mode) {
-        (true, Mode::Standard) => (296 + HISTORY_W, 576),
-        (true, Mode::Scientific) => (508 + HISTORY_W, 576),
-        (true, Mode::Programmer) => (590 + HISTORY_W, 656),
-        (true, Mode::Converter) => return (400, 290),
+        (true, Mode::Standard) => (310 + HISTORY_W, 500),
+        (true, Mode::Scientific) => (760 + HISTORY_W, 454),
+        (true, Mode::Programmer) => (600 + HISTORY_W, 692),
+        (true, Mode::Converter) => return (400, 330),
         (false, Mode::Standard) => (390 + HISTORY_W, 500),
         (false, Mode::Scientific) => (590 + HISTORY_W, 500),
         (false, Mode::Programmer) => (590 + HISTORY_W, 580),
@@ -54,9 +54,34 @@ pub(super) fn edge() -> u32 {
     if apple() { 0 } else { WS_EX_CLIENTEDGE }
 }
 
+/// Where the number's strip begins: under the title bar where that is part of the page.
+pub(super) fn top() -> i32 {
+    px(if one_bar() { winrust_common::style::TOP } else if apple() { 8 } else { 4 })
+}
+
+/// From the window's edge to the keys.
+pub(super) fn side() -> i32 {
+    px(if apple() { 14 } else { 4 })
+}
+
+/// The keys of a plain Apple calculator, by their places in `BASE`; the others wait in the scientific mode.
+pub(super) fn plain() -> bool {
+    apple() && MODE.get() == Mode::Standard
+}
+
+/// The long Apple calculator, with its functions beside the plain keys.
+pub(super) fn long() -> bool {
+    apple() && MODE.get() == Mode::Scientific
+}
+
+/// The signs of a printed sum.
+pub(super) fn signs(s: String) -> String {
+    if apple() { s.replace('/', "÷").replace('*', "×") } else { s }
+}
+
 /// Height of the strip the number stands in.
 pub(super) fn number_h() -> i32 {
-    px(if apple() { 72 } else { 52 })
+    px(if apple() { 88 } else { 52 })
 }
 
 /// The point size for `len` signs in `width` (96 dpi) pixels: a digit of Inter is about 0.85 px wide for each point.
@@ -85,6 +110,7 @@ pub(super) fn place_number(id: usize, x: i32, y: i32, cx: i32) {
     let new = number_font(size);
     if send(h, WM_GETFONT, 0, 0) != new {
         send(h, WM_SETFONT, new as usize, 1);
+        send(h, EM_SETMARGINS, (EC_LEFTMARGIN | EC_RIGHTMARGIN) as usize, 0); // a new font brings its own
     }
     let high = px(size * 9 / 5);
     place(h, x + px(4), y + number_h() - high, cx - px(8), high);
@@ -93,11 +119,11 @@ pub(super) fn place_number(id: usize, x: i32, y: i32, cx: i32) {
 /// After the text changed: its size may have to.
 pub(super) fn refit(h: HWND) {
     if apple() {
-        let gap = px(8);
         let (cx, _) = client(h);
-        place_number(FIELD, gap, gap, cx - 2 * gap);
+        let x = side() + super::ui::shift();
+        place_number(FIELD, x, top(), cx - x - side());
         if MODE.get() == Mode::Converter {
-            place_number(RESULT, gap, super::ui::result_top(), cx - 2 * gap);
+            place_number(RESULT, side(), super::ui::result_top(), cx - 2 * side());
         }
     }
 }

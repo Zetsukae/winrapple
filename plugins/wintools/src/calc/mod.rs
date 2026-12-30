@@ -8,6 +8,7 @@ mod look;
 mod num;
 mod units;
 mod ui;
+mod wide;
 
 use ui::{proc, set_mode};
 use winrust_common::{Lang, lang};

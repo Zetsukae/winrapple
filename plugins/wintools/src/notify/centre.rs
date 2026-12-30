@@ -3,6 +3,7 @@ use crate::{
     anim,
     draw::{self, Font},
     gui::*,
+    player::gdip::round_fill,
 };
 use std::cell::{Cell, RefCell};
 use std::ptr::null;
@@ -41,12 +42,23 @@ pub(super) fn paint_centre(h: HWND, dc: HDC, r: RECT) {
     let k = KNOB.get();
     let mix = anim::mix;
     let tall = pill.bottom - pill.top;
+    let soft = crate::theme::soft::on();
+    if soft {
+        // as the switches in Settings: a filled track and a white knob
+        round_fill(dc, pill, mix(mix(p.bg, p.text, 0.2), p.accent, k), tall);
+        let d = tall - px(4);
+        let x = pill.left + px(2) + (((pill.right - pill.left) - px(4) - d) as f32 * k) as i32;
+        round_fill(dc, RECT { left: x, top: pill.top + px(2), right: x + d, bottom: pill.top + px(2) + d }, 0xFF_FFFF, d);
+    } else {
     draw::round(dc, &pill, tall, mix(p.bg, p.accent, k), Some(mix(p.dim, p.accent, k)));
     let d = tall - px(8) + if HOT.get() == 1 { px(2) } else { 0 };
     let kx = pill.left + px(4) + (((pill.right - pill.left) - px(8) - d) as f32 * k) as i32;
     let ky = (pill.top + pill.bottom - d) / 2;
     draw::round(dc, &RECT { left: kx, top: ky, right: kx + d, bottom: ky + d }, d, mix(p.dim, draw::on(p.accent), k), None);
-    if HOT.get() == 2 {
+    }
+    if soft {
+        round_fill(dc, clear, mix(p.bg, p.text, if HOT.get() == 2 { 0.16 } else { 0.1 }), px(14));
+    } else if HOT.get() == 2 {
         draw::round(dc, &clear, px(12), p.hover, None);
     }
     draw::text(dc, t!("Очистить всё", "Clear all", ar: "مسح الكل", zh: "全部清除", tw: "全部清除", uk: "Очистити все", es: "Borrar todo", fr: "Tout effacer", de: "Alle löschen", tr: "Tümünü temizle", pl: "Wyczyść wszystko"), clear, p.text, &ui, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -69,7 +81,14 @@ pub(super) fn draw_entry(d: &DRAWITEMSTRUCT) {
             Entry::Day(s) => draw::text(dc, &s, RECT { left: r.left + px(6), top: r.top + px(12), ..r }, p.dim, &Font::new(crate::theme::ui_face(), 10, 600), DT_LEFT | DT_VCENTER | DT_SINGLELINE),
             Entry::Note { time, title, text, open } => {
                 let card = RECT { top: r.top + px(4), bottom: r.bottom - px(4), right: r.right - px(4), ..r };
-                draw::round(dc, &card, px(16), draw::card(), Some(if selected { p.accent } else { p.line }));
+                if crate::theme::soft::on() {
+                    round_fill(dc, card, if selected { p.accent } else { winrust_common::style::card() }, px(24));
+                    if selected {
+                        round_fill(dc, RECT { left: card.left + px(2), top: card.top + px(2), right: card.right - px(2), bottom: card.bottom - px(2) }, winrust_common::style::card(), px(20));
+                    }
+                } else {
+                    draw::round(dc, &card, px(16), draw::card(), Some(if selected { p.accent } else { p.line }));
+                }
                 draw::icon(dc, card.left + px(16), card.top + px(16), px(32));
                 let small = Font::new(crate::theme::ui_face(), 9, 400);
                 let tw = draw::width(dc, &time, &small);

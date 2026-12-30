@@ -1,7 +1,8 @@
 use super::{num::{Num, exponent, literal}, ui::Mode, units::Units};
 use winrust_common::t;
 
-pub(super) const FUNCS: [&str; 10] = ["sqrt", "asin", "acos", "atan", "sin", "cos", "tan", "abs", "log", "ln"];
+// a longer name before the one it begins with
+pub(super) const FUNCS: [&str; 18] = ["sqrt", "cbrt", "lb", "asinh", "acosh", "atanh", "sinh", "cosh", "tanh", "asin", "acos", "atan", "sin", "cos", "tan", "abs", "log", "ln"];
 pub(super) const WORDS: [&str; 6] = ["exp", "pi", "xor", "and", "or", "e"];
 
 /// Operators by rising precedence: or, xor, and, shifts, then + -, * /, ^, functions. Trigonometry is in degrees or radians (`num::RADIANS`).
@@ -167,6 +168,14 @@ impl Parser {
                     "asin" => super::num::shown(x.asin()),
                     "acos" => super::num::shown(x.acos()),
                     "atan" => super::num::shown(x.atan()),
+                    "cbrt" => x.cbrt(),
+                    "asinh" => x.asinh(),
+                    "acosh" => x.acosh(),
+                    "atanh" => x.atanh(),
+                    "sinh" => x.sinh(),
+                    "cosh" => x.cosh(),
+                    "tanh" => x.tanh(),
+                    "lb" => x.log2(),
                     "log" => x.log10(),
                     _ => x.ln(),
                 }.into());

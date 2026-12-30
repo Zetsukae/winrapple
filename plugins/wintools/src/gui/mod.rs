@@ -228,9 +228,15 @@ pub fn menu(h: HWND, items: &[(&str, &[Item])]) {
             AppendMenuW(bar, MF_POPUP | MF_OWNERDRAW, m as usize, theme::add_menu_label(title) as *const u16);
         }
         SetMenu(h, bar);
+        SetPropW(h, w("wr-menu").as_ptr(), bar); // for `popup`, also while the bar is off the window
     }
     let names: Vec<&str> = items.iter().map(|i| i.0).collect();
     winrust_common::style::title_menu(h, &names); // in the round Apple look they stand in the title bar
+}
+
+/// The menu bar `menu` made, on the window or not.
+pub fn menu_of(h: HWND) -> HMENU {
+    unsafe { GetPropW(h, w("wr-menu").as_ptr()) }
 }
 
 /// A right-click menu at `pt` (screen) made of commands of the window's menu bar, with the labels they have there; 0 = separator.
@@ -246,7 +252,7 @@ pub fn popup(h: HWND, ids: &[usize], pt: POINT) -> usize {
             let mut it: MENUITEMINFOW = std::mem::zeroed();
             it.cbSize = size_of::<MENUITEMINFOW>() as u32;
             it.fMask = MIIM_DATA;
-            GetMenuItemInfoW(GetMenu(h), id as u32, 0, &mut it);
+            GetMenuItemInfoW(menu_of(h), id as u32, 0, &mut it);
             AppendMenuW(m, MF_OWNERDRAW, id, it.dwItemData as *const u16);
         }
         theme::menu_bg(m);
@@ -275,6 +281,10 @@ pub const KIND_KEY: usize = 5;
 pub const KIND_KEY_FN: usize = 6;
 pub const KIND_KEY_OP: usize = 7;
 pub const KIND_KEY_EQ: usize = 8;
+// and its two round buttons in the title bar
+pub const KIND_KEY_HISTORY: usize = 9;
+pub const KIND_KEY_MODE: usize = 10;
+pub const KIND_KEY_SCI: usize = 11; // a function of the long calculator
 
 pub fn set_kind(button: HWND, kind: usize) {
     unsafe { SetPropW(button, w("wr-kind").as_ptr(), kind as HANDLE) };

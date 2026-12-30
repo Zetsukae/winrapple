@@ -249,6 +249,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             let (cx, cy) = client(h);
             place(ctl_h(0), 0, 0, cx * 3 / 5, cy);
             place(ctl_h(1), cx * 3 / 5, 0, cx - cx * 3 / 5, cy);
+            crate::theme::soft::page(ctl_h(1));
         }
         WM_NOTIFY => {
             if notification(lp) == (1, TVN_SELCHANGEDW) {

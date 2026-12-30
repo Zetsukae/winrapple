@@ -1,4 +1,5 @@
-use super::layout::{activate, fullscreen, hit, layout, make_menus};
+use super::apple;
+use super::layout::{activate, fullscreen, hit, layout, make_menus, mark};
 use super::media::{frac, load_subs, open_all, save_list, seek_by, seek_to, set_rate, step, tick, toggle};
 use super::paint::{paint_main, paint_screen};
 use super::state::*;
@@ -11,6 +12,11 @@ use windows_sys::Win32::{
 use winrust_common::t;
 
 thread_local!(static WHEEL: std::cell::Cell<i32> = const { std::cell::Cell::new(0) }); // what is left of a row over the playlist
+
+fn on_pill(h: HWND, at: (i32, i32)) -> bool {
+    let (cx, cy) = client(h);
+    apple::on_open_pill(r(0, 0, cx, cy), at)
+}
 
 pub(super) unsafe extern "system" fn screen_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
@@ -36,7 +42,11 @@ pub(super) unsafe extern "system" fn screen_proc(h: HWND, msg: u32, wp: WPARAM, 
             unsafe { SetFocus(GetParent(h)) };
             0
         }
-        WM_LBUTTONDBLCLK => {
+        WM_LBUTTONUP if on_pill(h, draw::point(lp)) => {
+            unsafe { PostMessageW(GetParent(h), WM_COMMAND, 3, 0) };
+            0
+        }
+        WM_LBUTTONDBLCLK if !on_pill(h, draw::point(lp)) => {
             let parent = unsafe { GetParent(h) };
             unsafe { PostMessageW(parent, WM_COMMAND, 21, 0) };
             0
@@ -80,6 +90,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
             draw::paint(h, paint_main);
         }
         WM_ERASEBKGND => {}
+        WM_INITMENUPOPUP => mark(wp as HMENU),
         WM_TIMER => {
             tick(h);
         }

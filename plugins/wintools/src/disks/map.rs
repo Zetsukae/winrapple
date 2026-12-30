@@ -1,6 +1,7 @@
 //! The picture under the list, as in Windows' Disk Management: a bar per disk, a box per partition and free stretch.
 //! It draws and selects, nothing else: a click selects the row in the list, and the commands work on that row.
 use super::{ROWS, Volume, device_offline, list_h, open, size_text};
+use crate::player::gdip::round_fill;
 use crate::{draw, gui::*, theme};
 use std::cell::{Cell, RefCell};
 use std::ptr::null;
@@ -175,31 +176,58 @@ fn paint(h: HWND) {
                 }
                 let disk = &disks[d];
                 let on = chosen == Some(row_of(disk, piece));
+                if theme::soft::on() {
+                    soft_box(dc, r, disk, piece, on, [&bold, &plain]);
+                    continue;
+                }
                 let edge = if on { px(2) } else { 1 };
                 draw::fill(dc, &r, if on { p.accent } else { p.line });
                 let mut r = RECT { left: r.left + edge, top: r.top + edge, right: r.right - edge, bottom: r.bottom - edge };
                 draw::fill(dc, &r, if on { p.hover } else { draw::card() });
-                let free;
-                let lines = match piece.map(|i| disk.pieces[i]) {
-                    None => &disk.lines,
-                    Some((part, size)) => {
+                if let Some(i) = piece {
+                        let part = disk.pieces[i].0;
                         draw::fill(dc, &RECT { bottom: r.top + px(6), ..r }, if part.is_some() { p.accent } else { p.dim });
                         r.top += px(6);
-                        free = match part {
-                            Some(i) => { let v = &disk.parts[i]; [v.name.clone(), format!("{} {}", size_text(size), v.fs), v.status.clone()] }
-                            None => [t!("Не распределено", "Unallocated", ar: "غير مخصص", ja: "未割り当て", pt: "Não alocado", zh: "未分配", es: "Sin asignar", de: "Nicht zugeordnet", fr: "Non alloué", tr: "Ayrılmamış", tw: "未配置", ko: "할당되지 않음", uk: "Не розподілено", pl: "Nieprzydzielone").into(), size_text(size), String::new()],
-                        };
-                        &free
-                    }
-                };
-                for (i, line) in lines.iter().enumerate() {
-                    let top = r.top + px(3) + i as i32 * px(19);
-                    let at = RECT { left: r.left + px(6), top, right: r.right - px(4), bottom: top + px(19) };
-                    draw::text(dc, line, at, if i == 2 { p.dim } else { p.text }, if i == 0 { &bold } else { &plain }, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
                 }
+                write(dc, r, &lines(disk, piece), [&bold, &plain]);
             }
         });
     });
+}
+
+/// The three lines of a box.
+fn lines(disk: &Disk, piece: Option<usize>) -> [String; 3] {
+    let Some((part, size)) = piece.map(|i| disk.pieces[i]) else { return disk.lines.clone() };
+    match part {
+        Some(i) => { let v = &disk.parts[i]; [v.name.clone(), format!("{} {}", size_text(size), v.fs), v.status.clone()] }
+        None => [t!("Не распределено", "Unallocated", ar: "غير مخصص", ja: "未割り当て", pt: "Não alocado", zh: "未分配", es: "Sin asignar", de: "Nicht zugeordnet", fr: "Non alloué", tr: "Ayrılmamış", tw: "未配置", ko: "할당되지 않음", uk: "Не розподілено", pl: "Nieprzydzielone").into(), size_text(size), String::new()],
+    }
+}
+
+fn write(dc: HDC, r: RECT, lines: &[String; 3], [bold, plain]: [&draw::Font; 2]) {
+    let p = pal();
+    for (i, line) in lines.iter().enumerate() {
+        let top = r.top + px(3) + i as i32 * px(19);
+        let at = RECT { left: r.left + px(6), top, right: r.right - px(4), bottom: top + px(19) };
+        draw::text(dc, line, at, if i == 2 { p.dim } else { p.text }, if i == 0 { bold } else { plain }, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    }
+}
+
+/// The round Apple look: a soft card with a short bar for what the piece is, and a ring when it is chosen.
+fn soft_box(dc: HDC, r: RECT, disk: &Disk, piece: Option<usize>, on: bool, fonts: [&draw::Font; 2]) {
+    let p = pal();
+    let mut inner = r;
+    if on {
+        round_fill(dc, r, p.accent, px(16));
+        unsafe { InflateRect(&mut inner, -px(2), -px(2)) };
+    }
+    round_fill(dc, inner, winrust_common::style::card(), px(if on { 12 } else { 16 }));
+    let left = r.left + px(4);
+    if let Some(i) = piece {
+        let colour = if disk.pieces[i].0.is_some() { p.accent } else { p.dim };
+        round_fill(dc, RECT { left: left + px(6), top: r.top + px(7), right: r.right - px(10), bottom: r.top + px(11) }, colour, px(4));
+    }
+    write(dc, RECT { left, top: r.top + px(if piece.is_some() { 12 } else { 6 }), ..r }, &lines(disk, piece), fonts);
 }
 
 /// Scrolls to `top`, or as near as the content allows, and sizes the scroll bar.

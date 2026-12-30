@@ -65,6 +65,11 @@ pub(crate) fn other(count: usize) -> String {
     format!("{label} ({count})")
 }
 
+/// The round Apple look: the path stands in the window's one bar and the map is made of soft tiles.
+pub(crate) fn soft() -> bool {
+    winrust_common::style::one_bar()
+}
+
 #[derive(Default)]
 pub(crate) struct App {
     pub(crate) tree: Option<Tree>,
@@ -106,7 +111,7 @@ impl App {
     /// The heights of the path bar above the map and the hint bar below it.
     pub(crate) fn bars(&self) -> (i32, i32) {
         let k = self.dpi as f64 / 96.0;
-        ((44.0 * k) as i32, (30.0 * k) as i32)
+        ((if soft() { 52.0 } else { 44.0 } * k) as i32, (30.0 * k) as i32)
     }
 
     /// Moves the hover to the cell under `lp`. When it changes, returns what to repaint in the client rect `rc`:
@@ -176,7 +181,13 @@ pub(crate) fn squarify(items: &[(u32, u64)], (mut x, mut y, mut w, mut h): (f64,
 pub(crate) fn color(name: &str, dir: bool) -> u32 {
     let key = if dir { name } else { name.rsplit_once('.').map_or("", |e| e.1) };
     let hue = (key.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b.to_ascii_lowercase() as u32)) % 360) as f64;
-    let (s, v) = if dir { (0.28, 0.36) } else { (0.42, 0.66) }; // muted: the map reads calm, the labels stay legible
+    // muted: the map reads calm, the labels stay legible; the Apple look has fresher ones
+    let (s, v) = match (soft(), dir) {
+        (true, true) => (0.62, 0.62),
+        (true, false) => (0.5, 0.74),
+        (_, true) => (0.28, 0.36),
+        _ => (0.42, 0.66),
+    };
     let f = |n: f64| {
         let k = (n + hue / 60.0) % 6.0;
         ((v - v * s * k.min(4.0 - k).clamp(0.0, 1.0)) * 255.0) as u8

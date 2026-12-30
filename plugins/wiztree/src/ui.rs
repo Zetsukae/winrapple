@@ -1,4 +1,4 @@
-use crate::layout::{APP, App, OTHER, Tree, color, other, page, rgb, squarify};
+use crate::layout::{APP, App, OTHER, Tree, color, other, page, rgb, soft, squarify};
 use crate::scan::{ScanReq, ScanResult, post_or_drop};
 use crate::wide;
 use std::ptr::null;
@@ -61,6 +61,8 @@ pub(crate) unsafe fn title_bar(hwnd: HWND) {
     let dark = !winrust_common::style::style().light() as i32;
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, &dark as *const _ as _, 4) };
     winrust_common::style::apple_caption(hwnd);
+    let p = winrust_common::style::pal();
+    winrust_common::style::one_bar_window(hwnd, p.bg, p.text, |_, _, _| true);
 }
 
 unsafe fn paint(hwnd: HWND) {
@@ -113,14 +115,22 @@ unsafe fn paint(hwnd: HWND) {
                         (&rec.name, t.tot[id], color(&rec.name, rec.dir))
                     };
                     let inner = RECT { left: c.left + 1, top: c.top + 1, right: c.right - 1, bottom: c.bottom - 1 };
-                    fill(&inner, tint);
-                    if a.hot == Some(n) {
+                    if soft() {
+                        let tile = RECT { left: c.left + 2, top: c.top + 2, right: c.right - 2, bottom: c.bottom - 2 };
+                        let radius = ((8.0 * k) as i32).min((tile.right - tile.left).min(tile.bottom - tile.top) / 2);
+                        let tint = if a.hot == Some(n) { winrust_common::style::mix(tint, rgb(255, 255, 255), 0.18) } else { tint };
+                        if radius > 2 { winrust_common::style::paint_round(mem, tile, tint, 1.0, radius) } else { fill(&tile, tint) }
+                    } else {
+                        fill(&inner, tint);
+                    }
+                    if a.hot == Some(n) && !soft() {
                         let b = CreateSolidBrush(rgb(255, 255, 255));
                         FrameRect(mem, &inner, b);
                         DeleteObject(b as _);
                     }
                     if inner.right - inner.left > (70.0 * k) as i32 && inner.bottom - inner.top > (34.0 * k) as i32 {
-                        let r = RECT { left: inner.left + 6, top: inner.top + 4, right: inner.right - 4, bottom: inner.bottom - 2 };
+                        let (dx, dy) = if soft() { ((9.0 * k) as i32, (7.0 * k) as i32) } else { (6, 4) };
+                        let r = RECT { left: inner.left + dx, top: inner.top + dy, right: inner.right - 4, bottom: inner.bottom - 2 };
                         text(&format!("{}\n{}", name, human(size)), r, rgb(255, 255, 255), DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
                     }
                 }
@@ -140,9 +150,11 @@ unsafe fn paint(hwnd: HWND) {
                     footer_hint(get(Action::DiskUp), get(Action::DiskNextDrive), get(Action::DiskRefresh))
                 });
             }
-            text(&head, RECT { left: (12.0 * k) as i32, top: 0, right: w - 12, bottom: top }, pal.accent, one);
+            let (right, ink) = if soft() { (w - (winrust_common::style::buttons_width(3) as f64 * k) as i32 - 12, pal.text) } else { (w - 12, pal.accent) };
+            text(&head, RECT { left: (if soft() { 16.0 } else { 12.0 } * k) as i32, top: 0, right, bottom: top }, ink, one);
             text(&foot, RECT { left: (12.0 * k) as i32, top: h - bot, right: w - 12, bottom: h }, pal.dim, one);
         });
+        winrust_common::style::paint_top(hwnd, mem);
         BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
         SelectObject(mem, old);
         DeleteObject(bmp as _);

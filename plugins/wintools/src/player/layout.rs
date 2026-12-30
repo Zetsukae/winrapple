@@ -1,3 +1,4 @@
+use super::apple;
 use super::delete::delete_current;
 use super::media::{open_all, open_row, step, toggle};
 use super::state::*;
@@ -35,6 +36,8 @@ pub(super) fn layout(h: HWND) {
     if screen.is_null() {
         return;
     }
+    let in_title = apple::sync_menu(h); // first: it changes the height of the page
+    let apple = apple::on();
     let (cx, cy) = client(h);
     let full = FULL.get().is_some();
     let has_subs = !SUBS.with_borrow(Vec::is_empty);
@@ -49,9 +52,9 @@ pub(super) fn layout(h: HWND) {
         g.screen = r(0, 0, cx, cy - subs_h);
         g.subs = r(0, cy - subs_h, cx, cy);
     } else {
-        let bar_h = px(38);
+        let bar_h = if in_title { 0 } else { px(38) };
         g.bar = r(0, 0, cx, bar_h);
-        unsafe {
+        if !in_title { unsafe {
             let dc = GetDC(h);
             let f = draw::Font::new(theme::ui_face(), 9, 400);
             let mut x = px(8);
@@ -63,12 +66,12 @@ pub(super) fn layout(h: HWND) {
                 x += w + px(2);
             }
             ReleaseDC(h, dc);
-        }
+        } }
         let row_h = px(52);
         let row_top = cy - pad - row_h;
         let row_mid = row_top + row_h / 2;
         let seek_top = row_top - px(6) - px(26);
-        let content_bottom = seek_top - px(8);
+        let content_bottom = if apple { apple::place(&mut g, cx, cy, pad) } else { seek_top - px(8) };
         let content_top = bar_h + px(4);
         let screen_right = if list_shown { cx - pad - px(264) - px(12) } else { cx - pad };
         let subs_h = if has_subs { px(56) } else { 0 };
@@ -76,6 +79,7 @@ pub(super) fn layout(h: HWND) {
         g.screen = r(pad, content_top, screen_right.max(pad + px(80)), screen_bottom.max(content_top + px(60)));
         g.subs = r(pad, g.screen.bottom, screen_right.max(pad + px(80)), g.screen.bottom + subs_h);
         g.playlist = r(cx - pad - px(264), content_top, cx - pad, content_bottom);
+        if !apple {
         g.seek = r(pad, seek_top, cx - pad, seek_top + px(26));
         g.open_btn = r(pad, row_mid - px(19), pad + px(118), row_mid + px(19));
         // the transport sits in the middle of the window
@@ -89,6 +93,7 @@ pub(super) fn layout(h: HWND) {
         g.vol = r(vol_right - px(72), row_mid - px(12), vol_right, row_mid + px(12));
         g.vol_icon = r(g.vol.left - px(6) - px(26), row_mid - px(14), g.vol.left - px(6), row_mid + px(14));
         g.trash_btn = r(g.vol_icon.left - px(8) - px(28), row_mid - px(14), g.vol_icon.left - px(8), row_mid + px(14));
+        }
     }
     if list_shown {
         let top = g.playlist.top + px(45);
@@ -153,6 +158,9 @@ pub(super) fn hit(g: &Geom, x: i32, y: i32) -> Part {
     if draw::inside(&g.open_btn, pt) {
         return Part::Open;
     }
+    if draw::inside(&g.list_btn, pt) {
+        return Part::List;
+    }
     if draw::inside(&g.seek, pt) {
         return Part::Seek;
     }
@@ -216,6 +224,17 @@ pub(super) fn open_menu(h: HWND, i: usize) {
     }
     UI.with_borrow_mut(|u| u.open = Some(i));
     redraw(h);
+    mark(m);
+    let cmd = unsafe { TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD, pt.x, pt.y, 0, h, std::ptr::null()) };
+    UI.with_borrow_mut(|u| u.open = None);
+    redraw(h);
+    if cmd != 0 {
+        unsafe { PostMessageW(h, WM_COMMAND, cmd as usize, 0) };
+    }
+}
+
+/// The ticks and the ground of a drop-down that is about to open.
+pub(super) fn mark(m: HMENU) {
     for (i, &rate) in RATES.iter().enumerate() {
         let mark = if rate == RATE.get() { MF_CHECKED } else { MF_UNCHECKED };
         unsafe { CheckMenuItem(m, 30 + i as u32, MF_BYCOMMAND | mark) }; // the other menus have no such command
@@ -225,12 +244,6 @@ pub(super) fn open_menu(h: HWND, i: usize) {
         unsafe { CheckMenuItem(m, id as u32, MF_BYCOMMAND | mark) };
     }
     theme::menu_bg(m);
-    let cmd = unsafe { TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD, pt.x, pt.y, 0, h, std::ptr::null()) };
-    UI.with_borrow_mut(|u| u.open = None);
-    redraw(h);
-    if cmd != 0 {
-        unsafe { PostMessageW(h, WM_COMMAND, cmd as usize, 0) };
-    }
 }
 
 pub(super) fn activate(h: HWND, part: Part) {
@@ -249,6 +262,7 @@ pub(super) fn activate(h: HWND, part: Part) {
             redraw(h);
         }
         Part::Trash => delete_current(h),
+        Part::List => unsafe { PostMessageW(h, WM_COMMAND, 22, 0); },
         Part::Row(i) => open_row(h, i),
         _ => {}
     }

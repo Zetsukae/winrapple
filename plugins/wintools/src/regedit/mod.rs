@@ -201,8 +201,13 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
         }
         WM_SIZE => {
             let (cx, cy) = client(h);
-            let (top, left) = (px(26), split::left(cx));
-            place(PATH.get() as HWND, 0, 0, cx, top);
+            let soft = crate::theme::soft::on();
+            let (top, left) = (px(if soft { 44 } else { 26 }), split::left(cx));
+            if soft {
+                place(PATH.get() as HWND, px(12), px(8), cx - px(24), px(28));
+            } else {
+                place(PATH.get() as HWND, 0, 0, cx, top);
+            }
             place(tree_h(), 0, top, left, cy - top);
             place(list_h(), left + split::gap(), top, cx - left - split::gap(), cy - top);
         }

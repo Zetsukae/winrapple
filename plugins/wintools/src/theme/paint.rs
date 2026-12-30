@@ -1,5 +1,5 @@
-use super::{MENU, fill, label, strip, tab_cross, ui_font};
-use crate::{draw, gui::*};
+use super::{MENU, fill, label, soft, strip, tab_cross, ui_font};
+use crate::{draw, gui::*, player::gdip::round_fill};
 use windows_sys::Win32::{
     Graphics::Gdi::*,
     UI::Shell::DefSubclassProc,
@@ -11,7 +11,12 @@ pub(super) fn draw_menu(d: &DRAWITEMSTRUCT) {
     let (text, gutter) = MENU.with_borrow(|m| m.get(d.itemData).cloned()).unwrap_or_default();
     let hot = d.itemState & (ODS_SELECTED | ODS_HOTLIGHT) != 0;
     let checked = d.itemState & ODS_CHECKED != 0;
-    fill(d.hDC, &d.rcItem, if hot { p.hover } else { p.bg });
+    let soft = soft::on() && hot && !text.is_empty();
+    fill(d.hDC, &d.rcItem, if hot && !soft { p.hover } else { p.bg });
+    if soft {
+        draw::round(d.hDC, &RECT { left: d.rcItem.left + px(2), right: d.rcItem.right - px(2), ..d.rcItem }, px(10), p.accent, None);
+    }
+    let (ink, dim) = if soft { (draw::on(p.accent), draw::on(p.accent)) } else { (p.text, p.dim) };
     if text.is_empty() {
         let mid = (d.rcItem.top + d.rcItem.bottom) / 2;
         return fill(d.hDC, &RECT { top: mid, bottom: mid + 1, ..d.rcItem }, p.line);
@@ -21,10 +26,10 @@ pub(super) fn draw_menu(d: &DRAWITEMSTRUCT) {
     let r = RECT { left: d.rcItem.left + pad, right: d.rcItem.right - px(8), ..d.rcItem };
     unsafe { SelectObject(d.hDC, ui_font()) };
     if checked {
-        label(d.hDC, "✓", RECT { left: d.rcItem.left + px(6), right: d.rcItem.left + px(20), ..d.rcItem }, p.text, DT_CENTER);
+        label(d.hDC, "✓", RECT { left: d.rcItem.left + px(6), right: d.rcItem.left + px(20), ..d.rcItem }, ink, DT_CENTER);
     }
-    label(d.hDC, name, r, p.text, DT_LEFT);
-    label(d.hDC, key, r, p.dim, DT_RIGHT);
+    label(d.hDC, name, r, ink, DT_LEFT);
+    label(d.hDC, key, r, dim, DT_RIGHT);
 }
 
 pub(super) fn measure_menu(h: HWND, m: &mut MEASUREITEMSTRUCT) {
@@ -50,6 +55,7 @@ fn key_sign(caption: &str) -> &str {
         "-" => "−",
         "sqrt" => "√",
         "^" => "xʸ",
+        "±" => "⁺⁄₋",
         c => c,
     }
 }
@@ -57,17 +63,51 @@ fn key_sign(caption: &str) -> &str {
 /// A calculator key as a pill: grey digits, lighter functions, orange operators.
 fn apple_key(c: &NMCUSTOMDRAW, kind: usize, caption: &str, pressed: bool, level: f32) {
     let (p, light, mix) = (pal(), style::style().light(), crate::anim::mix);
+    let white = style::rgb(255, 255, 255);
     let (back, ink) = match kind {
         KIND_KEY_OP | KIND_KEY_EQ => (style::rgb(255, 149, 0), style::rgb(255, 255, 255)),
-        KIND_KEY_FN => (mix(p.bg, p.text, if light { 0.17 } else { 0.32 }), p.text),
+        KIND_KEY_FN => (mix(p.bg, p.text, if light { 0.17 } else { 0.38 }), p.text),
+        // lit while "2nd" is down
+        KIND_KEY_SCI if !unsafe { GetPropW(c.hdr.hwndFrom, w("wr-active").as_ptr()) }.is_null() => (mix(p.bg, p.text, 0.8), p.bg),
+        KIND_KEY_SCI => (mix(p.bg, p.text, 0.08), if c.uItemState & CDIS_DISABLED != 0 { mix(p.bg, p.text, 0.35) } else { p.text }),
+        KIND_KEY_HISTORY | KIND_KEY_MODE => (if light { white } else { mix(p.bg, p.text, 0.07) }, p.text),
         _ => (if light { style::rgb(255, 255, 255) } else { mix(p.bg, p.text, 0.17) }, p.text),
     };
     let back = held(mix(back, if light { p.text } else { style::rgb(255, 255, 255) }, level * 0.1), pressed);
     fill(c.hdc, &c.rc, p.bg);
-    draw::smooth(c.hdc, &c.rc, back);
+    // a thin rim that catches the light, as on glass
+    let d = (c.rc.bottom - c.rc.top).min(c.rc.right - c.rc.left);
+    round_fill(c.hdc, c.rc, mix(back, if light { p.text } else { white }, if light { 0.08 } else { 0.12 }), d);
+    let inner = RECT { left: c.rc.left + px(1), top: c.rc.top + px(1), right: c.rc.right - px(1), bottom: c.rc.bottom - px(1) };
+    round_fill(c.hdc, inner, back, d - px(2));
+    if kind == KIND_KEY_HISTORY {
+        // a window with a side bar and three lines in it
+        let (x, y) = ((c.rc.left + c.rc.right) / 2 - px(9), (c.rc.top + c.rc.bottom) / 2 - px(7));
+        let part = |l: i32, t: i32, r: i32, b: i32| RECT { left: x + px(l), top: y + px(t), right: x + px(r), bottom: y + px(b) };
+        round_fill(c.hdc, part(0, 0, 18, 14), ink, px(7));
+        round_fill(c.hdc, part(1, 1, 17, 13), back, px(5));
+        fill(c.hdc, &part(6, 1, 7, 13), ink);
+        for t in [3, 5, 7] {
+            fill(c.hdc, &part(3, t, 5, t + 1), ink);
+        }
+        return;
+    }
+    let picture = match (kind, caption) {
+        (KIND_KEY_MODE, _) => Some(("\u{E8EF}", 13)),
+        (_, "⌫") => Some(("\u{E750}", 15)),
+        _ => None,
+    };
+    if let Some((g, pt)) = picture {
+        return draw::glyph(c.hdc, g, c.rc, ink, pt);
+    }
     let sign = key_sign(caption);
-    let big = matches!(kind, KIND_KEY | KIND_KEY_OP | KIND_KEY_EQ) || sign != caption;
-    let font = draw::Font::new(super::ui_face(), if big { 17 } else { 13 }, if kind == KIND_KEY { 400 } else { 600 });
+    let size = match kind {
+        KIND_KEY_OP | KIND_KEY_EQ => 23,
+        KIND_KEY_SCI => 13,
+        _ if caption == "AC" || caption.chars().count() == 1 || kind == KIND_KEY || sign != caption => 18,
+        _ => 13,
+    };
+    let font = draw::Font::new(super::ui_face(), size, 400);
     draw::text(c.hdc, sign, c.rc, ink, &font, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
@@ -147,7 +187,17 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
             let back = if pressed { held(p.active, style::apple()) } else { mix(p.bg, p.active, level) };
             let border = if level > 0.0 { mix(border, p.accent, level * 0.6) } else { border };
             fill(c.hdc, &c.rc, p.bg);
-            draw::round(c.hdc, &c.rc, radius, back, Some(border));
+            if soft::on() {
+                // a soft plate, in the accent for the keys' place
+                let plate = mix(p.bg, p.text, if pressed { 0.24 } else { 0.1 + level * 0.06 });
+                if c.uItemState & CDIS_FOCUS != 0 {
+                    draw::round(c.hdc, &c.rc, radius, plate, Some(p.accent));
+                } else {
+                    draw::round(c.hdc, &c.rc, radius, plate, None);
+                }
+            } else {
+                draw::round(c.hdc, &c.rc, radius, back, Some(border));
+            }
             label(c.hdc, &caption, c.rc, p.text, DT_CENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
             if active {
                 fill(c.hdc, &RECT { left: c.rc.left + px(8), right: c.rc.right - px(8), top: c.rc.bottom - px(3), bottom: c.rc.bottom - px(1) }, p.accent);
@@ -158,15 +208,19 @@ pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
 }
 
 /// DarkMode_Explorer has no edge for an edit box or a list box and Windows draws a thick white one: this puts the grey line of the other boxes there.
-pub(super) unsafe extern "system" fn edge_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
+pub(super) unsafe extern "system" fn edge_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, soft_only: usize) -> LRESULT {
     let done = unsafe { DefSubclassProc(h, msg, wp, lp) };
+    if soft_only != 0 && !soft::on() {
+        return done;
+    }
     if msg == WM_NCPAINT && (style::apple() || !style::style().light()) && unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_CLIENTEDGE != 0 {
         unsafe {
             let mut r: RECT = std::mem::zeroed();
             GetWindowRect(h, &mut r);
             OffsetRect(&mut r, -r.left, -r.top);
             let dc = GetWindowDC(h);
-            for colour in [if style::apple() { pal().line } else { 0x9B9B9B }, pal().bg] {
+            let ground = soft::ground(h);
+            for colour in [if soft::on() { ground } else if style::apple() { pal().line } else { 0x9B9B9B }, ground] {
                 let b = CreateSolidBrush(colour);
                 FrameRect(dc, &r, b);
                 DeleteObject(b);
@@ -196,7 +250,7 @@ pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, 
                     r.left = r.left.max(item.right);
                 }
                 if r.left < r.right {
-                    fill(c.hdc, &r, pal().bg);
+                    if soft::on() { soft::title(c.hdc, r, "") } else { fill(c.hdc, &r, pal().bg) }
                 }
             }
             CDDS_ITEMPREPAINT => {
@@ -207,10 +261,14 @@ pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, 
                 it.pszText = b.as_mut_ptr();
                 it.cchTextMax = 128;
                 send(c.hdr.hwndFrom, HDM_GETITEMW, c.dwItemSpec, &mut it as *mut _ as isize);
+                let arrow = if it.fmt & HDF_SORTUP != 0 { "  ↑" } else if it.fmt & HDF_SORTDOWN != 0 { "  ↓" } else { "" };
+                if soft::on() {
+                    soft::title(c.hdc, c.rc, &(from_w(&b) + arrow));
+                    return CDRF_SKIPDEFAULT as LRESULT;
+                }
                 fill(c.hdc, &c.rc, p.bg);
                 fill(c.hdc, &RECT { left: c.rc.right - 1, ..c.rc }, p.line);
                 fill(c.hdc, &RECT { top: c.rc.bottom - 1, ..c.rc }, p.line);
-                let arrow = if it.fmt & HDF_SORTUP != 0 { "  ↑" } else if it.fmt & HDF_SORTDOWN != 0 { "  ↓" } else { "" };
                 label(c.hdc, &(from_w(&b) + arrow), RECT { left: c.rc.left + px(6), ..c.rc }, p.dim, DT_LEFT | DT_END_ELLIPSIS);
                 return CDRF_SKIPDEFAULT as LRESULT;
             }

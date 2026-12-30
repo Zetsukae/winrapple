@@ -23,6 +23,7 @@ pub(super) enum Part {
     Volume,
     Speaker,
     Trash,
+    List,
     Row(usize),
 }
 
@@ -33,6 +34,8 @@ pub(super) const fn r(l: i32, t: i32, rr: i32, b: i32) -> RECT {
 /// Where everything sits, in client pixels, worked out in `layout`.
 #[derive(Clone, Copy)]
 pub(super) struct Geom {
+    pub(super) card: RECT, // round the controls, in the round Apple look only
+    pub(super) list_btn: RECT, // there too
     pub(super) bar: RECT,
     pub(super) menu: [RECT; 5],
     pub(super) screen: RECT,
@@ -53,6 +56,8 @@ pub(super) struct Geom {
 }
 
 pub(super) const EMPTY_GEOM: Geom = Geom {
+    card: r(0, 0, 0, 0),
+    list_btn: r(0, 0, 0, 0),
     bar: r(0, 0, 0, 0),
     menu: [r(0, 0, 0, 0); 5],
     screen: r(0, 0, 0, 0),

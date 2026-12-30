@@ -7,12 +7,14 @@ use winrust_common::style;
 use std::ptr::null_mut;
 use windows_sys::Win32::Graphics::GdiPlus::*;
 
+/// Every window asks for it; the first one starts it.
 pub fn start() {
-    unsafe {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| unsafe {
         let (mut token, mut input): (usize, GdiplusStartupInput) = (0, std::mem::zeroed());
         input.GdiplusVersion = 1;
         GdiplusStartup(&mut token, &input, null_mut());
-    }
+    });
 }
 
 fn argb(c: u32) -> u32 {
@@ -117,6 +119,7 @@ pub fn poly(dc: HDC, pts: &[(f32, f32)], colour: u32, round: f32) {
         let mut path: *mut GpPath = null_mut();
         GdipCreatePath(FillModeWinding, &mut path);
         GdipAddPathPolygon(path, pf.as_ptr(), pf.len() as i32);
+        fill_path(gr, path, colour);
         if round > 0.0 {
             let mut pen: *mut GpPen = null_mut();
             if GdipCreatePen1(argb(colour), round * 2.0, UnitPixel, &mut pen) == 0 && !pen.is_null() {
@@ -129,8 +132,6 @@ pub fn poly(dc: HDC, pts: &[(f32, f32)], colour: u32, round: f32) {
                 }
                 GdipDeletePen(pen);
             }
-        } else {
-            fill_path(gr, path, colour);
         }
         GdipDeletePath(path);
     });
@@ -163,6 +164,20 @@ pub fn line(dc: HDC, x1: f32, y1: f32, x2: f32, y2: f32, colour: u32, width: f32
             GdipSetPenEndCap(pen, LineCapRound);
             GdipDrawLine(gr, pen, x1, y1, x2, y2);
             GdipDeletePen(pen);
+        }
+    });
+}
+
+/// A rounded rectangle that goes from one colour at its top to another at its bottom; `d` is the corner diameter.
+pub fn round_gradient(dc: HDC, rc: RECT, top: u32, bottom: u32, d: i32) {
+    paint(dc, |gr| unsafe {
+        let (p1, p2) = (Point { X: rc.left, Y: rc.top - 1 }, Point { X: rc.left, Y: rc.bottom + 1 });
+        let mut br: *mut GpLineGradient = null_mut();
+        if GdipCreateLineBrushI(&p1, &p2, argb(top), argb(bottom), WrapModeTile, &mut br) == 0 && !br.is_null() {
+            let path = rr_path(rc.left as f32, rc.top as f32, (rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32, d as f32);
+            GdipFillPath(gr, br as *mut GpBrush, path);
+            GdipDeletePath(path);
+            GdipDeleteBrush(br as *mut GpBrush);
         }
     });
 }
