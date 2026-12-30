@@ -54,9 +54,9 @@ WinRust.exe
 
 ### File search
 
-Since 1.0.1 winrapple comes without the file search, and without the mod store and the mods, which are part of it. Windows Defender removes its program, `rs.exe`, as `Trojan:Win32/Bearfoos.A!ml`: a machine-learning guess, which I think is a false alarm. I sent it to Microsoft, and the search comes back if they clear it. Until then Start finds your apps, and Windows Search stays as it is.
+The file search is back since 1.2, and with it the mod store and the mods, which are part of it. Versions 1.0.1 to 1.1.0 came without them, because Windows Defender removed its program, `rs.exe`, as `Trojan:Win32/Bearfoos.A!ml`: a machine-learning guess, which I think was a false alarm. I sent it to Microsoft, and with the Defender updates of 30 December 2026 it finds nothing in it on my PC.
 
-If you installed 1.0.0 with the search, the update leaves it as it is. To remove it and turn Windows Search back on, open `WinRust.exe` and switch "File search" off.
+If Defender still warns you, update it first and please do not turn it off: open an issue, and leave the search out until it is sorted. Installing the search turns Windows Search off. To remove it and turn Windows Search back on, open `WinRust.exe` and switch "File search" off.
 
 ## Build it
 
