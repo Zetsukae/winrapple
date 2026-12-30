@@ -3,6 +3,10 @@ use super::*;
 /// Like `lnk_icon`, but takes an explicit pixel size (safe from background threads) and only resolves `lnk_target`
 /// via COM if `item_icon` returns null.
 pub(crate) unsafe fn lnk_icon_at(lnk: &[u16], px: i32) -> HICON {
+    let ic = manager_icon(lnk, px);
+    if !ic.is_null() {
+        return ic;
+    }
     let raw = wstr_of(lnk);
     let resolved = resolve_cmd(&raw);
     let ic = item_icon(&resolved, px);
@@ -34,6 +38,10 @@ pub(crate) unsafe fn lnk_icon_at(lnk: &[u16], px: i32) -> HICON {
 
 /// The target's own icon: SHGetFileInfo on the .lnk adds the shortcut arrow, so that is only the fallback.
 pub(crate) unsafe fn lnk_icon(lnk: &[u16], target: &str) -> HICON {
+    let ic = manager_icon(lnk, icon_px());
+    if !ic.is_null() {
+        return ic;
+    }
     let ic = chosen_manager_icon(target);
     if !ic.is_null() {
         return ic;
@@ -220,6 +228,27 @@ pub(crate) unsafe fn chosen_manager_icon(exe: &str) -> HICON {
     match winrust_common::icons::explorer_source(exe) {
         Some((file, index)) => relaunch_icon(&format!("{file},{index}"), icon_px()),
         None => null_mut(),
+    }
+}
+
+/// While Rust Explorer handles folders, a File Explorer shortcut opens it: Start shows its picture too, as the dock does.
+unsafe fn manager_icon(lnk: &[u16], px: i32) -> HICON {
+    file_manager::replacement().map_or(null_mut(), |rx| manager_icon_of(lnk, &rx, px))
+}
+
+pub(crate) unsafe fn manager_icon_of(lnk: &[u16], installed: &std::path::Path, px: i32) -> HICON {
+    if !wstr_of(lnk).to_lowercase().ends_with(".lnk") {
+        return null_mut();
+    }
+    let (target, exe) = (lnk_target(lnk), installed.to_string_lossy());
+    // most shortcuts end here: the rest of what `is_alias` needs is read from the file again
+    let other = !target.is_empty() && !target.ends_with("explorer.exe") && !target.eq_ignore_ascii_case(&exe);
+    if other || !file_manager::is_alias(Some(lnk), &target, &lnk_args(lnk), &lnk_aumid(lnk), installed) {
+        return null_mut();
+    }
+    match winrust_common::icons::explorer_source(&exe) {
+        Some((file, index)) => relaunch_icon(&format!("{file},{index}"), px),
+        None => item_icon(&exe, px),
     }
 }
 

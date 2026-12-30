@@ -173,6 +173,14 @@ mod tests {
             let folder = format!("/e,\"{}\"", dir.display());
             let old = shortcut(&dir, "File Explorer.lnk", &windows, "");
             let rust = shortcut(&dir, "winrapple Files.lnk", &rx.to_string_lossy(), "");
+            // both show the file manager's picture; a folder's shortcut and another program's keep their own
+            let ours = |f: &std::path::Path| {
+                let ic = manager_icon_of(&wide(&f.to_string_lossy()), &rx, 32);
+                !ic.is_null() && DestroyIcon(ic) != 0
+            };
+            let other = shortcut(&dir, "Its folder.lnk", &windows, &folder);
+            assert_eq!([&old, &rust, &other].map(|f| ours(f)), [true, true, false]);
+            std::fs::remove_file(other).unwrap();
             let custom = shortcut(&dir, "My Folder.lnk", &windows, &folder);
             let files = vec![old.clone(), custom.clone(), rust];
             assert!(is_alias(None, "", "", EXPLORER_AUMID, &rx)); // stock Win11 PIDL-only link

@@ -50,6 +50,8 @@ pub(crate) fn cached_stem_exact(app: &str) -> Option<HICON> {
         )
     })
 }
+#[cfg(test)]
+pub(crate) use icons::manager_icon_of;
 use icons::msix_exe_icon;
 pub(crate) use process::{end_app, end_app_later};
 pub(crate) use win_icon::{is_app_frame, win_icon, store_frame_aumid, store_icon_at, proc_aumid};
