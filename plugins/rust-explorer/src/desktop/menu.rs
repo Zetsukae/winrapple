@@ -338,9 +338,11 @@ mod tests {
         let bg_ids: &[usize] = &[
             1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
             20, 21, 22, 23, 30, 31, 32, 33, 34, 35, 36, 40, 41, 42, 43, 44,
-            45, 46, 47, 48, 49, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 90, 91, 92, 93, 94, 95, 96, 97, // 92..=97: desk_widgets
+            45, 46, 47, 48, 49, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 90, 91,
         ];
-        for &id in bg_ids {
+        let bg_ids = bg_ids.iter().copied().chain((0..winrust_common::desk_widgets::ALL.len()).map(|i| crate::desk_widgets::FIRST + i));
+        for id in bg_ids {
+            assert!(!(crate::startup::start_dir::FIRST..=crate::startup::start_dir::LAST).contains(&id) && id < 1000, "bg_menu id {id}"); // 1000: layouts
             assert!(!(viewmode::FIRST..=date_format::LAST).contains(&id), "bg_menu id {id} collides with viewmode");
             assert!(!(ownstyle::FIRST..=ownstyle::LAST).contains(&id), "bg_menu id {id} collides with ownstyle");
         }

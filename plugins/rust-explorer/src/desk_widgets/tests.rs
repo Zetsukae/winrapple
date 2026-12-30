@@ -1,4 +1,5 @@
 use super::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 
 unsafe fn gdiplus() {
     use windows_sys::Win32::Graphics::GdiPlus::*;
@@ -13,7 +14,7 @@ fn a_card_is_solid_inside_and_clear_outside() {
         ui::init_scale();
         for (kind, size) in ALL.into_iter().flat_map(|k| SIZES.map(|s| (k, s))) {
             let c = canvas::Canvas::new(draw::size(size)).unwrap();
-            draw::paint(&c, kind, size, true, &data::now(), &data::load(), &Default::default(), &batteries::invent(4));
+            draw::paint(&c, kind, size, true, &data::now(), &data::load(), &Given { levels: batteries::invent(4), cities: world::invent(&data::now()), text: "2030-05-01\nName".into(), ..Default::default() });
             let (px, s) = (c.s.pixels(), &c.s);
             let alpha = |x: i32, y: i32| px[(y * s.w + x) as usize] >> 24;
             assert!(alpha(s.w / 2, s.h / 2) > 240, "{kind:?} {size:?}");
@@ -40,7 +41,7 @@ fn widgets_picture() {
     unsafe {
         gdiplus();
         ui::set_dpi(std::env::var("WIDGETS_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(200) * 96 / 100);
-        let (w, h) = (sc(2200), sc(1600));
+        let (w, h) = (sc(3700), sc(1600));
         let song = music::invent(std::env::var_os("WIDGETS_COVER"));
         let mut px: Vec<u32> = (0..w * h).map(|i| {
             let (x, y) = (i % w, i / w);
@@ -48,13 +49,22 @@ fn widgets_picture() {
             ((60 + 110 * x / w + lift) as u32) << 16 | ((90 + 60 * y / h + lift) as u32) << 8 | (190 - 40 * x / w + lift) as u32
         }).collect();
         let now = data::Now { date: [2026, 12, 30], time: [10, 9, 36], first_day: 0 };
+        let photos = std::env::var("WIDGETS_PHOTOS").unwrap_or_default();
+        photos::invent(&photos);
+        let empty = std::env::var_os("WIDGETS_EMPTY").is_some();
+        let given = |kind: Kind| Given { song: song.clone(), levels: batteries::invent(devices), cities: world::invent(&now), text: match kind {
+            _ if empty => String::new(),
+            Kind::Countdown => "2027-07-24\nSummer trip".into(),
+            Kind::Notes => "Milk, bread, apples\n\nCall the garage about the bike, they close at six\nReturn the library books".into(),
+            _ => photos.clone(),
+        }, photo: 0 };
         for (row, light) in [true, false].into_iter().enumerate() {
             let mut left = 40;
             for (kind, size) in SIZES.into_iter().flat_map(|s| ALL.map(|k| (k, s))) {
                 let c = canvas::Canvas::new(draw::size(size)).unwrap();
                 let top = row as i32 * 780 + [40, 217, 394][size as usize];
                 if kind == Kind::Clock { left = 40; }
-                draw::paint(&c, kind, size, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song, &batteries::invent(devices));
+                draw::paint(&c, kind, size, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &given(kind));
                 let (x0, y0) = (sc(left - canvas::MARGIN), sc(top - canvas::MARGIN));
                 for (i, p) in c.s.pixels().into_iter().enumerate() {
                     let at = ((y0 + i as i32 / c.s.w) * w + x0 + i as i32 % c.s.w) as usize;
@@ -62,6 +72,14 @@ fn widgets_picture() {
                     px[at] = [16, 8, 0].iter().fold(0, |o, b| o | ((p >> b & 255) + (under >> b & 255) * (255 - a) / 255).min(255) << b);
                 }
                 left += draw::size(size).0 + draw::GAP;
+            }
+        }
+        for (i, light) in [true, false].into_iter().enumerate() { // the countdown's panel, on the free place
+            let c = canvas::Canvas::new(editor::PANEL).unwrap();
+            editor::paint(&c, light, (2027, 7), Some([2027, 7, 24]));
+            c.text("Summer trip", [27.0, 18.0, 192.0, 20.0], (notes::HIGH, 400), draw::inks(light)[0], DT_LEFT);
+            for (n, p) in c.s.pixels().into_iter().enumerate().filter(|p| p.1 >> 24 == 255) {
+                px[((sc(40) + n as i32 / c.s.w) * w + sc(2300 + 300 * i as i32) + n as i32 % c.s.w) as usize] = p;
             }
         }
         let mut file = Vec::from(*b"BM");
@@ -102,6 +120,7 @@ fn widgets_come_move_and_go() {
         sync(desk);
         assert!(ALL.iter().all(|&k| at(k).is_null())); // nothing until it is asked for
         for k in ALL { assert!(pick(FIRST + k as usize)); }
+        sync(desk);
         assert!(!pick(FIRST + ALL.len()) && !pick(0));
         sync(desk);
         let cards: Vec<_> = ALL.iter().map(|&k| card(at(k))).collect();
@@ -174,12 +193,63 @@ fn widgets_come_move_and_go() {
         let data = windows_sys::Win32::System::DataExchange::COPYDATASTRUCT { dwData: store::BATTERIES, cbData: text.len() as u32, lpData: text.as_ptr() as *mut _ };
         assert_eq!(SendMessageW(FindWindowW(w(store::CLASS).as_ptr(), null()), WM_COPYDATA, 0, &raw const data as isize), 1);
         pump(1200);
-        assert!(SHOWN.with_borrow(|s| s[Kind::Batteries as usize].as_ref().unwrap().6.iter().any(|l| l.of.name == "Mouse" && l.of.percent == 55)));
+        assert!(SHOWN.with_borrow(|s| s[Kind::Batteries as usize].as_ref().unwrap().4.levels.iter().any(|l| l.of.name == "Mouse" && l.of.percent == 55)));
         click(Kind::System, 0);
         assert!(STARTED.take()[0].is_file() && ASKED.take().is_empty());
         click(Kind::System, 30); // a drag too short for the next cells is no click either
         SendMessageW(at(Kind::System), WM_LBUTTONUP, 0, lp(60, 60)); // let go without a press
         assert!(STARTED.take().is_empty());
+        // a note is written on its card, and kept when the keyboard goes elsewhere
+        let kept_file = |k: &str| std::fs::read_to_string(std::path::Path::new(&std::env::var("APPDATA").unwrap()).join(format!(r"WinRust\widget-{k}.txt"))).unwrap_or_default();
+        click(Kind::Notes, 0);
+        let (edit, _) = editor::windows().unwrap();
+        let (mut r, on) = (zeroed::<RECT>(), card(at(Kind::Notes)));
+        GetWindowRect(edit, &mut r);
+        assert!(r.left > on[0] && r.right < on[2] && r.top > on[1] && r.bottom < on[3], "the field is on the card");
+        for c in "Milk\rBread".encode_utf16() { SendMessageW(edit, WM_CHAR, c as usize, 0); }
+        assert!(GetFocus() == edit, "the keyboard is in the field");
+        pump(50);
+        assert!(editor::windows().is_some());
+        SetFocus(desk);
+        pump(50);
+        assert!(editor::windows().is_none() && IsWindow(edit) == 0);
+        assert_eq!(kept_file("notes"), "Milk\nBread");
+        click(Kind::Notes, 0);
+        SendMessageW(editor::windows().unwrap().0, WM_CHAR, '!' as usize, 0);
+        SendMessageW(editor::windows().unwrap().0, WM_KEYDOWN, 0x1B, 0);
+        assert_eq!(kept_file("notes"), "Milk\nBread!");
+        // the countdown: a name, the next month, a day, and Enter
+        click(Kind::Countdown, 0);
+        let (edit, panel) = editor::windows().unwrap();
+        for c in "Release".encode_utf16() { SendMessageW(edit, WM_CHAR, c as usize, 0); }
+        let k = dpi_of(at(Kind::Countdown)) as f32 / 96.0;
+        let press = |x: f32, y: f32| SendMessageW(panel, WM_LBUTTONDOWN, 1, lp(((x + 13.0) * k) as i32, ((y + 13.0) * k) as i32));
+        press(215.0, 62.0);
+        press(123.0, 160.0); // the middle of the second or third week
+        SendMessageW(edit, WM_KEYDOWN, 0x0D, 0);
+        assert!(editor::windows().is_none() && IsWindow(panel) == 0);
+        let ((date, name), now) = (until::parse(&kept_file("countdown")), data::now().date);
+        let away = geom::day_number(date.unwrap()[0], date.unwrap()[1], date.unwrap()[2]) - geom::day_number(now[0], now[1], now[2]);
+        assert!(name == "Release" && (1..=56).contains(&away), "{date:?}");
+        // Esc leaves it as it was
+        click(Kind::Countdown, 0);
+        SendMessageW(editor::windows().unwrap().0, WM_CHAR, 'x' as usize, 0);
+        SendMessageW(editor::windows().unwrap().0, WM_KEYDOWN, 0x1B, 0);
+        assert_eq!(until::parse(&kept_file("countdown")), (date, name));
+        // another city, and the photos of a folder one after the other
+        assert!(!world::pick(5) && world::pick(world::FIRST));
+        look(at(Kind::World), true);
+        assert_eq!(SHOWN.with_borrow(|s| s[Kind::World as usize].as_ref().unwrap().4.cities.len()), 4);
+        if let Ok(folder) = std::env::var("WIDGETS_PHOTOS") {
+            keep(Kind::Photos, &folder);
+            for _ in 0..2 {
+                let before = photos::count();
+                click(Kind::Photos, 0);
+                for _ in 0..60 { if photos::count() == before { pump(50); } }
+                assert!(photos::count() == before + 1);
+            }
+        }
+        assert!(ASKED.take().is_empty());
         // the music card: its buttons, its line, and the rest of it for the player's window
         let h = at(Kind::Music);
         assert!(IsWindowVisible(h) != 0, "just asked for: it shows its place");

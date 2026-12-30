@@ -70,7 +70,7 @@ fn found(a: &Ask) -> Option<Found> {
     let here = m.file_attributes() & 0x0044_1000 == 0; // RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, OFFLINE
     let body = (m.is_file() && here).then(|| {
         text(&a.path).map(Body::Text).or_else(|| {
-            let (w, h, px) = unsafe { pixels(crate::sh::thumbnail(&a.path, a.picture)?)? };
+            let (w, h, px) = unsafe { picture(&a.path, a.picture)? };
             Some(Body::Picture(w, h, px))
         })
     }).flatten();
@@ -112,6 +112,11 @@ fn lines(b: &[u8]) -> Option<Vec<String>> {
         out.extend(chars.chunks(COLUMNS).map(|c| c.iter().collect::<String>()));
     }
     Some(out)
+}
+
+/// The picture of a file, at most `size` px on a side. Slow: not for a window's thread.
+pub(crate) unsafe fn picture(path: &PathBuf, size: i32) -> Option<(i32, i32, Vec<u32>)> {
+    pixels(crate::sh::thumbnail(path, size)?)
 }
 
 /// The premultiplied pixels of a bitmap, which is deleted.

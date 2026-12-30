@@ -9,6 +9,7 @@ use winrust_common::{motion, style};
 
 mod draw;
 mod load;
+pub(crate) use load::picture;
 pub(crate) use load::Loaded;
 #[cfg(test)]
 mod tests;

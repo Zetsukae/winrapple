@@ -1,6 +1,6 @@
 //! The pictures on the cards, in units of 1/96 inch from the card's corner.
 #![allow(unsafe_op_in_unsafe_fn)]
-use super::{batteries::{self, Level}, canvas::Canvas, data::{Now, Load}, geom, music::{self, Song}};
+use super::{Given, batteries, canvas::Canvas, data::{Now, Load}, editor, geom, music, notes, photos, until, world};
 use std::ptr::null;
 use windows_sys::Win32::{Foundation::SYSTEMTIME, Globalization::{GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, LOCALE_SMONTHDAY, TIME_NOSECONDS}, Graphics::Gdi::{DT_CENTER, DT_LEFT}};
 use winrust_common::{Lang, desk_widgets::{Kind, Size}, t};
@@ -9,7 +9,7 @@ use winrust_common::{Lang, desk_widgets::{Kind, Size}, t};
 pub(super) const SIDE: i32 = 164;
 /// Between two cards: a longer one covers two small ones and this.
 pub(super) const GAP: i32 = 13;
-const RADIUS: f32 = 24.0;
+pub(super) const RADIUS: f32 = 24.0;
 const RED: u32 = 0xFFFF_3B30;
 
 pub(super) const LONG: i32 = 2 * SIDE + GAP;
@@ -39,23 +39,28 @@ pub(super) fn dpi((cx, cy): (i32, i32)) -> u32 {
 }
 
 /// Text and softer text.
-fn inks(light: bool) -> [u32; 2] {
+pub(super) fn inks(light: bool) -> [u32; 2] {
     if light { [0xFF1C_1C1E, 0xFF8A_8A8E] } else { [0xFFFF_FFFF, 0xFF98_989F] }
 }
 
-pub(super) unsafe fn paint(c: &Canvas, kind: Kind, size: Size, light: bool, now: &Now, load: &Load, song: &Song, levels: &[Level]) {
+pub(super) unsafe fn paint(c: &Canvas, kind: Kind, size: Size, light: bool, now: &Now, load: &Load, given: &Given) {
     let (w, h) = self::size(size);
     let (w, h) = (w as f32, h as f32);
     // the clock stands in a black case in both looks, as on a Mac
     let ground = if light && kind != Kind::Clock { 0xF7FF_FFFF } else { 0xF71C_1C1E };
-    c.card(w, h, RADIUS, ground);
+    // the field over a note is not see-through
+    c.card(w, h, RADIUS, if kind == Kind::Notes && editor::writes(kind) { ground | 0xFF00_0000 } else { ground });
     match kind {
         Kind::Clock => clock(c, size, light, now),
         Kind::Today => today(c, size, light, now),
         Kind::Month => month(c, size, light, now),
         Kind::System => system(c, size, light, load),
-        Kind::Music => music::paint(c, size, light, inks(light), song),
-        Kind::Batteries => batteries::paint(c, size, light, inks(light), levels),
+        Kind::Music => music::paint(c, size, light, inks(light), &given.song),
+        Kind::Batteries => batteries::paint(c, size, light, inks(light), &given.levels),
+        Kind::World => world::paint(c, size, light, inks(light), now, &given.cities),
+        Kind::Countdown => until::paint(c, size, inks(light), now, &given.text),
+        Kind::Notes => notes::paint(c, size, light, inks(light), &given.text),
+        Kind::Photos => photos::paint(c, size, inks(light)[1], &given.text),
     }
 }
 
@@ -102,7 +107,7 @@ unsafe fn dial(c: &Canvas, z: f32, light: bool, now: &Now) {
     c.dot(mid, mid, 1.2 * z, face);
 }
 
-fn tag() -> &'static str {
+pub(super) fn tag() -> &'static str {
     match winrust_common::lang() {
         Lang::En => "en-US", Lang::Ru => "ru-RU", Lang::Ja => "ja-JP", Lang::Pt => "pt-BR", Lang::Zh => "zh-CN", Lang::Cs => "cs-CZ", Lang::Es => "es-ES", Lang::De => "de-DE",
         Lang::Fr => "fr-FR", Lang::Tr => "tr-TR", Lang::ZhTw => "zh-TW", Lang::Ko => "ko-KR", Lang::Uk => "uk-UA", Lang::Ar => "ar-SA", Lang::Pl => "pl-PL",
@@ -119,13 +124,13 @@ const DAY: u32 = 0x2A; // LOCALE_SDAYNAME1, Monday
 const MONTH: u32 = 0x38; // LOCALE_SMONTHNAME1
 const SHORTEST: u32 = 0x60; // LOCALE_SSHORTESTDAYNAME1, Monday
 
-fn system_time(now: &Now) -> SYSTEMTIME {
+pub(super) fn system_time(now: &Now) -> SYSTEMTIME {
     let ([y, m, d], [h, min, s]) = (now.date.map(|v| v as u16), now.time.map(|v| v as u16));
     SYSTEMTIME { wYear: y, wMonth: m, wDay: d, wHour: h, wMinute: min, wSecond: s, wDayOfWeek: 0, wMilliseconds: 0 }
 }
 
 /// Hours and minutes as Windows is set to show them.
-unsafe fn time(now: &Now) -> String {
+pub(super) unsafe fn time(now: &Now) -> String {
     let mut b = [0u16; 80];
     let n = GetTimeFormatEx(null(), TIME_NOSECONDS, &system_time(now), null(), b.as_mut_ptr(), 80);
     String::from_utf16_lossy(&b[..(n - 1).max(0) as usize])
@@ -180,12 +185,12 @@ unsafe fn month(c: &Canvas, size: Size, light: bool, now: &Now) {
 }
 
 /// The days of a month under the letters of the week, `z` times as big as on a small card.
-unsafe fn days(c: &Canvas, light: bool, now: &Now, (y, m): (i32, i32), [x, y0]: [f32; 2], z: f32) {
+pub(super) unsafe fn days(c: &Canvas, light: bool, now: &Now, (y, m): (i32, i32), [x, y0]: [f32; 2], z: f32) {
     let [ink, dim] = inks(light);
     let (lead, days) = geom::month(y, m, now.first_day);
     let cell = |col: i32, top: f32| [x + (12.0 + 20.0 * col as f32) * z, y0 + top * z, 20.0 * z, 18.0 * z];
     let font = |high: f32| if z > 1.0 { (high * z * 0.86) as i32 } else { high as i32 };
-    let step = if z > 1.0 && lead + days <= 35 { 20.0 } else { 17.0 }; // a large card without a sixth week
+    let step = row_step(z, lead + days);
     for col in 0..7 {
         c.text(&name(SHORTEST + ((now.first_day + col) % 7) as u32), cell(col, 31.0), (font(9.0), 600), dim, DT_CENTER);
     }
@@ -198,6 +203,24 @@ unsafe fn days(c: &Canvas, light: bool, now: &Now, (y, m): (i32, i32), [x, y0]: 
         let ink = if today { 0xFFFF_FFFF } else if (now.first_day + col) % 7 > 4 { dim } else { ink };
         c.text(&day.to_string(), at, (font(11.0), if today { 700 } else { 500 }), ink, DT_CENTER);
     }
+}
+
+/// The day of the month at a point of what `days` drew.
+pub(super) fn day_at((x, y): (f32, f32), (year, m): (i32, i32), first_day: i32, z: f32) -> Option<i32> {
+    let (lead, days) = geom::month(year, m, first_day);
+    let step = row_step(z, lead + days);
+    let (col, row) = (((x / z - 12.0) / 20.0).floor() as i32, ((y / z - 48.0 + (step - 18.0) / 2.0) / step).floor() as i32);
+    let day = row * 7 + col - lead + 1;
+    ((0..7).contains(&col) && row >= 0 && (1..=days).contains(&day)).then_some(day)
+}
+
+/// From one week to the next; a large month without a sixth one has more room.
+fn row_step(z: f32, cells: i32) -> f32 {
+    if z > 1.0 && cells <= 35 { 20.0 } else { 17.0 }
+}
+
+pub(super) unsafe fn month_name(m: i32) -> String {
+    name(MONTH + m as u32 - 1)
 }
 
 unsafe fn system(c: &Canvas, size: Size, light: bool, load: &Load) {

@@ -133,6 +133,21 @@ impl Canvas {
         self.line_of(s, at, (font.0, font.1, &face), argb, align | DT_END_ELLIPSIS);
     }
 
+    /// Several lines from the top of the box; a line that does not fit is left out.
+    pub(crate) unsafe fn lines(&self, s: &str, [x, y, w, h]: [f32; 4], high: i32, argb: u32, flags: u32) {
+        GdipFlush(self.g, FlushIntentionSync);
+        let mut r = RECT { left: self.at(x).round() as i32, top: self.at(y).round() as i32, right: self.at(x + w).round() as i32, bottom: self.at(y + h).round() as i32 };
+        let face = winrust_common::style::custom_ui_font().unwrap_or_else(|| ui::ui_face().to_string());
+        let font = ui::font(high, 400, &face) as HGDIOBJ;
+        let old = SelectObject(self.s.dc, font);
+        let _alpha = winrust_common::dwrite::premultiplied_scope(true);
+        let line = winrust_common::dwrite::measure_text(self.s.dc, "X", 0, DT_NOPREFIX).1.max(1);
+        r.bottom = r.top + (r.bottom - r.top) / line * line;
+        winrust_common::dwrite::draw_text(self.s.dc, s, r, (argb & 255) << 16 | argb & 0xFF00 | argb >> 16 & 255, flags | DT_NOPREFIX);
+        SelectObject(self.s.dc, old);
+        DeleteObject(font);
+    }
+
     /// A line of a text file.
     pub(crate) unsafe fn mono(&self, s: &str, at: [f32; 4], height: i32, argb: u32) {
         self.line_of(s, at, (height, 400, "Consolas"), argb, DT_LEFT);

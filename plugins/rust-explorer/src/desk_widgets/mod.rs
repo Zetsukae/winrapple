@@ -12,20 +12,30 @@ mod batteries;
 pub(crate) mod canvas;
 mod data;
 mod draw;
+mod editor;
 mod geom;
 mod music;
+mod notes;
+mod photos;
 #[cfg(test)]
 mod tests;
+mod until;
+mod world;
 
 /// The menu's rows, one per widget from here on.
-pub(crate) const FIRST: usize = 92;
+pub(crate) const FIRST: usize = 980;
 const REMOVE: usize = 1;
 const SIZE: usize = 2; // three rows from here on
+const CHOOSE: usize = 5; // the folder of the photos, the date of the countdown
 const WM_MOUSELEAVE: u32 = 0x02A3; // not among windows-sys' messages
 
 /// What a card shows, its scale and its size; it is drawn again when this changes.
 #[derive(PartialEq)]
-struct Shown(data::Now, data::Load, bool, u32, music::Song, Size, Vec<batteries::Level>);
+struct Shown(data::Now, data::Load, bool, u32, Given, Size);
+
+/// What only some kinds show.
+#[derive(Clone, PartialEq, Default)]
+struct Given { song: music::Song, levels: Vec<batteries::Level>, cities: Vec<world::City>, text: String, photo: u32 }
 
 /// A card's window, the place it was given (as in the file) and the one it has: other cells when those are not there now.
 #[derive(Clone, Default)]
@@ -41,6 +51,7 @@ thread_local! {
     static SHOWN: RefCell<[Option<Shown>; ALL.len()]> = const { RefCell::new([const { None }; ALL.len()]) };
     static GRIP: Cell<Option<POINT>> = const { Cell::new(None) }; // from the pointer to the corner of the cells, while dragging
     static PRESS: Cell<Option<POINT>> = const { Cell::new(None) }; // where the button went down, until that is a drag
+    static KEPT: RefCell<[Option<String>; ALL.len()]> = const { RefCell::new([const { None }; ALL.len()]) }; // read once, only we write it
     static READY: Cell<bool> = const { Cell::new(false) }; // the desktop has its widgets: one that comes now was asked for
     #[cfg(test)]
     static STARTED: RefCell<Vec<std::path::PathBuf>> = const { RefCell::new(vec![]) }; // tests start no programs
@@ -48,6 +59,27 @@ thread_local! {
 
 fn kind_of(h: HWND) -> Kind {
     ALL[(unsafe { GetWindowLongPtrW(h, GWLP_USERDATA) } as usize).min(ALL.len() - 1)]
+}
+
+/// What the user gave this widget (`store::kept`).
+fn kept(kind: Kind) -> String {
+    KEPT.with_borrow_mut(|k| k[kind as usize].get_or_insert_with(|| store::kept(kind)).clone())
+}
+
+fn keep(kind: Kind, text: &str) {
+    store::keep(kind, text);
+    KEPT.with_borrow_mut(|k| k[kind as usize] = Some(text.into()));
+}
+
+unsafe fn given(kind: Kind, now: &data::Now) -> Given {
+    match kind {
+        Kind::Music => Given { song: music::song(), ..Default::default() },
+        Kind::Batteries => Given { levels: batteries::levels(), ..Default::default() },
+        Kind::World => Given { cities: world::there(&kept(kind), now.date, now.time), ..Default::default() },
+        Kind::Countdown | Kind::Notes => Given { text: kept(kind), ..Default::default() },
+        Kind::Photos => Given { text: kept(kind), photo: photos::count(), ..Default::default() },
+        _ => Given::default(),
+    }
 }
 
 fn list() -> HWND {
@@ -106,6 +138,7 @@ pub(crate) unsafe fn sync(desk: HWND) {
         if spot.on && h.is_null() {
             create(desk, k, spot.at, spot.size(k));
         } else if !spot.on && !h.is_null() {
+            if editor::writes(k) { editor::close(true); }
             CARDS.with_borrow_mut(|c| c[k as usize] = Card::default());
             DestroyWindow(h);
         } else if spot.on && CARDS.with_borrow(|c| c[k as usize].size) != spot.size(k) {
@@ -145,6 +178,7 @@ unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>, size: Size) {
     SHOWN.with_borrow_mut(|s| s[kind as usize] = None);
     settle(list());
     if kind == Kind::Batteries { batteries::ask(h); }
+    if kind == Kind::Photos && !kept(kind).is_empty() { photos::next(h); }
     // no music when the PC starts, no card; but who has just switched it on wants to see where it is
     if kind == Kind::Music && !music::begin(READY.get()) { return; }
     ShowWindow(h, SW_SHOWNOACTIVATE);
@@ -209,6 +243,7 @@ unsafe fn look(h: HWND, anyway: bool) {
         return;
     }
     let mut now = data::now();
+    let given = given(kind, &now);
     if kind != Kind::Clock {
         now.time = [0; 3];
     }
@@ -218,20 +253,32 @@ unsafe fn look(h: HWND, anyway: bool) {
         Kind::System => return,
         _ => data::Load::default(),
     };
-    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() }, size_of_card(h), if kind == Kind::Batteries { batteries::levels() } else { vec![] });
+    let shown = Shown(now, load, style::style().light(), dpi_of(h), given, size_of_card(h));
     if !anyway && SHOWN.with_borrow(|s| s[kind as usize].as_ref() == Some(&shown)) {
         return;
     }
     let Some(c) = ui::at_dpi(shown.3, || {
         let c = canvas::Canvas::new(draw::size(shown.5))?;
-        draw::paint(&c, kind, shown.5, shown.2, &shown.0, &shown.1, &shown.4, &shown.6);
+        draw::paint(&c, kind, shown.5, shown.2, &shown.0, &shown.1, &shown.4);
         Some(c)
     }) else { return };
-    let (size, from) = (SIZE { cx: c.s.w, cy: c.s.h }, POINT { x: 0, y: 0 });
+    put(h, &c);
+    SHOWN.with_borrow_mut(|s| s[kind as usize] = Some(shown));
+}
+
+unsafe fn put(h: HWND, c: &canvas::Canvas) {
+    let (size, from) = (windows_sys::Win32::Foundation::SIZE { cx: c.s.w, cy: c.s.h }, POINT { x: 0, y: 0 });
     let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
     GdiFlush();
     UpdateLayeredWindow(h, null_mut(), null(), &size, c.s.dc, &from, 0, &blend, ULW_ALPHA);
-    SHOWN.with_borrow_mut(|s| s[kind as usize] = Some(shown));
+}
+
+/// The countdown's date or the photos' folder.
+unsafe fn choose(h: HWND) {
+    match kind_of(h) {
+        Kind::Photos => photos::ask(GetWindow(h, GW_OWNER), h),
+        k => editor::open(h, k, card(h), dpi_of(h)),
+    }
 }
 
 /// Where the pointer is on the card, in its units.
@@ -246,6 +293,11 @@ unsafe fn click(h: HWND, lp: LPARAM) {
     let kind = kind_of(h);
     if kind == Kind::Music && music::press(spot(h, lp), size_of_card(h)) {
         return look(h, true); // the button follows at once
+    }
+    match kind {
+        Kind::Photos if !kept(kind).is_empty() => return photos::next(h),
+        Kind::Photos | Kind::Countdown | Kind::Notes => return choose(h),
+        _ => {}
     }
     if kind != Kind::System {
         PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, match kind { Kind::Music => 1, Kind::Batteries => store::SHOW_DEVICES, _ => 0 });
@@ -273,8 +325,9 @@ unsafe fn wait(h: HWND) {
 unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_CREATE => { wait(h); 0 }
-        WM_TIMER => { wait(h); match kind_of(h) { Kind::Music => beat(h), Kind::Batteries => batteries::beat(h), _ => {} } look(h, false); 0 }
+        WM_TIMER => { wait(h); match kind_of(h) { Kind::Music => beat(h), Kind::Batteries => batteries::beat(h), Kind::Photos if seen(h) && !kept(Kind::Photos).is_empty() => photos::beat(h), _ => {} } look(h, false); 0 }
         music::NEWS => { look(h, false); 0 }
+        WM_CTLCOLOREDIT => editor::colours(wp),
         WM_COPYDATA => batteries::take(lp), // any card may get it
         WM_MOUSELEAVE => { if music::point(None, size_of_card(h)) { look(h, true); } 0 }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
@@ -341,10 +394,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             menu::sep(m);
             for s in SIZES { menu::item(m, SIZE + s as usize, "\u{E740}", s.name(), s == size_of_card(h)); }
             menu::sep(m);
+            match kind_of(h) {
+                Kind::World => world::append(m, &kept(Kind::World)),
+                Kind::Countdown => menu::item(m, CHOOSE, "\u{E787}", until::choose(), false),
+                Kind::Photos => menu::item(m, CHOOSE, "\u{E838}", photos::choose(), false),
+                _ => {}
+            }
+            if matches!(kind_of(h), Kind::World | Kind::Countdown | Kind::Photos) { menu::sep(m); }
             rows(m);
             match menu::track_at(desk, m, Some(p)) as usize {
                 REMOVE => store::flip(kind_of(h)),
                 id if let Some(&s) = id.checked_sub(SIZE).and_then(|i| SIZES.get(i)) => { store::resize(kind_of(h), s); sync(desk); }
+                CHOOSE => choose(h),
+                id if world::pick(id) => look(h, true),
                 id => { pick(id); }
             }
             0
@@ -363,7 +425,7 @@ pub(crate) unsafe fn append(m: HMENU) {
 
 unsafe fn rows(m: HMENU) {
     for (k, spot) in ALL.into_iter().zip(store::load()) {
-        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}", "\u{EC4F}", "\u{E83F}"][k as usize], k.name(), spot.on);
+        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}", "\u{EC4F}", "\u{E83F}", "\u{E774}", "\u{E916}", "\u{E70B}", "\u{E91B}"][k as usize], k.name(), spot.on);
     }
 }
 

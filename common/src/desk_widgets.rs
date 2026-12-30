@@ -12,13 +12,17 @@ pub enum Kind {
     System,
     Music,
     Batteries,
+    World,
+    Countdown,
+    Notes,
+    Photos,
 }
 
-pub const ALL: [Kind; 6] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System, Kind::Music, Kind::Batteries];
+pub const ALL: [Kind; 10] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System, Kind::Music, Kind::Batteries, Kind::World, Kind::Countdown, Kind::Notes, Kind::Photos];
 
 impl Kind {
     fn key(self) -> &'static str {
-        ["clock", "today", "month", "system", "music", "batteries"][self as usize]
+        ["clock", "today", "month", "system", "music", "batteries", "world", "countdown", "notes", "photos"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -28,6 +32,10 @@ impl Kind {
             Kind::System => crate::t!("Система", "System", ar: "النظام", ja: "システム", pt: "Sistema", zh: "系统", cs: "Systém", es: "Sistema", de: "System", fr: "Système", tr: "Sistem", tw: "系統", ko: "시스템", uk: "Система", pl: "System"),
             Kind::Music => crate::t!("Музыка", "Music", ar: "الموسيقى", ja: "ミュージック", pt: "Música", zh: "音乐", cs: "Hudba", es: "Música", de: "Musik", fr: "Musique", tr: "Müzik", tw: "音樂", ko: "음악", uk: "Музика", pl: "Muzyka"),
             Kind::Batteries => crate::t!("Батареи", "Batteries", ar: "البطاريات", ja: "バッテリー", pt: "Baterias", zh: "电池", cs: "Baterie", es: "Baterías", de: "Batterien", fr: "Batteries", tr: "Piller", tw: "電池", ko: "배터리", uk: "Батареї", pl: "Baterie"),
+            Kind::World => crate::t!("Мировое время", "World clock", ar: "الساعة العالمية", ja: "世界時計", pt: "Relógio mundial", zh: "世界时钟", cs: "Světový čas", es: "Reloj mundial", de: "Weltuhr", fr: "Horloge mondiale", tr: "Dünya saati", tw: "世界時鐘", ko: "세계 시계", uk: "Світовий час", pl: "Zegar światowy"),
+            Kind::Countdown => crate::t!("Обратный отсчёт", "Countdown", ar: "العد التنازلي", ja: "カウントダウン", pt: "Contagem regressiva", zh: "倒数日", cs: "Odpočet", es: "Cuenta atrás", de: "Countdown", fr: "Compte à rebours", tr: "Geri sayım", tw: "倒數日", ko: "디데이", uk: "Зворотний відлік", pl: "Odliczanie"),
+            Kind::Notes => crate::t!("Заметка", "Note", ar: "ملاحظة", ja: "メモ", pt: "Nota", zh: "便笺", cs: "Poznámka", es: "Nota", de: "Notiz", fr: "Note", tr: "Not", tw: "便箋", ko: "메모", uk: "Нотатка", pl: "Notatka"),
+            Kind::Photos => crate::t!("Фотографии", "Photos", ar: "الصور", ja: "写真", pt: "Fotos", zh: "照片", cs: "Fotky", es: "Fotos", de: "Fotos", fr: "Photos", tr: "Fotoğraflar", tw: "相片", ko: "사진", uk: "Фотографії", pl: "Zdjęcia"),
         }
     }
 }
@@ -72,7 +80,7 @@ pub struct Spot {
 
 impl Spot {
     pub fn size(&self, kind: Kind) -> Size {
-        self.size.unwrap_or(if matches!(kind, Kind::System | Kind::Music) { Size::Medium } else { Size::Small })
+        self.size.unwrap_or(if matches!(kind, Kind::System | Kind::Music | Kind::World) { Size::Medium } else { Size::Small })
     }
 }
 
@@ -111,6 +119,26 @@ fn save(spots: &Spots) {
 
 pub fn on(kind: Kind) -> bool {
     load()[kind as usize].on
+}
+
+/// What the user gave a widget: the note, the folder of the photos, the cities, the date. A file of its own each, plain text.
+pub fn kept(kind: Kind) -> String {
+    fs::read_to_string(kept_file(kind)).unwrap_or_default()
+}
+
+/// Written beside it first: when the disk is full the old text is still there.
+pub fn keep(kind: Kind, text: &str) {
+    let (to, new) = (kept_file(kind), kept_file(kind).with_extension("new"));
+    if let Some(dir) = to.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    if fs::write(&new, text).is_ok() {
+        let _ = fs::rename(new, to);
+    }
+}
+
+fn kept_file(kind: Kind) -> PathBuf {
+    file().with_file_name(format!("widget-{}.txt", kind.key()))
 }
 
 /// Remembers where a widget was dropped.
