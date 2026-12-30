@@ -148,6 +148,8 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             0x4E => { fly::toggle(fly::Kind::Cal); dim::wake(hwnd); }
             0x50 => fly::project(),
             0x4B => { fly::toggle(fly::Kind::Cast); dim::wake(hwnd); }
+            // our widgets stand on the desktop: to them and back, like Win+D
+            0x57 => { fly::close_now(); shared::spawn(winrust_common::desktop::toggle_shortcut); }
             0x5A => { fly::toggle(fly::Kind::Layouts); dim::wake(hwnd); }
             0x25 | 0x27 => run::step_desktops(wp as isize - 0x26), // Ctrl+Win+Left / Right
             0x44 => spaces::go(spaces::add()),

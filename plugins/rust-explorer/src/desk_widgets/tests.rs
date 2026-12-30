@@ -164,6 +164,7 @@ fn widgets_come_move_and_go() {
         // the music card: its buttons, its line, and the rest of it for the player's window
         let h = at(Kind::Music);
         assert!(IsWindowVisible(h) != 0, "just asked for: it shows its place");
+        assert!(!winrust_common::window_list::app_style(GetWindowLongW(h, GWL_EXSTYLE) as u32), "Win+D and Win+W leave it there");
         let tap = |x: f32, y: f32| {
             let k = dpi_of(h) as f32 / 96.0;
             let p = lp(((x + 13.0) * k) as i32, ((y + 13.0) * k) as i32);
