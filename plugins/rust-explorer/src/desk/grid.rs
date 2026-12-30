@@ -3,6 +3,9 @@ use super::cell_inset;
 use crate::desk_metrics;
 use std::collections::HashSet;
 
+mod blocks;
+pub(crate) use blocks::Block;
+
 /// A monitor's part of the icon grid, in px from origin(): where icons may go and its cell size, which follows the
 /// monitor's scale. The desktop is one window across every monitor, drawn at one scale (#125). `last`: the x of the
 /// lattice's column that is a little too wide for what is left at the right edge; its cells are moved left to fit (#1459).
@@ -42,8 +45,9 @@ impl Area {
 }
 
 /// The icon grid: the monitors' areas, the primary one first, and the cells that lie wholly on one, in the order new
-/// icons take them. A cell is its top left corner in px from `o`, the origin(); `icon_w` is the width of the list's icons.
-pub(super) struct Grid { pub(super) o: (i32, i32), icon_w: i32, areas: Vec<Area>, pub(super) cells: Vec<(i32, i32)> }
+/// icons take them. A cell is its top left corner in px from `o`, the origin(); `icon_w` is the width of the list's icons. `held`: the
+/// cells under widgets, which are not in `cells`.
+pub(crate) struct Grid { pub(super) o: (i32, i32), icon_w: i32, areas: Vec<Area>, pub(super) cells: Vec<(i32, i32)>, held: HashSet<(i32, i32)> }
 
 /// Coordinates in the layout file are pixels. Only a single primary grid has an unambiguous
 /// origin for turning those pixels back into columns and rows across a live display switch.
@@ -55,9 +59,9 @@ impl LayoutGrid {
     /// icon to the nearest hole leaves a staircase along the bottom. Only wrap an exact
     /// prefix in column order, so gaps and manually placed groups keep their positions.
     pub(super) fn wrap_columns(self, old: &mut std::collections::HashMap<String, (i32, i32)>, grid: &Grid) -> bool {
-        let (Self::Single(from), Self::Single(_)) = (self, grid.layout_grid()) else { return false; };
+        let (Self::Single(from), Self::Single(to)) = (self, grid.layout_grid()) else { return false; };
         if old.len() > grid.cells.len() { return false; }
-        let available = grid.cells.iter().take_while(|p| p.0 == 0).count();
+        let available = (to.b / to.cy) as usize; // with the cells under a widget
         let rows = old.values().filter(|p| p.0 == 0).count();
         if available == 0 || rows <= available { return false; }
         let mut order: Vec<_> = old.values_mut().collect();
@@ -95,7 +99,7 @@ impl Grid {
                 cells.extend(within(a.t, a.b, a.oy, a.cy).map(|y| (x, y)));
             }
         }
-        Grid { o, icon_w, areas, cells }
+        Grid { o, icon_w, areas, cells, held: HashSet::new() }
     }
     /// The area at a position, or the nearest one.
     pub(super) fn area(&self, p: (i32, i32)) -> &Area { self.areas.iter().min_by_key(|a| a.distance(p)).expect("the primary monitor") }
@@ -108,22 +112,6 @@ impl Grid {
     pub(super) fn cell(&self, p: (i32, i32)) -> Option<(i32, i32)> {
         let a = self.area(p);
         Some(a.snap(p)).filter(|&c| a.distance(c) == 0 && self.cells.contains(&c))
-    }
-    /// Restore saved positions while the work area settles (#2526). A partial row or column can keep
-    /// its icon if half the cell still fits. Do not offer those places for new icons or drops.
-    pub(super) fn loose_cell(&self, p: (i32, i32)) -> Option<(i32, i32)> {
-        let a = self.area(p);
-        let (x, y) = a.snap(p);
-        (a.distance((x, y)) == 0 && (self.cells.contains(&(x, y))
-            || (i64::from(x) + i64::from(a.cx / 2) <= i64::from(a.r)
-                && i64::from(y) + i64::from(a.cy / 2) <= i64::from(a.b)))).then_some((x, y))
-    }
-    /// A partial right column can still work, but a saved row must leave room for its label.
-    pub(super) fn visible_cell(&self, p: (i32, i32), minimum: i32) -> Option<(i32, i32)> {
-        self.loose_cell(p).filter(|&c| {
-            let a = self.area(c);
-            c.1.saturating_add(desk_metrics::scaled(minimum, a.scale)) <= a.b
-        })
     }
     /// The cell of its monitor's lattice that holds a position, for a click (#1763); `cell` rounds, for an icon's corner.
     pub(super) fn under(&self, (x, y): (i32, i32)) -> (i32, i32) {

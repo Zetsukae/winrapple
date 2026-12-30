@@ -211,7 +211,13 @@ fn work_area(m: RECT, (vx, vy): (i32, i32)) -> RECT {
 }
 
 impl Grid {
+    /// The cells the icons can have: those without a widget.
     fn of(list: HWND) -> Grid {
+        let mut g = Grid::whole(list);
+        desk_widgets::claim(&mut g);
+        g
+    }
+    pub(crate) fn whole(list: HWND) -> Grid {
         let cell = spacing(list);
         let (vx, vy, ..) = virt();
         let o = origin();
@@ -233,6 +239,17 @@ impl Grid {
 pub fn icon_scales(list: HWND, n: usize) -> Vec<f32> {
     let g = Grid::of(list);
     (0..n).map(|i| g.icon_area(icon_pos(list, &g, i)).scale).collect()
+}
+
+/// The cells with an icon on them.
+pub(crate) fn icon_cells(list: HWND, g: &Grid) -> HashSet<(i32, i32)> {
+    (0..put(list, LVM_GETITEMCOUNT, 0, 0) as usize).filter_map(|i| g.loose_cell(pos(list, g, i))).collect()
+}
+
+/// Where the grid's (0, 0) is on the screen.
+pub(crate) fn on_screen(g: &Grid) -> (i32, i32) {
+    let (vx, vy, ..) = virt();
+    (g.o.0 + list_offset().0 + vx, g.o.1 + list_offset().1 + vy)
 }
 
 /// Assign target cells in selection order. This one function drives both the live drag preview and the final drop,
@@ -264,6 +281,7 @@ pub fn fill(list: HWND, n: usize) {
 pub fn relayout(list: HWND) { layout_grid(list, false); }
 
 fn layout_grid(list: HWND, persist_new: bool) {
+    unsafe { desk_widgets::settle(list) };
     let names = names();
     // not filled yet: saving now would wipe the saved positions
     if names.is_empty() || put(list, LVM_GETITEMCOUNT, 0, 0) as usize != names.len() { return; }
@@ -318,7 +336,8 @@ mod wallpaper_we;
 pub use drag::{drag_end, drag_icon, drag_preview_begin, drag_start, dragging, dropped_here, forget_if_cancelled};
 pub(crate) use drag::inserting;
 pub(super) use drag::{drag_update_preview_at, hide_preview_ghost};
-use grid::{Area, Grid};
+use grid::Area;
+pub(crate) use grid::{Block, Grid};
 pub(crate) use place::expect_new_at;
 pub use wallpaper::{check_live, check_work_area, context_key, context_menu, defview_proc, erase, list_offset, place_list, spawn_workerw, work_area_changed, workerw_proc};
 #[cfg(test)]

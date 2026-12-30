@@ -14,6 +14,10 @@ pub(super) unsafe fn open_theme_page(hwnd: HWND) {
 }
 
 pub(super) fn append(rows: &mut Vec<Row>) {
+    use winrust_common::desk_widgets::{Kind, on, title};
+    rows.push(Row::Header(title().into()));
+    let states: [(Kind, fn() -> Option<bool>); 4] = [(Kind::Clock, || Some(on(Kind::Clock))), (Kind::Today, || Some(on(Kind::Today))), (Kind::Month, || Some(on(Kind::Month))), (Kind::System, || Some(on(Kind::System)))];
+    rows.extend(states.map(|(kind, state)| Row::Switch(kind.name().into(), state, Op::DeskWidget(kind))));
     rows.extend([
         Row::Header(t!("Значки рабочего стола", "Desktop icons", ja: "デスクトップ アイコン", pt: "Ícones da área de trabalho", zh: "桌面图标", es: "Iconos del escritorio", de: "Desktopsymbole", fr: "Icônes du bureau", tr: "Masaüstü simgeleri", tw: "桌面圖示", ko: "바탕 화면 아이콘", uk: "Значки робочого стола", pl: "Ikony pulpitu").into()),
         toggle_row(t!("Этот компьютер", "This PC", ja: "PC", pt: "Este Computador", zh: "此电脑", es: "Este equipo", de: "Dieser PC", fr: "Ce PC", tr: "Bu Bilgisayar", tw: "本機", ko: "내 PC", uk: "Цей ПК", pl: "Ten komputer"), deskicons::SETTINGS_KEY, deskicons::THIS_PC, 0, u32::from(deskicons::default_hidden(deskicons::THIS_PC))),

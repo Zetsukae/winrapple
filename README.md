@@ -48,6 +48,10 @@ The dock is WinRust's glass dock in two pieces: Start and the apps in one, backg
 
 <p align="center"><img src="docs/winrapple/player-light.png" alt="The player with a playlist of sample songs, light" width="49%"> <img src="docs/winrapple/player-dark.png" alt="The player with a playlist of sample songs, dark" width="49%"></p>
 
+### Desktop widgets
+
+- **Clock, today, month and system**: cards on the wallpaper, behind every window, light or dark as Windows is. The system card shows the CPU, the memory and the disk as three rings. None is there at first: right-click the desktop, "Widgets", or Settings, Personalization. Drag them where you like: they stand on the same grid as the icons, and an icon and a widget never cover each other.
+
 ### Desktop icons
 
 - **One shape for every app**: square icons lose their corners, others stand on a light or dark tile. Folders and files keep their own shape. The small shortcut arrows are gone too. Settings, Personalization, "Desktop icons" has a switch for each.
