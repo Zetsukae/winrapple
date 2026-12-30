@@ -176,7 +176,7 @@ pub(crate) unsafe fn append(parent: HMENU, cur: &Path) {
 }
 
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe fn pick_folder(h: HWND, initial: &Path) -> Option<PathBuf> {
+unsafe fn native_folder(h: HWND, initial: &Path) -> Option<PathBuf> {
     let dialog = CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
     if let Ok(opts) = dialog.GetOptions() {
         let _ = dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
@@ -225,7 +225,7 @@ pub(crate) fn pick(h: HWND, id: usize, cur: &Path) {
             } else {
                 PathBuf::from(DEFAULT_DIR)
             };
-            if let Some(chosen) = unsafe { pick_folder(h, &initial) } {
+            if let Some(chosen) = winrust_picker::choose_folder(h, (!this_pc(&initial)).then_some(&*initial), || unsafe { native_folder(h, &initial) }) {
                 let norm = normalize_launch_path(&chosen.to_string_lossy());
                 save(h, Some(&norm.to_string_lossy()));
             }

@@ -2,7 +2,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use std::{env,fs,ptr::{null,null_mut},thread,time::{Instant,Duration}};
 use windows_sys::{core::w, Win32::{Foundation::*,System::{ProcessStatus::*,StationsAndDesktops::*,Threading::*},UI::WindowsAndMessaging::*}};
-use winrust_picker::{Choice,open,save};
+use winrust_picker::{Choice,folder,open,save};
 
 #[link(name="user32")]
 unsafe extern "system" { fn GetGuiResources(h: HANDLE, kind:u32)->u32; }
@@ -205,6 +205,68 @@ fn save_pictures() {
     });
     assert_eq!(save(null_mut(),Some(&root),"Text (*.txt)|*.txt|","Notes.txt"),Choice::File(root.join("Plan.txt")));
     test.join().unwrap();
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[ignore="opens the window; run it on a desktop of its own"]
+fn folder_pictures() {
+    let out=std::path::PathBuf::from(env::var_os("PICKER_PICTURES").expect("PICKER_PICTURES"));
+    let root=env::temp_dir().join(format!("winrust-picker-{}-folder",std::process::id()));
+    fs::create_dir(&root).unwrap();
+    for d in ["Holiday","Music","Work"] { fs::create_dir(root.join(d)).unwrap(); }
+    for (f,n) in [("Beach.jpg",2_300_000),("Sunset.jpg",812_000)] { fs::write(root.join(f),vec![b' ';n]).unwrap(); }
+    // what is done in the window once its five rows are there, and what it answers
+    let walk=|act: fn(HWND,&std::path::Path,&dyn Fn(isize))| {
+        let out=out.clone();
+        let test=thread::spawn(move || unsafe {
+            let h=until("window",|| { let h=FindWindowW(w!("WinRust.OpenPicker"),null());(!h.is_null() && IsWindowVisible(h)!=0).then_some(h) });
+            let list=GetDlgItem(h,1003);
+            let rows=|n:isize| until("rows",|| (SendMessageW(list,LB_GETCOUNT,0,0)==n && windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(list)!=0).then_some(()));
+            rows(5);
+            act(h,&out,&rows);
+        });
+        let answer=folder(null_mut(),Some(&root));
+        test.join().unwrap();
+        answer
+    };
+    unsafe fn select(h:HWND,row:usize) { unsafe {
+        SendDlgItemMessageW(h,1003,LB_SETCURSEL,row,0);
+        SendMessageW(h,WM_COMMAND,1003|((LBN_SELCHANGE as usize)<<16),0);
+    } }
+    // nothing chosen: the folder that is open
+    assert_eq!(walk(|h,_,_| unsafe { PostMessageW(h,WM_COMMAND,IDOK as _,0); }),Choice::File(root.clone()));
+    // a file cannot be chosen, the row of a folder can
+    assert_eq!(walk(|h,out,_| unsafe {
+        thread::sleep(Duration::from_millis(500));
+        SendMessageW(h,WM_NCACTIVATE,1,0);
+        select(h,4);
+        until("no file",|| (SendDlgItemMessageW(h,1003,LB_GETCURSEL,0,0)==-1).then_some(()));
+        select(h,0);
+        thread::sleep(Duration::from_millis(100));
+        picture(h,&out.join("choose.raw"));
+        let (mut r,mut l)=(RECT::default(),RECT::default());
+        GetWindowRect(h,&mut r);
+        MoveWindow(h,20,20,300,300,1);
+        thread::sleep(Duration::from_millis(200));
+        picture(h,&out.join("choose-small.raw"));
+        // no drive's button reaches the line under the list
+        GetWindowRect(GetDlgItem(h,1006),&mut l);
+        for id in 1030..1056 { let b=GetDlgItem(h,id); if !b.is_null() && IsWindowVisible(b)!=0 { GetWindowRect(b,&mut r);assert!(r.bottom<=l.top); } }
+        PostMessageW(h,WM_COMMAND,IDOK as _,0);
+    }),Choice::File(root.join("Holiday")));
+    // into a folder with a double click, and to a drive
+    assert_eq!(walk(|h,_,rows| unsafe {
+        select(h,2);
+        SendMessageW(h,WM_COMMAND,1003|((LBN_DBLCLK as usize)<<16),0);
+        rows(0);
+        PostMessageW(h,WM_COMMAND,IDOK as _,0);
+    }),Choice::File(root.join("Work")));
+    assert_eq!(walk(|h,_,_| unsafe {
+        PostMessageW(h,WM_COMMAND,1032,0);
+        until("the drive",|| { let mut b=[0u16;64];let n=SendDlgItemMessageW(h,1001,WM_GETTEXT,64,b.as_mut_ptr() as _);(String::from_utf16_lossy(&b[..n as usize])==r"C:\").then_some(()) });
+        PostMessageW(h,WM_COMMAND,IDOK as _,0);
+    }),Choice::File(r"C:\".into()));
     fs::remove_dir_all(root).unwrap();
 }
 

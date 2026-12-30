@@ -37,7 +37,7 @@ pub(crate) unsafe extern "system" fn wnd(h: HWND, msg: u32, wp: usize, lp: isize
             let mut ps = PAINTSTRUCT::default();
             let dc = BeginPaint(h,&mut ps);
             FillRect(dc,&ps.rcPaint,v.surface);
-            for id in FIELDS { paint_round(dc,field(h,v,id),pal().hover,1.0,v.px(6)); }
+            for id in FIELDS.into_iter().filter(|&id| !v.folders || id!=NAME) { paint_round(dc,field(h,v,id),pal().hover,1.0,v.px(6)); }
             winrust_common::style::paint_top(h,dc);
             EndPaint(h,&ps);
             return 0;
@@ -93,9 +93,17 @@ pub(crate) unsafe fn layout(h: HWND,v: &View) {
     place(UP,50,y,34,32);
     place(LOCATION,94,y,end-306,32);
     place(QUERY,end-202,y,190,32);
-    for i in 0..5 { place(PLACE+i,12,58+i*39,142,34); }
-    place(LIST,164,56,width-176,height-153);
-    place(STATUS,14,height-91,width-28,19);
+    let low=if v.folders { 34 } else { 0 }; // no line for a name
+    place(LIST,198,56,width-210,height-153+low);
+    place(STATUS,14,height-91+low,width-28,19);
+    let (mut y,mut last)=(56,PLACE);
+    for s in &v.side {
+        if s.id/10!=last/10 && s.id-last>5 { y+=10; } // another kind
+        last=s.id;
+        place(s.id,12,y,176,30);
+        ShowWindow(GetDlgItem(h,s.id),if y+30<=height-97+low { SW_SHOWNA } else { SW_HIDE }); // the address still leads there
+        y+=31;
+    }
     place(NAME,14,height-67,width-245,28);
     place(TYPES,width-220,height-67,208,240);
     place(NATIVE,12,height-35,168,29);
@@ -119,8 +127,17 @@ unsafe fn fit(h: HWND,v: &View) {
     layout(h,v);
 }
 
-pub(crate) fn ok_label(saving: bool) -> &'static str {
-    if saving { return save::save_label(); }
+pub(crate) fn title(mode: Mode) -> &'static str {
+    if mode!=Mode::Folder { return ok_label(mode); }
+    t!("Выбор папки", "Choose a folder", ar: "اختيار مجلد", ja: "フォルダーを選択", pt: "Escolher uma pasta", zh: "选择文件夹", cs: "Vybrat složku", es: "Elegir una carpeta", de: "Ordner auswählen", fr: "Choisir un dossier", tr: "Klasör seç", tw: "選擇資料夾", ko: "폴더 선택", uk: "Вибір теки", pl: "Wybierz folder")
+}
+
+fn ok_label(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Save(_)=>return save::save_label(),
+        Mode::Folder=>return t!("Выбрать", "Choose", ar: "اختيار", ja: "選択", pt: "Escolher", zh: "选择", cs: "Vybrat", es: "Elegir", de: "Auswählen", fr: "Choisir", tr: "Seç", tw: "選擇", ko: "선택", uk: "Вибрати", pl: "Wybierz"),
+        Mode::Open=>{}
+    }
     t!("Открыть","Open", ar: "فتح",ja:"開く",pt:"Abrir",zh:"打开", es: "Abrir",tw:"開啟", uk: "Відкрити", de: "Öffnen", pl: "Otwórz")
 }
 
@@ -128,7 +145,7 @@ pub(crate) fn cancel() -> &'static str {
     t!("Отмена","Cancel", ar: "إلغاء الأمر",ja:"キャンセル",pt:"Cancelar",zh:"取消", es: "Cancelar",tw:"取消", uk: "Скасувати", de: "Abbrechen", pl: "Anuluj", cs: "Zrušit", fr: "Annuler", tr: "İptal", ko: "취소")
 }
 
-pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)], saving:bool) -> bool {
+pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)], mode:Mode) -> bool {
     let mut ok = true;
     let mut add = |id,class:&str,label:&str,flags:u32| {
         let c=CreateWindowExW(0,w(class).as_ptr(),w(label).as_ptr(),WS_CHILD|WS_VISIBLE|flags,0,0,1,1,h,id as usize as _,GetModuleHandleW(null()),null());
@@ -145,23 +162,19 @@ pub(crate) unsafe fn controls(h: HWND,v:&View, filters:&[(&str,&str)], saving:bo
     add(LOCATION,"EDIT","",edit);
     let query = add(QUERY,"EDIT","",edit);
     SendMessageW(query,EM_SETCUEBANNER,1,w(search).as_ptr() as _);
-    for (i,label) in [
-        t!("Главная","Home", ar: "الرئيسية",ja:"ホーム",pt:"Início",zh:"主页", es: "Inicio",tw:"首頁", uk: "Головна", de: "Start", pl: "Strona główna"),
-        t!("Рабочий стол","Desktop", ar: "سطح المكتب",ja:"デスクトップ",pt:"Área de trabalho",zh:"桌面", es: "Escritorio",tw:"桌面", uk: "Робочий стіл", de: "Desktop", pl: "Pulpit"),
-        t!("Загрузки","Downloads", ar: "التنزيلات",ja:"ダウンロード",pt:"Downloads",zh:"下载", es: "Descargas",tw:"下載", uk: "Завантаження", de: "Downloads", pl: "Pobrane"),
-        t!("Документы","Documents", ar: "المستندات",ja:"ドキュメント",pt:"Documentos",zh:"文档", es: "Documentos",tw:"文件", uk: "Документи", de: "Dokumente", pl: "Dokumenty"),
-        t!("Изображения","Pictures", ar: "الصور",ja:"画像",pt:"Imagens",zh:"图片", es: "Imágenes",tw:"圖片", uk: "Зображення", de: "Bilder", pl: "Obrazy"),
-    ].into_iter().enumerate() { add(PLACE+i as i32,"BUTTON",label,button); }
+    for s in &v.side { add(s.id,"BUTTON",&s.label,button); }
     add(LIST,"LISTBOX","",WS_TABSTOP|WS_VSCROLL|WS_CLIPSIBLINGS|border|(LBS_NODATA|LBS_OWNERDRAWFIXED|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY) as u32);
     add(STATUS,"STATIC","",0);
-    let name=add(NAME,"EDIT","",edit);
-    SendMessageW(name,EM_SETCUEBANNER,1,w(filename).as_ptr() as _);
-    let types=add(TYPES,"COMBOBOX","",WS_VSCROLL|WS_TABSTOP|CBS_DROPDOWNLIST as u32);
-    for &(label,_) in filters { SendMessageW(types,CB_ADDSTRING,0,w(label).as_ptr() as _); }
-    SendMessageW(types,CB_SETCURSEL,0,0);
-    add(IDOK,"BUTTON",ok_label(saving),button);
+    if !v.folders {
+        let name=add(NAME,"EDIT","",edit);
+        SendMessageW(name,EM_SETCUEBANNER,1,w(filename).as_ptr() as _);
+        let types=add(TYPES,"COMBOBOX","",WS_VSCROLL|WS_TABSTOP|CBS_DROPDOWNLIST as u32);
+        for &(label,_) in filters { SendMessageW(types,CB_ADDSTRING,0,w(label).as_ptr() as _); }
+        SendMessageW(types,CB_SETCURSEL,0,0);
+    }
+    add(IDOK,"BUTTON",ok_label(mode),button);
     add(IDCANCEL,"BUTTON",cancel(),button);
-    if saving { add(FOLDER,"BUTTON",save::new_folder(),button); }
+    if mode!=Mode::Open { add(FOLDER,"BUTTON",save::new_folder(),button); }
     add(NATIVE,"BUTTON",t!("Диалог Windows","Windows dialog", ar: "مربع حوار Windows",ja:"Windows ダイアログ",pt:"Diálogo do Windows",zh:"Windows 对话框", es: "Diálogo de Windows",tw:"Windows 對話方塊", uk: "Діалог Windows", de: "Windows-Dialog", pl: "Okno systemu Windows"),button);
     if !style().light() {
         SetWindowTheme(GetDlgItem(h,LIST),windows_sys::core::w!("DarkMode_Explorer"),null());
@@ -258,9 +271,9 @@ mod tests {
             let (instance,class)=(GetModuleHandleW(null()),w("PickerScaleTest"));
             RegisterClassW(&WNDCLASSW { lpfnWndProc:Some(wnd),hInstance:instance,lpszClassName:class.as_ptr(),..Default::default() });
             let h=CreateWindowExW(0,class.as_ptr(),null(),WS_POPUP,0,0,860,570,null_mut(),null_mut(),instance,null());
-            let view=View { dpi:Cell::new(96),fonts:Cell::new(fonts(96)),surface:CreateSolidBrush(0),rows:RefCell::default(),visible:RefCell::default(),naming:RefCell::default() };
+            let view=View { folders:false,dpi:Cell::new(96),fonts:Cell::new(fonts(96)),surface:CreateSolidBrush(0),rows:RefCell::default(),visible:RefCell::default(),naming:RefCell::default(),side:side::all(),here:Cell::new(0) };
             SetWindowLongPtrW(h,GWLP_USERDATA,&view as *const _ as _);
-            assert!(controls(h,&view,&[("All","*.*")],false));
+            assert!(controls(h,&view,&[("All","*.*")],Mode::Open));
             // the list's left edge in the window, the height of its rows, and whether every control has the font in use
             let state=|| {
                 let (mut own,mut list)=(RECT::default(),RECT::default());
@@ -269,10 +282,10 @@ mod tests {
                 let font=[BACK,LOCATION,QUERY,LIST,NAME,TYPES,IDOK].iter().all(|&id| SendDlgItemMessageW(h,id,WM_GETFONT,0,0)==view.fonts.get()[0] as isize);
                 (list.left-own.left,SendDlgItemMessageW(h,LIST,LB_GETITEMHEIGHT,0,0),font)
             };
-            assert_eq!(state(),(164,30,true));
+            assert_eq!(state(),(198,30,true));
             let to=RECT { left:5,top:6,right:5+1290,bottom:6+855 };
             SendMessageW(h,WM_DPICHANGED,144|144<<16,&to as *const _ as _);
-            assert_eq!(state(),(246,45,true));
+            assert_eq!(state(),(297,45,true));
             SetWindowLongPtrW(h,GWLP_USERDATA,0);
             DestroyWindow(h);
         }

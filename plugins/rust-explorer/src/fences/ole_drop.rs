@@ -246,9 +246,14 @@ pub(super) fn register_choice_drop(hwnd: HWND) {
     unsafe { let _ = RegisterDragDrop(windows::Win32::Foundation::HWND(hwnd as *mut _), &t); }
 }
 
+/// winrapple's own window for a folder; Windows' one where that cannot be shown or is asked for.
+pub(crate) fn pick_folder(owner: HWND) -> Option<String> {
+    winrust_picker::choose_folder(owner, None, || native_folder(owner).map(Into::into)).map(|p| p.to_string_lossy().into_owned())
+}
+
 /// Modern Windows folder picker (IFileOpenDialog with FOS_PICKFOLDERS). Unlike SHBrowseForFolder it supports the
 /// OneDrive / cloud sync-root namespace and returns the real filesystem path via SIGDN_FILESYSPATH. None = cancelled.
-pub(crate) fn pick_folder(owner: HWND) -> Option<String> {
+fn native_folder(owner: HWND) -> Option<String> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
     use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
     unsafe {

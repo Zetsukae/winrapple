@@ -138,6 +138,11 @@ unsafe fn edit_shot_file() {
 }
 
 unsafe fn pick_folder(owner: HWND) -> Option<String> {
+    let start = shot::folder(&shot::cfg());
+    winrust_picker::choose_folder(owner, Some(start.as_ref()), || native_folder(owner).map(Into::into)).map(|p| p.to_string_lossy().into_owned())
+}
+
+unsafe fn native_folder(owner: HWND) -> Option<String> {
     use windows::Win32::{System::Com::*, UI::Shell::*};
     let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;

@@ -123,8 +123,13 @@ pub fn pick_color(owner: HWND, start: u32) -> Option<u32> {
     (unsafe { ChooseColorW(&mut cc) } != 0).then_some(cc.rgbResult)
 }
 
-/// Windows' folder dialog. None when cancelled or what was picked is not a folder on disk.
+/// winrapple's own window for a folder; Windows' one where that cannot be shown or is asked for.
 pub fn pick_folder(owner: HWND) -> Option<String> {
+    winrust_picker::choose_folder(owner, None, || native_folder(owner).map(Into::into)).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Windows' folder dialog. None when cancelled or what was picked is not a folder on disk.
+fn native_folder(owner: HWND) -> Option<String> {
     use windows_sys::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
     let mut info: BROWSEINFOW = unsafe { std::mem::zeroed() };
     info.hwndOwner = owner;

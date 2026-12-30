@@ -39,21 +39,27 @@ pub fn set_scenery(v: Scenery) {
 }
 
 pub fn pick_image() {
-    let file = unsafe {
-        (|| -> Result<String> {
-            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-            d.SetTitle(&HSTRING::from(t("Choose a picture", "Escolha uma imagem")))?;
-            let name = HSTRING::from(t("Pictures", "Imagens"));
-            d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: w!("*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif;*.tif;*.tiff") }])?;
-            d.Show(hwnd())?;
-            let p = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
-            let s = p.to_string().unwrap_or_default();
-            CoTaskMemFree(Some(p.0 as _));
-            Ok(s)
-        })()
-    };
-    if let Ok(f) = file && !f.is_empty() { settings::set_many(&[("fundo_imagem", Some(&f)), ("fundo_tipo", Some("imagem"))]) }
+    let spec = format!("{}|{TYPES}|", t("Pictures", "Imagens"));
+    let owner = hwnd().map_or(std::ptr::null_mut(), |h| h.0);
+    let file = winrust_picker::choose(owner as _, &spec, || native_file().ok().map(Into::into)).map(|p| p.to_string_lossy().into_owned());
+    if let Some(f) = file && !f.is_empty() { settings::set_many(&[("fundo_imagem", Some(&f)), ("fundo_tipo", Some("imagem"))]) }
     if let Some(h) = hwnd() { unsafe { let _ = InvalidateRect(Some(h), None, false); } }
+}
+
+const TYPES: &str = "*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif;*.tif;*.tiff";
+
+fn native_file() -> Result<String> {
+    unsafe {
+        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        d.SetTitle(&HSTRING::from(t("Choose a picture", "Escolha uma imagem")))?;
+        let (name, spec) = (HSTRING::from(t("Pictures", "Imagens")), HSTRING::from(TYPES));
+        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }])?;
+        d.Show(hwnd())?;
+        let p = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let s = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as _));
+        Ok(s)
+    }
 }
 
 fn dword(key: PCWSTR, name: PCWSTR) -> Option<u32> {

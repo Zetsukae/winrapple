@@ -51,6 +51,8 @@ pub enum Want {
     Look,
     /// The file, or the rows of the folder.
     Open,
+    /// The folder itself, if it is still there.
+    Choose,
     /// This file to be saved; the place itself goes first if it is a folder.
     Save(PathBuf),
     /// A new folder with this name, or the next free one.
@@ -95,6 +97,8 @@ fn answer(path: PathBuf, want: Want, stale: impl Fn() -> bool) -> io::Result<Res
     let rows = |path: PathBuf| scan(&path, &stale).map(|rows| Result::Folder(path, rows));
     match want {
         Want::Open if path.is_file() => Ok(Result::File(path)),
+        Want::Choose if path.is_dir() => Ok(Result::File(path)),
+        Want::Choose => Err(io::ErrorKind::NotFound.into()),
         Want::Save(file) if !path.is_dir() => {
             if !file.parent().is_some_and(Path::is_dir) { return Err(io::ErrorKind::NotFound.into()); }
             match fs::metadata(&file) {

@@ -1,8 +1,9 @@
-//! WinRust's file-only Open dialog. The caller keeps its original picker as a fallback.
+//! WinRust's own window to open or save a file or to choose a folder. The caller keeps its original picker as a fallback.
 #![allow(unsafe_op_in_unsafe_fn)]
 mod listing;
 mod paint;
 mod save;
+mod side;
 
 use std::{cell::{Cell, RefCell}, path::{Path, PathBuf}, ptr::{null, null_mut}};
 use windows_sys::Win32::{
@@ -26,6 +27,8 @@ pub(crate) const BACK: i32 = 1008;
 pub(crate) const PLACE: i32 = 1010;
 pub(crate) const FOLDER: i32 = 1015;
 pub(crate) const RENAME: i32 = 1016;
+pub(crate) const DRIVE: i32 = 1030; // A: to Z:
+pub(crate) const PIN: i32 = 1060;
 pub(crate) const CLASS: &str = "WinRust.OpenPicker";
 
 pub(crate) fn w(text: &str) -> Vec<u16> { text.encode_utf16().chain(Some(0)).collect() }
@@ -37,13 +40,25 @@ pub enum Choice {
     Windows,
 }
 
+/// What the window is for.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Mode<'a> {
+    Open,
+    /// The name being offered.
+    Save(&'a str),
+    Folder,
+}
+
 pub(crate) struct View {
+    pub(crate) folders: bool, // files are only shown
     pub(crate) dpi: Cell<i32>,
     pub(crate) fonts: Cell<[HFONT; 2]>, // text, glyphs
     pub(crate) surface: HBRUSH,
     pub(crate) rows: RefCell<Vec<listing::Row>>,
     pub(crate) visible: RefCell<Vec<usize>>,
     pub(crate) naming: RefCell<String>, // the folder whose name is being typed
+    pub(crate) side: Vec<side::Side>,
+    pub(crate) here: Cell<i32>, // the button at the left whose folder is open
 }
 
 impl View {
@@ -65,7 +80,8 @@ pub use window::named_folder;
 use window::*;
 use listing::Want;
 
-unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWND, name:Option<&str>) -> Choice {
+unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWND, mode:Mode) -> Choice {
+    let name=if let Mode::Save(name)=mode { Some(name) } else { None };
     let Ok(reader)=listing::Reader::new(h as isize) else { return Choice::Windows };
     let control=|id| GetDlgItem(h,id);
     let set=|id,s:&str| { SetDlgItemTextW(h,id,w(s).as_ptr()); };
@@ -93,7 +109,7 @@ unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWN
     }
     ShowWindow(h,SW_SHOWNORMAL);
     SetForegroundWindow(h);
-    SetFocus(control(NAME));
+    SetFocus(control(if v.folders { LIST } else { NAME }));
     if let Some(name)=name {
         set(NAME,name);
         // the name without its type: typing replaces only that
@@ -129,6 +145,8 @@ unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWN
                     else if !current.as_os_str().is_empty() && current!=p { history.push(current); }
                     current=p;
                     set(LOCATION,&current.to_string_lossy());
+                    let here=v.side.iter().find(|s| side::same(&s.path,&current)).map_or(0,|s| s.id);
+                    for id in [v.here.replace(here),here] { if id!=0 { InvalidateRect(control(id),null(),0); } }
                     // a folder typed as the name was a place to go to: the file has its name back
                     if name.is_none() || typed_place { set(NAME,name.unwrap_or("")); }
                     if GetWindowTextLengthW(control(QUERY))>0 { set(QUERY,""); }
@@ -164,7 +182,7 @@ unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWN
                 VK_RETURN if m.lParam & (1<<30)!=0=>continue,
                 VK_RETURN if m.hwnd==control(LOCATION)=>Some((LOCATION,0)),
                 VK_RETURN if on_list=>Some((LIST,LBN_DBLCLK)),
-                VK_RETURN if matches!(GetDlgCtrlID(m.hwnd),BACK|UP|NATIVE|IDCANCEL|1010..=1015)=>Some((GetDlgCtrlID(m.hwnd),0)),
+                VK_RETURN if matches!(GetDlgCtrlID(m.hwnd),BACK|UP|NATIVE|IDCANCEL|1010..=1015|1030..=1079)=>Some((GetDlgCtrlID(m.hwnd),0)),
                 VK_RETURN=>Some((IDOK,0)),
                 _=>match picker_shortcut(&winrust_common::shortcuts::snapshot(), vk, mods, on_list) {
                     Some(PickerKey::Up)=>Some((UP,0)),
@@ -193,6 +211,10 @@ unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWN
                 LIST if event==LBN_SELCHANGE || event==LBN_DBLCLK=>{
                     let idx=SendMessageW(control(LIST),LB_GETCURSEL,0,0) as usize;
                     let Some(&i)=v.visible.borrow().get(idx) else { continue };
+                    if v.folders && !v.rows.borrow()[i].dir {
+                        SendMessageW(control(LIST),LB_SETCURSEL,usize::MAX,0);
+                        continue;
+                    }
                     let p=current.join(&v.rows.borrow()[i].name);
                     if event==LBN_SELCHANGE {
                         // a folder is only a place to save in: the file keeps its name
@@ -203,7 +225,13 @@ unsafe fn run(h: HWND,v: &View,folder: PathBuf, filters:&[(&str,&str)], host:HWN
                 }
                 BACK=>history.last().cloned().map(|p|(p,Want::Look)),
                 UP=>current.parent().map(|p|(p.to_owned(),Want::Look)),
-                1010..=1014=>Some((place(id-PLACE),Want::Look)),
+                1010..=1014|1030..=1079=>v.side.iter().find(|s| s.id==id).map(|s| (s.path.clone(),Want::Look)),
+                // the chosen row, or the folder that is open
+                IDOK if v.folders && event==0 && !current.as_os_str().is_empty()=>{
+                    let at=SendMessageW(control(LIST),LB_GETCURSEL,0,0) as usize;
+                    let row=v.visible.borrow().get(at).map(|&i| v.rows.borrow()[i].name.clone());
+                    Some((row.map_or_else(|| current.clone(),|name| current.join(name)),Want::Choose))
+                }
                 LOCATION|IDOK if event==0=>{
                     let value=text(control(if id==IDOK { NAME }else{ LOCATION }));
                     let target=value.trim().trim_matches('"');
@@ -277,15 +305,20 @@ unsafe fn fonts(dpi: i32) -> [HFONT; 2] {
 /// A local dialog disables its owner for the modal loop. For a foreign dialog the
 /// host stays enabled but hidden while the companion owns the interaction.
 pub fn open(owner: HWND, folder: Option<&Path>, spec: &str, external: bool) -> Choice {
-    show(owner,folder,spec,external,None)
+    show(owner,folder,spec,external,Mode::Open)
 }
 
 /// Asks where to save a file, `name` being the one offered. `Choice::File` may exist: the user agreed to replace it.
 pub fn save(owner: HWND, folder: Option<&Path>, spec: &str, name: &str) -> Choice {
-    show(owner,folder,spec,false,Some(name))
+    show(owner,folder,spec,false,Mode::Save(name))
 }
 
-fn show(owner: HWND, folder: Option<&Path>, spec: &str, external: bool, name: Option<&str>) -> Choice {
+/// Asks for a folder. `Choice::File` holds it.
+pub fn folder(owner: HWND, start: Option<&Path>) -> Choice {
+    show(owner,start,"*|*.*|",false,Mode::Folder)
+}
+
+fn show(owner: HWND, folder: Option<&Path>, spec: &str, external: bool, mode: Mode) -> Choice {
     let filters=listing::filters(spec);
     if filters.is_empty() { return Choice::Windows; }
     unsafe {
@@ -299,23 +332,23 @@ fn show(owner: HWND, folder: Option<&Path>, spec: &str, external: bool, name: Op
         let r=area.rcWork;
         let dpi=owner_dpi(owner);
         let width=(860*dpi/96).min(r.right-r.left);
-        let height=(570*dpi/96).min(r.bottom-r.top);
-        let title=format!("{}  ·  winrapple Explorer",ok_label(name.is_some()));
+        let height=(620*dpi/96).min(r.bottom-r.top);
+        let title=format!("{}  ·  winrapple Explorer",window::title(mode));
         // Cross-process ownership attaches the input queues. Keep the host free
         // to process its hide request and its own validation messages.
         let (parent,host)=if external { (null_mut(),owner) } else { (owner,null_mut()) };
         let h=CreateWindowExW(WS_EX_DLGMODALFRAME|WS_EX_CONTROLPARENT,class.as_ptr(),w(&title).as_ptr(),
             WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_CLIPCHILDREN,(r.left+r.right-width)/2,(r.top+r.bottom-height)/2,width,height,parent,null_mut(),instance,null());
         if h.is_null() { return Choice::Windows; }
-        let view=View { dpi:Cell::new(dpi),fonts:Cell::new(fonts(dpi)),surface:CreateSolidBrush(pal().bg),rows:RefCell::default(),visible:RefCell::default(),naming:RefCell::default() };
+        let view=View { folders:mode==Mode::Folder,dpi:Cell::new(dpi),fonts:Cell::new(fonts(dpi)),surface:CreateSolidBrush(pal().bg),rows:RefCell::default(),visible:RefCell::default(),naming:RefCell::default(),side:side::all(),here:Cell::new(0) };
         let dark=(!style().light()) as i32;
         DwmSetWindowAttribute(h,20,&dark as *const _ as _,4);
         winrust_common::style::one_bar_window(h,pal().bg,pal().text,free);
         SetWindowLongPtrW(h,GWLP_USERDATA,&view as *const _ as _);
         let disable=!external && !owner.is_null() && IsWindowEnabled(owner)!=0;
         if disable { EnableWindow(owner,0); }
-        let result=if controls(h,&view,&filters,name.is_some()) {
-            run(h,&view,folder.map_or_else(home,Path::to_path_buf),&filters,host,name)
+        let result=if controls(h,&view,&filters,mode) {
+            run(h,&view,folder.map_or_else(home,Path::to_path_buf),&filters,host,mode)
         } else { Choice::Windows };
         if disable { EnableWindow(owner,1); }
         if IsWindow(h)!=0 { DestroyWindow(h); }
@@ -336,6 +369,18 @@ pub fn choose_save(owner: HWND, initial: &Path, spec: &str, fallback: impl FnOnc
     };
     LAST.set(file.parent().map(Path::to_owned));
     Some(file)
+}
+
+/// Asks for a folder, beginning in `start`, else where the last one was. `fallback` is Windows' own window.
+pub fn choose_folder(owner: HWND, start: Option<&Path>, fallback: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    let start=start.map(Path::to_owned).or_else(|| LAST.with_borrow(Clone::clone)).filter(|p| p.is_dir());
+    let found=match folder(owner,start.as_deref()) {
+        Choice::Cancel=>return None,
+        Choice::File(path)=>path,
+        Choice::Windows=>fallback()?,
+    };
+    LAST.set(Some(found.parent().unwrap_or(&found).to_owned()));
+    Some(found)
 }
 
 #[cfg(test)]

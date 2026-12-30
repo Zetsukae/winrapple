@@ -15,12 +15,14 @@ pub(super) unsafe fn draw(v:&View,item:&DRAWITEMSTRUCT) {
     let (p,[font,glyphs])=(pal(),v.fonts.get());
     let bg=if id==IDOK { p.accent } else if selected { p.active } else if id==LIST { p.bg } else { p.hover };
     let round=winrust_common::style::one_bar();
-    let place=(PLACE..PLACE+5).contains(&id);
+    let side=v.side.iter().find(|s| s.id==id);
+    let place=side.is_some();
+    let here=place && v.here.get()==id;
     let old=SetDCBrushColor(dc,if round { p.bg } else { bg });
     FillRect(dc,&r,GetStockObject(DC_BRUSH) as _);
     SetDCBrushColor(dc,old);
     // the places and the rows are plain until they are chosen
-    if round && (selected || !(place || id==LIST)) {
+    if round && (selected || here || !(place || id==LIST)) {
         winrust_common::style::paint_round(dc,r,if id==LIST { p.accent } else { bg },1.0,v.px(6));
     }
     let row_ink=|ink| if round && selected { 0xffffff } else { ink };
@@ -39,13 +41,12 @@ pub(super) unsafe fn draw(v:&View,item:&DRAWITEMSTRUCT) {
             label(dc,r,font,&size,row_ink(p.dim),DT_RIGHT);
             r.right-=v.px(115);
         }
-        label(dc,r,font,&row.name,row_ink(p.text),DT_LEFT);
+        label(dc,r,font,&row.name,row_ink(if v.folders && !row.dir { p.dim } else { p.text }),DT_LEFT);
     } else {
         let mut align=DT_CENTER;
-        if place {
+        if let Some(s)=side {
             r.left+=v.px(10);
-            let icon=["\u{e80f}","\u{e7f4}","\u{e896}","\u{e8a5}","\u{eb9f}"][(id-PLACE) as usize];
-            label(dc,r,glyphs,icon,p.accent,DT_LEFT);
+            label(dc,r,glyphs,s.icon,p.accent,DT_LEFT);
             r.left+=v.px(27);
             align=DT_LEFT;
         }
