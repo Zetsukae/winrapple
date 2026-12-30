@@ -1,6 +1,6 @@
 //! The pictures on the cards, in units of 1/96 inch from the card's corner.
 #![allow(unsafe_op_in_unsafe_fn)]
-use super::{canvas::Canvas, data::{Now, Load}, geom, music::{self, Song}};
+use super::{batteries::{self, Level}, canvas::Canvas, data::{Now, Load}, geom, music::{self, Song}};
 use std::ptr::null;
 use windows_sys::Win32::{Foundation::SYSTEMTIME, Globalization::{GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, LOCALE_SMONTHDAY, TIME_NOSECONDS}, Graphics::Gdi::{DT_CENTER, DT_LEFT}};
 use winrust_common::{Lang, desk_widgets::{Kind, Size}, t};
@@ -12,7 +12,7 @@ pub(super) const GAP: i32 = 13;
 const RADIUS: f32 = 24.0;
 const RED: u32 = 0xFFFF_3B30;
 
-const LONG: i32 = 2 * SIDE + GAP;
+pub(super) const LONG: i32 = 2 * SIDE + GAP;
 /// How many times a large card is as long as a small one.
 const BIG: f32 = LONG as f32 / SIDE as f32;
 
@@ -43,7 +43,7 @@ fn inks(light: bool) -> [u32; 2] {
     if light { [0xFF1C_1C1E, 0xFF8A_8A8E] } else { [0xFFFF_FFFF, 0xFF98_989F] }
 }
 
-pub(super) unsafe fn paint(c: &Canvas, kind: Kind, size: Size, light: bool, now: &Now, load: &Load, song: &Song) {
+pub(super) unsafe fn paint(c: &Canvas, kind: Kind, size: Size, light: bool, now: &Now, load: &Load, song: &Song, levels: &[Level]) {
     let (w, h) = self::size(size);
     let (w, h) = (w as f32, h as f32);
     // the clock stands in a black case in both looks, as on a Mac
@@ -55,6 +55,7 @@ pub(super) unsafe fn paint(c: &Canvas, kind: Kind, size: Size, light: bool, now:
         Kind::Month => month(c, size, light, now),
         Kind::System => system(c, size, light, load),
         Kind::Music => music::paint(c, size, light, inks(light), song),
+        Kind::Batteries => batteries::paint(c, size, light, inks(light), levels),
     }
 }
 

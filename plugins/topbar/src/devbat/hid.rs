@@ -58,7 +58,7 @@ impl Drop for Hid {
 }
 
 /// The devices that keep their level to themselves: a DualSense, a Logitech mouse or keyboard on a receiver (HID++), a
-/// SteelSeries Arctis Nova 7 headset on its dongle.
+/// SteelSeries Arctis Nova 7 headset on its dongle, an AJAZZ mouse on its 8K receiver, an 8BitDo Ultimate 2 on its own.
 pub(super) unsafe fn hid_devices(skip_dualsense: bool) -> Vec<Dev> {
     let paths = unsafe { hid_paths() };
     let mut out = Vec::new();
@@ -80,6 +80,19 @@ pub(super) unsafe fn hid_devices(skip_dualsense: bool) -> Vec<Dev> {
         if s.contains("vid_1038&pid_227e&mi_03") {
             if let Some(pct) = unsafe { Hid::open(path).and_then(|h| read_arctis(&h)) } {
                 out.push(Dev { name: "Arctis Nova 7".into(), pct, glyph: "\u{E7F6}" });
+            }
+        }
+        // shortcut: other mice share this receiver and it does not say which; only AJAZZ's own name for it is known
+        if s.contains("vid_3151&pid_402d&mi_02") {
+            if let Some(pct) = unsafe { Hid::open(path).and_then(|h| read_ajazz(&h)) } {
+                out.push(Dev { name: "AJAZZ 2.4G".into(), pct, glyph: "\u{E962}" });
+            }
+        }
+        // the receiver while the controller is on (6013 without it): 6012, or 310b as an Xbox controller
+        let xbox = s.contains("vid_2dc8&pid_310b&mi_02");
+        if xbox || s.contains("vid_2dc8&pid_6012") {
+            if let Some(pct) = unsafe { Hid::open(path).and_then(|h| read_8bitdo(&h, xbox)) } {
+                out.push(Dev { name: "8BitDo Ultimate 2".into(), pct, glyph: "\u{E7FC}" });
             }
         }
     }
@@ -179,6 +192,52 @@ pub(super) fn arctis_level(r: &[u8]) -> Option<u8> {
         [0, 0xb0, state, pct, ..] if *state != 0 && *pct <= 100 => Some(*pct),
         _ => None,
     }
+}
+
+/// Asks the receiver to look at the mouse (0xF7, a question only), then reads what it knows.
+unsafe fn read_ajazz(h: &Hid) -> Option<u8> {
+    let mut r = [0u8; 65];
+    r[1] = 0xf7;
+    if !unsafe { HidD_SetFeature(h.0, r.as_ptr().cast(), 65) } {
+        return None;
+    }
+    std::thread::sleep(Duration::from_millis(40));
+    r = [0; 65];
+    unsafe { HidD_GetFeature(h.0, r.as_mut_ptr().cast(), 65) }.then(|| ajazz_level(&r)).flatten()
+}
+
+/// `00 <can read> <keyboard %> <mouse %> <keyboard away> <mouse away>`; mouse 0 = not heard from yet. A sleeping mouse is
+/// away too, so its last level stays.
+pub(super) fn ajazz_level(r: &[u8]) -> Option<u8> {
+    match r {
+        [0, 0..=1, 0..=100, pct @ 1..=100, 0..=1, 0..=1, ..] => Some(*pct),
+        _ => None,
+    }
+}
+
+/// As an Xbox controller its reports tell no level, but the receiver answers 8BitDo's own question about the controller.
+unsafe fn read_8bitdo(h: &Hid, xbox: bool) -> Option<u8> {
+    let mut r = [0u8; 64];
+    if xbox {
+        r[..7].copy_from_slice(&[0x81, 4, 0x21, 1, 0, 0, 6]);
+        if !unsafe { h.write(&r) } {
+            return None;
+        }
+    }
+    (0..5).find_map(|_| {
+        let n = unsafe { h.read(&mut r) }?;
+        if xbox { answer_8bitdo(&r[..n]) } else { level_8bitdo(&r[..n]) }
+    })
+}
+
+/// `02 04 04 00 21 01 ...`, the level in byte 18 as in the reports; 0 = not known.
+pub(super) fn answer_8bitdo(r: &[u8]) -> Option<u8> {
+    (r.len() > 18 && r.starts_with(&[2, 4]) && r[4..6] == [0x21, 1]).then(|| r[18] & 0x7f).filter(|p| (1..=100).contains(p))
+}
+
+/// The level in an Ultimate 2 input report; firmware before 1.03 sends shorter ones without it. The high bit: charging.
+pub(super) fn level_8bitdo(r: &[u8]) -> Option<u8> {
+    (r.len() >= 34 && matches!(r[0], 1 | 3 | 4)).then(|| r[14] & 0x7f).filter(|p| *p <= 100)
 }
 
 /// The level in a DualSense input report: USB 0x01 (64 bytes) or Bluetooth 0x31; low nibble 0..10, high nibble 2 = full.

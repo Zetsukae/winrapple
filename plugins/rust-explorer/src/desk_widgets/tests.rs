@@ -13,7 +13,7 @@ fn a_card_is_solid_inside_and_clear_outside() {
         ui::init_scale();
         for (kind, size) in ALL.into_iter().flat_map(|k| SIZES.map(|s| (k, s))) {
             let c = canvas::Canvas::new(draw::size(size)).unwrap();
-            draw::paint(&c, kind, size, true, &data::now(), &data::load(), &Default::default());
+            draw::paint(&c, kind, size, true, &data::now(), &data::load(), &Default::default(), &batteries::invent(4));
             let (px, s) = (c.s.pixels(), &c.s);
             let alpha = |x: i32, y: i32| px[(y * s.w + x) as usize] >> 24;
             assert!(alpha(s.w / 2, s.h / 2) > 240, "{kind:?} {size:?}");
@@ -36,10 +36,11 @@ fn the_date_beside_the_clock_is_in_our_language() {
 #[ignore = "makes a picture for people, checks nothing"]
 fn widgets_picture() {
     let Some(out) = std::env::var_os("WIDGETS_SHOT") else { return };
+    let devices = std::env::var("WIDGETS_DEVICES").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
     unsafe {
         gdiplus();
         ui::set_dpi(std::env::var("WIDGETS_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(200) * 96 / 100);
-        let (w, h) = (sc(1900), sc(1600));
+        let (w, h) = (sc(2200), sc(1600));
         let song = music::invent(std::env::var_os("WIDGETS_COVER"));
         let mut px: Vec<u32> = (0..w * h).map(|i| {
             let (x, y) = (i % w, i / w);
@@ -53,7 +54,7 @@ fn widgets_picture() {
                 let c = canvas::Canvas::new(draw::size(size)).unwrap();
                 let top = row as i32 * 780 + [40, 217, 394][size as usize];
                 if kind == Kind::Clock { left = 40; }
-                draw::paint(&c, kind, size, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song);
+                draw::paint(&c, kind, size, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song, &batteries::invent(devices));
                 let (x0, y0) = (sc(left - canvas::MARGIN), sc(top - canvas::MARGIN));
                 for (i, p) in c.s.pixels().into_iter().enumerate() {
                     let at = ((y0 + i as i32 / c.s.w) * w + x0 + i as i32 % c.s.w) as usize;
@@ -152,6 +153,7 @@ fn widgets_come_move_and_go() {
         assert_eq!(card(at(Kind::Clock)), now);
         // a click asks the bar for the date panel, System starts Task Manager; the drags before did neither
         pump(30);
+        assert!(ASKED.with_borrow_mut(|a| { let n = a.len(); a.retain(|a| a.1 != store::ASK_BATTERIES); n - a.len() }) == 1, "a new battery card asks once");
         assert!(ASKED.take().is_empty() && STARTED.take().is_empty());
         let click = |k: Kind, to: i32| {
             let place = card(at(k));
@@ -165,6 +167,14 @@ fn widgets_come_move_and_go() {
             click(k, 1);
             assert_eq!(ASKED.take(), [(at(k) as usize, 0)]);
         }
+        click(Kind::Batteries, 1);
+        assert_eq!(ASKED.take(), [(at(Kind::Batteries) as usize, store::SHOW_DEVICES)]);
+        // the bar sends the levels to whichever card it finds, and the battery card shows them
+        let text = store::batteries_text([store::Battery { name: "Mouse".into(), percent: 55, glyph: 'm' }].into_iter());
+        let data = windows_sys::Win32::System::DataExchange::COPYDATASTRUCT { dwData: store::BATTERIES, cbData: text.len() as u32, lpData: text.as_ptr() as *mut _ };
+        assert_eq!(SendMessageW(FindWindowW(w(store::CLASS).as_ptr(), null()), WM_COPYDATA, 0, &raw const data as isize), 1);
+        pump(1200);
+        assert!(SHOWN.with_borrow(|s| s[Kind::Batteries as usize].as_ref().unwrap().6.iter().any(|l| l.of.name == "Mouse" && l.of.percent == 55)));
         click(Kind::System, 0);
         assert!(STARTED.take()[0].is_file() && ASKED.take().is_empty());
         click(Kind::System, 30); // a drag too short for the next cells is no click either

@@ -11,13 +11,14 @@ pub enum Kind {
     Month,
     System,
     Music,
+    Batteries,
 }
 
-pub const ALL: [Kind; 5] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System, Kind::Music];
+pub const ALL: [Kind; 6] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System, Kind::Music, Kind::Batteries];
 
 impl Kind {
     fn key(self) -> &'static str {
-        ["clock", "today", "month", "system", "music"][self as usize]
+        ["clock", "today", "month", "system", "music", "batteries"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -26,6 +27,7 @@ impl Kind {
             Kind::Month => crate::t!("Месяц", "Month", ar: "الشهر", ja: "月", pt: "Mês", zh: "月历", cs: "Měsíc", es: "Mes", de: "Monat", fr: "Mois", tr: "Ay", tw: "月曆", ko: "월", uk: "Місяць", pl: "Miesiąc"),
             Kind::System => crate::t!("Система", "System", ar: "النظام", ja: "システム", pt: "Sistema", zh: "系统", cs: "Systém", es: "Sistema", de: "System", fr: "Système", tr: "Sistem", tw: "系統", ko: "시스템", uk: "Система", pl: "System"),
             Kind::Music => crate::t!("Музыка", "Music", ar: "الموسيقى", ja: "ミュージック", pt: "Música", zh: "音乐", cs: "Hudba", es: "Música", de: "Musik", fr: "Musique", tr: "Müzik", tw: "音樂", ko: "음악", uk: "Музика", pl: "Muzyka"),
+            Kind::Batteries => crate::t!("Батареи", "Batteries", ar: "البطاريات", ja: "バッテリー", pt: "Baterias", zh: "电池", cs: "Baterie", es: "Baterías", de: "Batterien", fr: "Batteries", tr: "Piller", tw: "電池", ko: "배터리", uk: "Батареї", pl: "Baterie"),
         }
     }
 }
@@ -132,10 +134,37 @@ pub fn msg() -> u32 {
 }
 
 /// The message that asks the bar for the date panel, or to close it again; wp: the widget that was clicked.
-/// With lp 1: for the player's window instead.
+/// With lp 1: for the player's window instead; `ASK_BATTERIES`: for the levels of the devices; `SHOW_DEVICES`: for the Bluetooth panel.
 pub fn date_msg() -> u32 {
     static MSG: OnceLock<u32> = OnceLock::new();
     *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(windows_sys::w!("WinRappleDatePanel")) })
+}
+
+pub const ASK_BATTERIES: isize = 3;
+pub const SHOW_DEVICES: isize = 4;
+/// The window class of the cards. The bar sends any of them the levels with WM_COPYDATA, `BATTERIES` as its dwData.
+pub const CLASS: &str = "WinRappleWidget";
+pub const BATTERIES: usize = 0x5752_4241;
+
+/// The battery of a mouse, a headset, ...; `glyph`: its sign in Windows' icon font.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Battery {
+    pub name: String,
+    pub percent: u8,
+    pub glyph: char,
+}
+
+pub fn batteries_text(all: impl Iterator<Item = Battery>) -> String {
+    all.map(|b| format!("{}\t{}\t{}\n", b.percent, b.glyph, b.name.replace(char::is_control, " "))).collect()
+}
+
+/// Another program may have sent it: broken lines are skipped, and there are never more than 16.
+pub fn batteries_from(text: &str) -> Vec<Battery> {
+    text.lines().filter_map(|line| {
+        let mut f = line.splitn(3, '\t');
+        let (percent, glyph, name) = (f.next()?.parse().ok().filter(|p| *p <= 100)?, f.next()?.chars().next()?, f.next()?.trim());
+        (!name.is_empty()).then(|| Battery { name: name.chars().take(80).collect(), percent, glyph })
+    }).take(16).collect()
 }
 
 /// Shows or hides a widget.
@@ -151,6 +180,16 @@ pub fn flip(kind: Kind) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batteries_arrive_as_they_were_sent() {
+        let one = |name: &str, percent| Battery { name: name.into(), percent, glyph: '\u{E962}' };
+        let all = vec![one("MX Master 3S", 80), one("Наушники", 0)];
+        assert_eq!(batteries_from(&batteries_text(all.iter().cloned())), all);
+        assert_eq!(batteries_from(&batteries_text([one("a\tb\nc", 5)].into_iter())), [one("a b c", 5)]);
+        assert!(batteries_from("101\tx\tname\n5\t\tname\n5\tx\nx\tx\tname\n5\tx\t \n").is_empty());
+        assert_eq!(batteries_from(&"5\tx\tname\n".repeat(99)).len(), 16);
+    }
 
     #[test]
     fn the_file_keeps_switches_and_places() {

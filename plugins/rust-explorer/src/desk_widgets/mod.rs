@@ -8,6 +8,7 @@ use std::{cell::{Cell, RefCell}, mem::zeroed, ptr::{null, null_mut}};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent}, WindowsAndMessaging::*}};
 use winrust_common::{desk_widgets::{self as store, ALL, Kind, SIZES, Size}, style, t};
 
+mod batteries;
 pub(crate) mod canvas;
 mod data;
 mod draw;
@@ -24,7 +25,7 @@ const WM_MOUSELEAVE: u32 = 0x02A3; // not among windows-sys' messages
 
 /// What a card shows, its scale and its size; it is drawn again when this changes.
 #[derive(PartialEq)]
-struct Shown(data::Now, data::Load, bool, u32, music::Song, Size);
+struct Shown(data::Now, data::Load, bool, u32, music::Song, Size, Vec<batteries::Level>);
 
 /// A card's window, the place it was given (as in the file) and the one it has: other cells when those are not there now.
 #[derive(Clone, Default)]
@@ -127,7 +128,7 @@ fn resize(kind: Kind, size: Size) {
 }
 
 unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>, size: Size) {
-    let (inst, class) = (GetModuleHandleW(null()), w("WinRappleWidget"));
+    let (inst, class) = (GetModuleHandleW(null()), w(store::CLASS));
     let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst, hCursor: LoadCursorW(null_mut(), IDC_ARROW), lpszClassName: class.as_ptr(), ..zeroed() };
     RegisterClassW(&wc); // the second time it only says that it is there
     let h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, class.as_ptr(), w(kind.name()).as_ptr(), WS_POPUP, 0, 0, 1, 1, desk, null_mut(), inst, null());
@@ -143,6 +144,7 @@ unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>, size: Size) {
     CARDS.with_borrow_mut(|c| c[kind as usize] = Card { h: h as isize, at, size, block: None });
     SHOWN.with_borrow_mut(|s| s[kind as usize] = None);
     settle(list());
+    if kind == Kind::Batteries { batteries::ask(h); }
     // no music when the PC starts, no card; but who has just switched it on wants to see where it is
     if kind == Kind::Music && !music::begin(READY.get()) { return; }
     ShowWindow(h, SW_SHOWNOACTIVATE);
@@ -216,13 +218,13 @@ unsafe fn look(h: HWND, anyway: bool) {
         Kind::System => return,
         _ => data::Load::default(),
     };
-    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() }, size_of_card(h));
+    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() }, size_of_card(h), if kind == Kind::Batteries { batteries::levels() } else { vec![] });
     if !anyway && SHOWN.with_borrow(|s| s[kind as usize].as_ref() == Some(&shown)) {
         return;
     }
     let Some(c) = ui::at_dpi(shown.3, || {
         let c = canvas::Canvas::new(draw::size(shown.5))?;
-        draw::paint(&c, kind, shown.5, shown.2, &shown.0, &shown.1, &shown.4);
+        draw::paint(&c, kind, shown.5, shown.2, &shown.0, &shown.1, &shown.4, &shown.6);
         Some(c)
     }) else { return };
     let (size, from) = (SIZE { cx: c.s.w, cy: c.s.h }, POINT { x: 0, y: 0 });
@@ -238,7 +240,7 @@ unsafe fn spot(h: HWND, lp: LPARAM) -> (f32, f32) {
     (p.x as f32 / k - canvas::MARGIN as f32, p.y as f32 / k - canvas::MARGIN as f32)
 }
 
-/// A click: the bar's date panel, Task Manager, or what the music card has there.
+/// A click: the bar's date or Bluetooth panel, Task Manager, or what the music card has there.
 unsafe fn click(h: HWND, lp: LPARAM) {
     AllowSetForegroundWindow(u32::MAX); // ASFW_ANY: what opens takes the focus, and closes when it loses that
     let kind = kind_of(h);
@@ -246,7 +248,7 @@ unsafe fn click(h: HWND, lp: LPARAM) {
         return look(h, true); // the button follows at once
     }
     if kind != Kind::System {
-        PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, (kind == Kind::Music) as isize);
+        PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, match kind { Kind::Music => 1, Kind::Batteries => store::SHOW_DEVICES, _ => 0 });
         return;
     }
     // the installer puts ours in place of Windows' own
@@ -271,8 +273,9 @@ unsafe fn wait(h: HWND) {
 unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_CREATE => { wait(h); 0 }
-        WM_TIMER => { wait(h); if kind_of(h) == Kind::Music { beat(h); } look(h, false); 0 }
+        WM_TIMER => { wait(h); match kind_of(h) { Kind::Music => beat(h), Kind::Batteries => batteries::beat(h), _ => {} } look(h, false); 0 }
         music::NEWS => { look(h, false); 0 }
+        WM_COPYDATA => batteries::take(lp), // any card may get it
         WM_MOUSELEAVE => { if music::point(None, size_of_card(h)) { look(h, true); } 0 }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
         WM_WINDOWPOSCHANGING => {
@@ -360,7 +363,7 @@ pub(crate) unsafe fn append(m: HMENU) {
 
 unsafe fn rows(m: HMENU) {
     for (k, spot) in ALL.into_iter().zip(store::load()) {
-        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}", "\u{EC4F}"][k as usize], k.name(), spot.on);
+        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}", "\u{EC4F}", "\u{E83F}"][k as usize], k.name(), spot.on);
     }
 }
 

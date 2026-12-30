@@ -1,6 +1,6 @@
 //! The battery of connected devices (mice, keyboards, headsets, controllers) beside the PC's own battery on the bar.
-//! Windows' Bluetooth battery property covers most of them; a DualSense, a Logitech receiver's mouse and an Arctis Nova 7
-//! keep their level in their own HID reports, asked for here.
+//! Windows' Bluetooth battery property covers most of them; a DualSense, a Logitech receiver's mouse, an Arctis Nova 7, an
+//! AJAZZ mouse and an 8BitDo Ultimate 2 keep their level in their own HID reports, asked for here.
 //! Polled every 30 s on a thread: SetupAPI walks every device of the PC, too slow for the bar's 1 s tick.
 
 use std::{
@@ -21,6 +21,7 @@ use windows_sys::{
     },
     core::GUID,
 };
+use winrust_common::desk_widgets as store;
 
 #[derive(Clone, Hash, PartialEq, Debug)]
 pub(crate) struct Dev {
@@ -64,9 +65,25 @@ pub(crate) fn on_opt_change(hidden: bool) {
     if hidden {
         DEVS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     } else {
-        let mut g = WAKE.0.lock().unwrap_or_else(|e| e.into_inner());
-        *g = g.wrapping_add(1);
-        WAKE.1.notify_all();
+        wake();
+    }
+}
+
+/// Reads the levels now instead of at the next 30 s.
+pub(crate) fn wake() {
+    let mut g = WAKE.0.lock().unwrap_or_else(|e| e.into_inner());
+    *g = g.wrapping_add(1);
+    WAKE.1.notify_all();
+}
+
+/// Gives the levels to the desktop's battery widget: two programs reading the same receiver would get each other's answers.
+fn show(v: &[Dev]) {
+    use windows_sys::Win32::{System::DataExchange::COPYDATASTRUCT, UI::WindowsAndMessaging::{FindWindowW, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA}};
+    let text = store::batteries_text(v.iter().map(|d| store::Battery { name: d.name.clone(), percent: d.pct, glyph: d.glyph.chars().next().unwrap_or(' ') }));
+    let data = COPYDATASTRUCT { dwData: store::BATTERIES, cbData: text.len() as u32, lpData: text.as_ptr() as *mut _ };
+    unsafe {
+        let card = FindWindowW(crate::wide(store::CLASS).as_ptr(), null());
+        if !card.is_null() { SendMessageTimeoutW(card, WM_COPYDATA, 0, &raw const data as isize, SMTO_ABORTIFHUNG, 1000, null_mut()); }
     }
 }
 
@@ -76,7 +93,8 @@ pub(crate) fn start() {
     ONCE.call_once(|| {
         crate::shared::spawn(|| loop {
             let tick = *WAKE.0.lock().unwrap_or_else(|e| e.into_inner());
-            if crate::opt(crate::Opt::NoDeviceBattery) == 0 {
+            let widget = store::on(store::Kind::Batteries);
+            if widget || crate::opt(crate::Opt::NoDeviceBattery) == 0 {
                 let mut v = unsafe { bluetooth() };
                 let ds = v.iter().any(|d| d.name.contains("DualSense"));
                 for d in unsafe { hid_devices(ds) } {
@@ -84,6 +102,7 @@ pub(crate) fn start() {
                         v.push(d);
                     }
                 }
+                if widget { show(&v); }
                 let mut d = DEVS.lock().unwrap_or_else(|e| e.into_inner());
                 if crate::opt(crate::Opt::NoDeviceBattery) == 0 {
                     *d = v;
@@ -251,7 +270,7 @@ mod hid;
 
 use hid::hid_devices;
 #[cfg(test)]
-use hid::{hidpp_pair, arctis_level, battery_of_report};
+use hid::{ajazz_level, answer_8bitdo, arctis_level, battery_of_report, hidpp_pair, level_8bitdo};
 
 #[cfg(test)]
 mod tests {
@@ -296,6 +315,31 @@ mod tests {
     fn live_bluetooth_battery_devices() {
         let devs = unsafe { bluetooth() };
         println!("live devbat bluetooth: {devs:?}");
+    }
+
+    #[test]
+    #[ignore = "reads live receivers"]
+    fn live_hid_battery_devices() {
+        println!("live devbat hid: {:?}", unsafe { hid_devices(true) });
+    }
+
+    #[test]
+    fn receivers_tell_a_level_only_when_they_know_it() {
+        assert_eq!(ajazz_level(&[0, 0, 0, 0x64, 1, 1, 1, 2]), Some(100));
+        assert_eq!(ajazz_level(&[0, 0, 0, 0, 1, 1, 1, 2]), None); // the mouse was not heard from yet
+        assert_eq!([ajazz_level(&[0, 0, 0, 101, 1, 1]), ajazz_level(&[0, 7, 0, 50, 1, 1]), ajazz_level(&[0; 4])], [None; 3]);
+        let mut pad = [0u8; 34];
+        (pad[0], pad[14]) = (4, 0x80 | 55); // charging
+        assert_eq!([level_8bitdo(&pad), level_8bitdo(&pad[..33])], [Some(55), None]);
+        pad[14] = 101;
+        assert_eq!(level_8bitdo(&pad), None);
+        let mut answer = [0u8; 64];
+        answer[..6].copy_from_slice(&[2, 4, 4, 0, 0x21, 1]);
+        assert_eq!(answer_8bitdo(&answer), None);
+        answer[18] = 73;
+        assert_eq!([answer_8bitdo(&answer), answer_8bitdo(&answer[..18])], [Some(73), None]);
+        answer[4] = 0x20; // the answer to another question
+        assert_eq!(answer_8bitdo(&answer), None);
     }
 
     #[test]
