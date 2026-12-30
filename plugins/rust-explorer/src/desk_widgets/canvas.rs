@@ -86,6 +86,16 @@ impl Canvas {
         });
     }
 
+    /// A filled shape with soft corners.
+    pub(crate) unsafe fn shape(&self, at: &[(f32, f32)], argb: u32) {
+        let at: Vec<PointF> = at.iter().map(|p| PointF { X: self.at(p.0), Y: self.at(p.1) }).collect();
+        self.brush(argb, |b| unsafe { GdipFillPolygon(self.g, b, at.as_ptr(), at.len() as i32, FillModeWinding); });
+        self.pen(argb, 2.0, |p| unsafe {
+            GdipSetPenLineJoin(p, LineJoinRound);
+            GdipDrawPolygon(self.g, p, at.as_ptr(), at.len() as i32);
+        });
+    }
+
     /// The ground of a card at the corner, over its soft shadow.
     pub(crate) unsafe fn card(&self, w: f32, h: f32, r: f32, argb: u32) {
         for i in 1..=9 {
@@ -122,7 +132,7 @@ impl Canvas {
         self.line_of(s, at, (height, 400, "Consolas"), argb, DT_LEFT);
     }
 
-    unsafe fn line_of(&self, s: &str, [x, y, w, h]: [f32; 4], (high, weight, face): (i32, i32, &str), argb: u32, align: u32) {
+    pub(super) unsafe fn line_of(&self, s: &str, [x, y, w, h]: [f32; 4], (high, weight, face): (i32, i32, &str), argb: u32, align: u32) {
         GdipFlush(self.g, FlushIntentionSync);
         let r = RECT { left: self.at(x).round() as i32, top: self.at(y).round() as i32, right: self.at(x + w).round() as i32, bottom: self.at(y + h).round() as i32 };
         let font = ui::font(high, weight, face) as HGDIOBJ;

@@ -38,6 +38,9 @@ pub mod install;
 pub mod ipv4_backup;
 pub mod journal;
 pub mod launch;
+#[cfg(feature = "media")]
+pub mod media;
+pub mod work;
 pub mod live_wallpaper;
 pub mod mem;
 pub mod mft;

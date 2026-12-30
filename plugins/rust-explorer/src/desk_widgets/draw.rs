@@ -1,6 +1,6 @@
 //! The pictures on the cards, in units of 1/96 inch from the card's corner.
 #![allow(unsafe_op_in_unsafe_fn)]
-use super::{canvas::Canvas, data::{Now, Load}, geom};
+use super::{canvas::Canvas, data::{Now, Load}, geom, music::{self, Song}};
 use windows_sys::Win32::Graphics::Gdi::{DT_CENTER, DT_LEFT};
 use winrust_common::{Lang, desk_widgets::Kind, t};
 
@@ -12,12 +12,16 @@ const RADIUS: f32 = 24.0;
 const RED: u32 = 0xFFFF_3B30;
 
 pub(super) fn size(kind: Kind) -> (i32, i32) {
-    (if kind == Kind::System { 2 * SIDE + GAP } else { SIDE }, SIDE)
+    (if wide(kind) { 2 * SIDE + GAP } else { SIDE }, SIDE)
+}
+
+fn wide(kind: Kind) -> bool {
+    matches!(kind, Kind::System | Kind::Music)
 }
 
 /// How many cells of the icon grid a card stands on.
 pub(super) fn cells(kind: Kind) -> (i32, i32) {
-    (if kind == Kind::System { 4 } else { 2 }, 2)
+    (if wide(kind) { 4 } else { 2 }, 2)
 }
 
 /// The scale (as DPI) at which a small card and its gap fill two cells of `cell` px: cards grow with the icons.
@@ -30,7 +34,7 @@ fn inks(light: bool) -> [u32; 2] {
     if light { [0xFF1C_1C1E, 0xFF8A_8A8E] } else { [0xFFFF_FFFF, 0xFF98_989F] }
 }
 
-pub(super) unsafe fn paint(c: &Canvas, kind: Kind, light: bool, now: &Now, load: &Load) {
+pub(super) unsafe fn paint(c: &Canvas, kind: Kind, light: bool, now: &Now, load: &Load, song: &Song) {
     let (w, h) = size(kind);
     let (w, h) = (w as f32, h as f32);
     // the clock stands in a black case in both looks, as on a Mac
@@ -41,6 +45,7 @@ pub(super) unsafe fn paint(c: &Canvas, kind: Kind, light: bool, now: &Now, load:
         Kind::Today => today(c, light, now),
         Kind::Month => month(c, light, now),
         Kind::System => system(c, light, load),
+        Kind::Music => music::paint(c, light, inks(light), song),
     }
 }
 

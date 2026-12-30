@@ -13,7 +13,7 @@ fn a_card_is_solid_inside_and_clear_outside() {
         ui::init_scale();
         for kind in ALL {
             let c = canvas::Canvas::new(draw::size(kind)).unwrap();
-            draw::paint(&c, kind, true, &data::now(), &data::load());
+            draw::paint(&c, kind, true, &data::now(), &data::load(), &Default::default());
             let (px, s) = (c.s.pixels(), &c.s);
             let alpha = |x: i32, y: i32| px[(y * s.w + x) as usize] >> 24;
             assert!(alpha(s.w / 2, s.h / 2) > 240, "{kind:?}");
@@ -32,7 +32,8 @@ fn widgets_picture() {
     unsafe {
         gdiplus();
         ui::set_dpi(std::env::var("WIDGETS_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(200) * 96 / 100);
-        let (w, h) = (sc(1000), sc(460));
+        let (w, h) = (sc(1370), sc(460));
+        let song = music::invent(std::env::var_os("WIDGETS_COVER"));
         let mut px: Vec<u32> = (0..w * h).map(|i| {
             let (x, y) = (i % w, i / w);
             let lift = if (x + y * 2) / sc(60).max(1) % 2 == 0 { 0 } else { 14 };
@@ -43,7 +44,7 @@ fn widgets_picture() {
             let mut left = 40;
             for kind in ALL {
                 let c = canvas::Canvas::new(draw::size(kind)).unwrap();
-                draw::paint(&c, kind, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 });
+                draw::paint(&c, kind, light, &now, &data::Load { cpu: 23, memory: 47, disk: 61 }, &song);
                 let (x0, y0) = (sc(left - canvas::MARGIN), sc(40 + row as i32 * 210 - canvas::MARGIN));
                 for (i, p) in c.s.pixels().into_iter().enumerate() {
                     let at = ((y0 + i as i32 / c.s.w) * w + x0 + i as i32 % c.s.w) as usize;
@@ -61,11 +62,11 @@ fn widgets_picture() {
 }
 
 thread_local! {
-    static ASKED: RefCell<Vec<usize>> = const { RefCell::new(vec![]) };
+    static ASKED: RefCell<Vec<(usize, isize)>> = const { RefCell::new(vec![]) };
 }
 
 unsafe extern "system" fn bar(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if m == store::date_msg() { ASKED.with_borrow_mut(|a| a.push(wp)); }
+    if m == store::date_msg() { ASKED.with_borrow_mut(|a| a.push((wp, lp))); }
     unsafe { DefWindowProcW(h, m, wp, lp) }
 }
 
@@ -153,13 +154,53 @@ fn widgets_come_move_and_go() {
         };
         for k in [Kind::Clock, Kind::Today, Kind::Month] {
             click(k, 1);
-            assert_eq!(ASKED.take(), [at(k) as usize]);
+            assert_eq!(ASKED.take(), [(at(k) as usize, 0)]);
         }
         click(Kind::System, 0);
         assert!(STARTED.take()[0].is_file() && ASKED.take().is_empty());
         click(Kind::System, 30); // a drag too short for the next cells is no click either
         SendMessageW(at(Kind::System), WM_LBUTTONUP, 0, lp(60, 60)); // let go without a press
         assert!(STARTED.take().is_empty());
+        // the music card: its buttons, its line, and the rest of it for the player's window
+        let h = at(Kind::Music);
+        assert!(IsWindowVisible(h) != 0, "just asked for: it shows its place");
+        let tap = |x: f32, y: f32| {
+            let k = dpi_of(h) as f32 / 96.0;
+            let p = lp(((x + 13.0) * k) as i32, ((y + 13.0) * k) as i32);
+            SendMessageW(h, WM_MOUSEMOVE, 0, p);
+            SendMessageW(h, WM_LBUTTONDOWN, 1, p);
+            SendMessageW(h, WM_LBUTTONUP, 0, p);
+            pump(30);
+        };
+        tap(80.0, 80.0);
+        assert!(ASKED.take().is_empty(), "no track, no player");
+        music::invent(None);
+        for (x, y) in [(196.0, 125.0), (244.0, 125.0), (292.0, 125.0), (200.0, 80.0), (80.0, 80.0)] { tap(x, y); }
+        assert_eq!(music::SENT.take(), [0, 1, 2, 9]);
+        assert_eq!(ASKED.take(), [(h as usize, 1)]);
+        // no music any more: gone after a while, and back with the next track, below the other windows
+        beat(h); // it plays: the count begins anew
+        SendMessageW(h, WM_MOUSELEAVE, 0, 0);
+        *winrust_common::media::MEDIA.lock().unwrap() = None;
+        for _ in 0..29 { beat(h); }
+        assert!(IsWindowVisible(h) != 0);
+        beat(h);
+        beat(h);
+        assert!(IsWindowVisible(h) == 0);
+        refresh();
+        assert!(IsWindowVisible(h) == 0);
+        music::invent(None);
+        beat(h);
+        assert!(IsWindowVisible(h) != 0 && seen(h));
+        // at the start of the PC it waits for music
+        *winrust_common::media::MEDIA.lock().unwrap() = None;
+        READY.set(false);
+        pick(FIRST + Kind::Music as usize);
+        sync(desk);
+        READY.set(false);
+        pick(FIRST + Kind::Music as usize);
+        sync(desk);
+        assert!(!at(Kind::Music).is_null() && IsWindowVisible(at(Kind::Music)) == 0);
         // a screen that is gone: the card comes to the main one, its own place stays written down
         pick(FIRST);
         sync(desk);

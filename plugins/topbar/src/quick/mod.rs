@@ -31,8 +31,8 @@ pub(crate) fn toggle_windows_theme() -> bool {
 mod radios;
 mod system;
 mod night_light;
-mod media;
-pub(crate) mod cover;
+use winrust_common::media;
+pub(crate) use media::cover;
 mod vpn;
 mod hdr;
 
@@ -42,7 +42,7 @@ pub use night_light::{NIGHT_STEPS, night_strengths, night_kelvin, set_night_kelv
 pub use media::{Media, wall_ms, MEDIA, media, seek};
 pub(crate) use media::{preferred_session, read_media, media_matches_app};
 mod source;
-pub(crate) use source::open_source;
+pub(crate) use source::{open_source, show_player};
 pub(crate) use hdr::{hdr_key, hdr_notice};
 pub use vpn::{vpn_app, vpn_left_open, quit_vpn, vpn, has_vpn, vpn_connecting, toggle_vpn};
 #[cfg(test)]

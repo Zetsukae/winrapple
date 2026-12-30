@@ -9,13 +9,14 @@ pub enum Kind {
     Today,
     Month,
     System,
+    Music,
 }
 
-pub const ALL: [Kind; 4] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System];
+pub const ALL: [Kind; 5] = [Kind::Clock, Kind::Today, Kind::Month, Kind::System, Kind::Music];
 
 impl Kind {
     fn key(self) -> &'static str {
-        ["clock", "today", "month", "system"][self as usize]
+        ["clock", "today", "month", "system", "music"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -23,6 +24,7 @@ impl Kind {
             Kind::Today => crate::t!("Сегодня", "Today", ar: "اليوم", ja: "今日", pt: "Hoje", zh: "今天", cs: "Dnes", es: "Hoy", de: "Heute", fr: "Aujourd’hui", tr: "Bugün", tw: "今天", ko: "오늘", uk: "Сьогодні", pl: "Dzisiaj"),
             Kind::Month => crate::t!("Месяц", "Month", ar: "الشهر", ja: "月", pt: "Mês", zh: "月历", cs: "Měsíc", es: "Mes", de: "Monat", fr: "Mois", tr: "Ay", tw: "月曆", ko: "월", uk: "Місяць", pl: "Miesiąc"),
             Kind::System => crate::t!("Система", "System", ar: "النظام", ja: "システム", pt: "Sistema", zh: "系统", cs: "Systém", es: "Sistema", de: "System", fr: "Système", tr: "Sistem", tw: "系統", ko: "시스템", uk: "Система", pl: "System"),
+            Kind::Music => crate::t!("Музыка", "Music", ar: "الموسيقى", ja: "ミュージック", pt: "Música", zh: "音乐", cs: "Hudba", es: "Música", de: "Musik", fr: "Musique", tr: "Müzik", tw: "音樂", ko: "음악", uk: "Музика", pl: "Muzyka"),
         }
     }
 }
@@ -90,6 +92,7 @@ pub fn msg() -> u32 {
 }
 
 /// The message that asks the bar for the date panel, or to close it again; wp: the widget that was clicked.
+/// With lp 1: for the player's window instead.
 pub fn date_msg() -> u32 {
     static MSG: OnceLock<u32> = OnceLock::new();
     *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(windows_sys::w!("WinRappleDatePanel")) })

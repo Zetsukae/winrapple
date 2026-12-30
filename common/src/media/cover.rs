@@ -1,6 +1,6 @@
 //! The picture of the track that plays, as the player gives it to Windows.
 
-use super::media::session;
+use super::session;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
@@ -9,16 +9,17 @@ static COVER: Mutex<Option<(String, Vec<u8>)>> = Mutex::new(None);
 const MOST: u32 = 16 << 20;
 
 /// What tells one track from the next.
-pub(crate) fn key() -> Option<String> {
+pub fn key() -> Option<String> {
     super::MEDIA.lock().ok()?.as_ref().map(|m| format!("{}\n{}\n{}", m.app_id, m.title, m.artist))
 }
 
 /// The cover read for the track `key`, when it has been.
-pub(crate) fn cover(key: &str) -> Option<Vec<u8>> {
+pub fn cover(key: &str) -> Option<Vec<u8>> {
     COVER.lock().ok()?.as_ref().filter(|c| c.0 == key).map(|c| c.1.clone())
 }
 
-fn read() -> windows::core::Result<Vec<u8>> {
+/// The picture file of the track that plays now. Blocks.
+pub fn read() -> windows::core::Result<Vec<u8>> {
     use windows::{Storage::Streams::DataReader, Win32::Foundation::E_FAIL};
     let s = session().ok_or(windows::core::Error::from(E_FAIL))?;
     let stream = s.TryGetMediaPropertiesAsync()?.join()?.Thumbnail()?.OpenReadAsync()?.join()?;
@@ -31,9 +32,9 @@ fn read() -> windows::core::Result<Vec<u8>> {
 }
 
 /// Reads the cover of the track `key` on a thread of its own; `done` runs there when it is known.
-pub(crate) fn load(key: String, done: impl FnOnce() + Send + 'static) {
+pub fn load(key: String, done: impl FnOnce() + Send + 'static) {
     static BUSY: AtomicBool = AtomicBool::new(false);
-    crate::shared::spawn_one(&BUSY, move || {
+    crate::work::spawn_one(&BUSY, move || {
         let bytes = read().unwrap_or_default();
         if let Ok(mut c) = COVER.lock() {
             *c = Some((key, bytes));

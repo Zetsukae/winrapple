@@ -5,23 +5,25 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use crate::{desk::{self, Block, Grid}, fences::{lower_fence, mouse_point}, menu, ui::{self, sc}, w};
 use std::{cell::{Cell, RefCell}, mem::zeroed, ptr::{null, null_mut}};
-use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture}, WindowsAndMessaging::*}};
+use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent}, WindowsAndMessaging::*}};
 use winrust_common::{desk_widgets::{self as store, ALL, Kind}, style, t};
 
 pub(crate) mod canvas;
 mod data;
 mod draw;
 mod geom;
+mod music;
 #[cfg(test)]
 mod tests;
 
 /// The menu's rows, one per widget from here on.
 pub(crate) const FIRST: usize = 92;
 const REMOVE: usize = 1;
+const WM_MOUSELEAVE: u32 = 0x02A3; // not among windows-sys' messages
 
 /// What a card shows and its scale; it is drawn again when this changes.
 #[derive(PartialEq)]
-struct Shown(data::Now, data::Load, bool, u32);
+struct Shown(data::Now, data::Load, bool, u32, music::Song);
 
 /// A card's window, the place it was given (as in the file) and the one it has: other cells when those are not there now.
 #[derive(Clone, Default)]
@@ -36,6 +38,7 @@ thread_local! {
     static SHOWN: RefCell<[Option<Shown>; ALL.len()]> = const { RefCell::new([const { None }; ALL.len()]) };
     static GRIP: Cell<Option<POINT>> = const { Cell::new(None) }; // from the pointer to the corner of the cells, while dragging
     static PRESS: Cell<Option<POINT>> = const { Cell::new(None) }; // where the button went down, until that is a drag
+    static READY: Cell<bool> = const { Cell::new(false) }; // the desktop has its widgets: one that comes now was asked for
     #[cfg(test)]
     static STARTED: RefCell<Vec<std::path::PathBuf>> = const { RefCell::new(vec![]) }; // tests start no programs
 }
@@ -106,6 +109,7 @@ pub(crate) unsafe fn sync(desk: HWND) {
     }
     desk::relayout(list()); // icons make room, or come back to where a card was
     settle(list());
+    READY.set(true);
 }
 
 unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>) {
@@ -125,8 +129,22 @@ unsafe fn create(desk: HWND, kind: Kind, at: Option<(i32, i32)>) {
     CARDS.with_borrow_mut(|c| c[kind as usize] = Card { h: h as isize, at, block: None });
     SHOWN.with_borrow_mut(|s| s[kind as usize] = None);
     settle(list());
+    // no music when the PC starts, no card; but who has just switched it on wants to see where it is
+    if kind == Kind::Music && !music::begin(READY.get()) { return; }
     ShowWindow(h, SW_SHOWNOACTIVATE);
     lower_fence(h);
+}
+
+/// The music card's second: it comes when something plays, and goes a while after.
+unsafe fn beat(h: HWND) {
+    let there = IsWindowVisible(h) != 0;
+    if there && !seen(h) { return; } // under other windows nobody asks the players
+    music::ask(h);
+    let stay = music::stays();
+    if stay == there { return; }
+    if stay { look(h, true); }
+    ShowWindow(h, if stay { SW_SHOWNOACTIVATE } else { SW_HIDE });
+    if stay { lower_fence(h); }
 }
 
 /// The scale of a card, as DPI.
@@ -144,7 +162,7 @@ unsafe fn card(h: HWND) -> [i32; 4] {
 /// The desktop's slow tick: the cards stay under the windows of other programs.
 pub(crate) unsafe fn refresh() {
     settle(list()); // no icons, no layout: a new bar or icon size is noticed here
-    for h in CARDS.with_borrow(|c| c.each_ref().map(|c| c.h)).into_iter().filter(|&h| h != 0) {
+    for h in CARDS.with_borrow(|c| c.each_ref().map(|c| c.h)).into_iter().filter(|&h| IsWindowVisible(h as HWND) != 0) {
         let (h, desk) = (h as HWND, GetWindow(h as HWND, GW_OWNER));
         // the next window down that is not one of ours has to be none before the desktop comes
         let mut next = GetWindow(h, GW_HWNDNEXT);
@@ -180,13 +198,13 @@ unsafe fn look(h: HWND, anyway: bool) {
         Kind::System => return,
         _ => data::Load::default(),
     };
-    let shown = Shown(now, load, style::style().light(), dpi_of(h));
+    let shown = Shown(now, load, style::style().light(), dpi_of(h), if kind == Kind::Music { music::song() } else { Default::default() });
     if !anyway && SHOWN.with_borrow(|s| s[kind as usize].as_ref() == Some(&shown)) {
         return;
     }
     let Some(c) = ui::at_dpi(shown.3, || {
         let c = canvas::Canvas::new(draw::size(kind))?;
-        draw::paint(&c, kind, shown.2, &shown.0, &shown.1);
+        draw::paint(&c, kind, shown.2, &shown.0, &shown.1, &shown.4);
         Some(c)
     }) else { return };
     let (size, from) = (SIZE { cx: c.s.w, cy: c.s.h }, POINT { x: 0, y: 0 });
@@ -196,11 +214,21 @@ unsafe fn look(h: HWND, anyway: bool) {
     SHOWN.with_borrow_mut(|s| s[kind as usize] = Some(shown));
 }
 
-/// A click: the bar's date panel, or Task Manager.
-unsafe fn click(h: HWND) {
+/// Where the pointer is on the card, in its units.
+unsafe fn spot(h: HWND, lp: LPARAM) -> (f32, f32) {
+    let (p, k) = (mouse_point(lp), dpi_of(h) as f32 / 96.0);
+    (p.x as f32 / k - canvas::MARGIN as f32, p.y as f32 / k - canvas::MARGIN as f32)
+}
+
+/// A click: the bar's date panel, Task Manager, or what the music card has there.
+unsafe fn click(h: HWND, lp: LPARAM) {
     AllowSetForegroundWindow(u32::MAX); // ASFW_ANY: what opens takes the focus, and closes when it loses that
-    if kind_of(h) != Kind::System {
-        PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, 0);
+    let kind = kind_of(h);
+    if kind == Kind::Music && music::press(spot(h, lp)) {
+        return look(h, true); // the button follows at once
+    }
+    if kind != Kind::System {
+        PostMessageW(FindWindowW(w("topbar").as_ptr(), null()), store::date_msg(), h as usize, (kind == Kind::Music) as isize);
         return;
     }
     // the installer puts ours in place of Windows' own
@@ -225,7 +253,9 @@ unsafe fn wait(h: HWND) {
 unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_CREATE => { wait(h); 0 }
-        WM_TIMER => { wait(h); look(h, false); 0 }
+        WM_TIMER => { wait(h); if kind_of(h) == Kind::Music { beat(h); } look(h, false); 0 }
+        music::NEWS => { look(h, false); 0 }
+        WM_MOUSELEAVE => { if music::point(None) { look(h, true); } 0 }
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
         WM_WINDOWPOSCHANGING => {
             let pos = &mut *(lp as *mut WINDOWPOS);
@@ -260,13 +290,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                         settle(list());
                     }
                 }
+            } else if kind_of(h) == Kind::Music && music::point(Some(spot(h, lp))) {
+                let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: h, dwHoverTime: 0 };
+                TrackMouseEvent(&mut t);
+                look(h, true);
             }
             0
         }
         WM_LBUTTONUP => {
             let clicked = PRESS.take().is_some() && GetCapture() == h;
             ReleaseCapture();
-            if clicked { click(h); }
+            if clicked { click(h, lp); }
             0
         }
         WM_CAPTURECHANGED => {
@@ -305,7 +339,7 @@ pub(crate) unsafe fn append(m: HMENU) {
 
 unsafe fn rows(m: HMENU) {
     for (k, spot) in ALL.into_iter().zip(store::load()) {
-        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}"][k as usize], k.name(), spot.on);
+        menu::item(m, FIRST + k as usize, ["\u{E823}", "\u{E8BF}", "\u{E787}", "\u{E9D9}", "\u{EC4F}"][k as usize], k.name(), spot.on);
     }
 }
 

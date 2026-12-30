@@ -1,3 +1,8 @@
+//! What plays, as the players tell Windows, and the buttons for it. The bar and the desktop's music widget share this.
+use crate::t;
+
+pub mod cover;
+
 
 
 #[derive(Clone, Default)]
@@ -28,13 +33,13 @@ use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackSt
 
 /// A session that still owns a playable track. Closed and Stopped are left by players when playback ends (Telegram
 /// videos, browser players): keeping them showed the last track forever and sent the play button to a dead session.
-pub(super) fn live_status(status: Option<Status>) -> bool {
+pub fn live_status(status: Option<Status>) -> bool {
     !matches!(status, Some(Status::Closed) | Some(Status::Stopped))
 }
 
 /// A paused track sitting at the end of its timeline has finished too; some players (notably video players in chats)
 /// leave it Paused instead of reporting Stopped. Allow half a second of player rounding at the tail.
-pub(super) fn ended(playing: bool, pos: i64, len: i64) -> bool {
+pub fn ended(playing: bool, pos: i64, len: i64) -> bool {
     !playing && len > 0 && pos >= len.saturating_sub(500)
 }
 
@@ -42,7 +47,7 @@ fn status_of(s: &Session) -> Option<Status> {
     s.GetPlaybackInfo().ok().and_then(|i| i.PlaybackStatus().ok())
 }
 
-pub(super) fn choose<T: PartialEq>(current: Option<T>, previous: Option<T>, sessions: impl IntoIterator<Item = T>, playing: impl Fn(&T) -> bool) -> Option<T> {
+pub fn choose<T: PartialEq>(current: Option<T>, previous: Option<T>, sessions: impl IntoIterator<Item = T>, playing: impl Fn(&T) -> bool) -> Option<T> {
     if current.as_ref().is_some_and(&playing) {
         return current;
     }
@@ -63,7 +68,7 @@ fn displayed_session() -> Option<Session> {
     SESSION.lock().ok()?.clone()
 }
 
-pub(crate) fn preferred_session(manager: &Manager) -> Option<Session> {
+pub fn preferred_session(manager: &Manager) -> Option<Session> {
     let sessions = manager.GetSessions().ok();
     let current = manager.GetCurrentSession().ok().filter(|s| live_status(status_of(s)));
     let previous = displayed_session().filter(|s| live_status(status_of(s)));
@@ -76,7 +81,7 @@ pub(crate) fn preferred_session(manager: &Manager) -> Option<Session> {
 
 /// Windows' media session manager, asked for once and kept: every new one leaves about 5 KB behind, and the Dynamic Island
 /// reads the media every 1.5 s. A dead one (the service behind it restarted) is replaced.
-pub(super) fn manager() -> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager> {
+pub fn manager() -> Option<windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager> {
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager as M;
     static KEPT: std::sync::Mutex<Option<M>> = std::sync::Mutex::new(None);
     static MTA: std::sync::Once = std::sync::Once::new();
@@ -89,16 +94,16 @@ pub(super) fn manager() -> Option<windows::Media::Control::GlobalSystemMediaTran
     kept.clone()
 }
 
-pub(super) fn session() -> Option<Session> {
+pub fn session() -> Option<Session> {
     preferred_session(&manager()?)
 }
 
 /// Keep the previous title and artist when a metadata read fails on the same live session.
-pub(super) fn props_or_keep(props: Option<(String, String)>, prev: Option<&Media>) -> (String, String) {
+pub fn props_or_keep(props: Option<(String, String)>, prev: Option<&Media>) -> (String, String) {
     props.or_else(|| prev.map(|m| (m.title.clone(), m.artist.clone()))).unwrap_or_default()
 }
 
-pub(crate) fn read_media() {
+pub fn read_media() {
     let m = session().and_then(|s| {
         let status = status_of(&s);
         if !live_status(status) {
@@ -154,7 +159,7 @@ pub(crate) fn read_media() {
 }
 
 /// True when an SMTC `SourceAppUserModelId` belongs to the window's executable or AppUserModelID.
-pub(crate) fn media_matches_app(app_id: &str, exe_path: &str, win_aumid: &str) -> bool {
+pub fn media_matches_app(app_id: &str, exe_path: &str, win_aumid: &str) -> bool {
     let id = app_id.trim().to_ascii_lowercase();
     if id.is_empty() {
         return false;
@@ -185,7 +190,7 @@ pub fn media(cmd: u8) {
     }
     // Do not hand a command to an ended session: pick a live one again if the displayed one died meanwhile.
     let selected = displayed_session().filter(|s| live_status(status_of(s)));
-    crate::shared::spawn(move || {
+    crate::work::spawn(move || {
         unsafe { let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED); }
         if let Some(s) = selected.or_else(session) {
             let _ = match cmd {
@@ -210,7 +215,7 @@ pub fn seek(part: f32) {
         (m.pos, m.at) = ((m.len as f32 * part) as i64, wall_ms()); // the line follows the click at once
         m.len
     };
-    crate::shared::spawn(move || {
+    crate::work::spawn(move || {
         if let Some(s) = session() {
             let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map_or(0, |t| t.Duration);
             let _ = s.TryChangePlaybackPositionAsync(start + (len as f64 * part as f64) as i64 * 10_000).and_then(|a| a.join());
@@ -220,7 +225,21 @@ pub fn seek(part: f32) {
     });
 }
 
-// ---- VPN (#340) ----
-// The tile is shown only where there is a VPN to switch: Mullvad installed, or a VPN connection set up in Windows.
-// Mullvad when it is installed (its own command line client), else the VPN connections set up in Windows (rasdial).
-// -1: no VPN to switch, 0 off, 1 on, 2 connecting, -2 not read yet
+/// Minutes and seconds.
+pub fn clock(ms: i64) -> String {
+    let s = ms.max(0) / 1000;
+    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+}
+
+/// Where a track is `now` (ms since 1970) that was at `pos` of `len` at the time `at`.
+pub fn position(playing: bool, pos: i64, len: i64, at: u64, now: u64) -> i64 {
+    (pos + if playing { now.saturating_sub(at) as i64 } else { 0 }).clamp(0, len)
+}
+
+pub fn nothing() -> &'static str {
+    t!("Ничего не воспроизводится", "Nothing playing", ar: "لا شيء قيد التشغيل", ja: "再生中のメディアはありません", pt: "Nada em reprodução", zh: "没有正在播放的内容", cs: "Nic se nepřehrává", es: "Nada en reproducción", tw: "目前沒有播放任何內容", ko: "재생 중인 항목 없음", uk: "Нічого не відтворюється", fr: "Aucune lecture en cours", de: "Keine Wiedergabe", tr: "Çalan bir şey yok", pl: "Nic nie jest odtwarzane")
+}
+
+pub fn untitled() -> &'static str {
+    t!("Без названия", "Untitled", ar: "بلا عنوان", ja: "タイトルなし", pt: "Sem título", zh: "无标题", cs: "Bez názvu", es: "Sin título", tw: "未命名", ko: "제목 없음", uk: "Без назви", fr: "Sans titre", de: "Ohne Titel", tr: "Adsız", pl: "Bez tytułu")
+}

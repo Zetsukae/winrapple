@@ -96,6 +96,15 @@ unsafe fn player_windows(id: &str, dir: Option<&str>) -> Vec<HWND> {
     })
 }
 
+/// The same for the desktop's music widget: the bar may not know the track (its own music icon is off), so it asks first (`known`).
+pub(crate) unsafe fn show_player(known: bool) {
+    if known { return open_source(); }
+    crate::shared::spawn(|| {
+        super::read_media();
+        PostMessageW(crate::BAR.load(std::sync::atomic::Ordering::Relaxed) as HWND, winrust_common::desk_widgets::date_msg(), 0, 2);
+    });
+}
+
 /// Brings the player's window to the front. One without a window (closed to the tray) is asked to show itself.
 pub(crate) unsafe fn open_source() {
     let Some((id, track)) = MEDIA.lock().ok().and_then(|m| m.as_ref().map(|m| (m.app_id.clone(), m.title.clone()))) else { return };

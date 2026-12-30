@@ -2,6 +2,7 @@
 //! them, and when they open by themselves, is in mac/music.rs.
 
 use super::*;
+use winrust_common::media::{clock, nothing, position, untitled};
 use windows_sys::Win32::Graphics::GdiPlus::{GdipCreateBitmapFromStream, GdipDisposeImage, GpBitmap, GpImage};
 
 const W: i32 = 316;
@@ -40,16 +41,6 @@ pub(super) fn rects() -> Vec<(RECT, Act)> {
 pub(super) fn part(x: i32) -> f32 {
     let b = line_box();
     ((x - b.left) as f32 / (b.right - b.left) as f32).clamp(0.0, 1.0)
-}
-
-fn clock(ms: i64) -> String {
-    let s = ms.max(0) / 1000;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
-}
-
-/// Where a track is `now` (ms since 1970) that was at `pos` of `len` at the time `at`.
-fn position(playing: bool, pos: i64, len: i64, at: u64, now: u64) -> i64 {
-    (pos + if playing { now.saturating_sub(at) as i64 } else { 0 }).clamp(0, len)
 }
 
 /// Opens the controls over the icon of `dock` (the main one or another monitor's) without taking the focus.
@@ -124,7 +115,7 @@ pub(super) unsafe fn paint(dc: HDC, hot: &dyn Fn(Act) -> bool, [f_small, f_glyph
     let Some(m) = crate::quick::MEDIA.lock().ok().and_then(|m| m.clone()) else {
         SelectObject(dc, f_semi);
         let (w, h) = size();
-        return text(dc, t!("Ничего не воспроизводится", "Nothing playing", ar: "لا شيء قيد التشغيل", ja: "再生中のメディアはありません", pt: "Nada em reprodução", zh: "没有正在播放的内容", cs: "Nic se nepřehrává", es: "Nada en reproducción", tw: "目前沒有播放任何內容", ko: "재생 중인 항목 없음", uk: "Нічого не відтворюється", fr: "Aucune lecture en cours", de: "Keine Wiedergabe", tr: "Çalan bir şey yok", pl: "Nic nie jest odtwarzane"), r(PAD, 0, w - PAD, h), pal().dim, DT_CENTER);
+        return text(dc, nothing(), r(PAD, 0, w - PAD, h), pal().dim, DT_CENTER);
     };
     if hot(Act::Player) { wash(dc, r(PAD - 6, PAD - 6, W - PAD + 6, PAD + COVER + 6), 0.1, sc(16)); }
     let (cover, img) = (cover_box(), art());
@@ -137,7 +128,7 @@ pub(super) unsafe fn paint(dc: HDC, hot: &dyn Fn(Act) -> bool, [f_small, f_glyph
     }
     let left = PAD + COVER + 13;
     let named = !m.artist.is_empty();
-    let title = if m.title.is_empty() { t!("Без названия", "Untitled", ar: "بلا عنوان", ja: "タイトルなし", pt: "Sem título", zh: "无标题", cs: "Bez názvu", es: "Sin título", tw: "未命名", ko: "제목 없음", uk: "Без назви", fr: "Sans titre", de: "Ohne Titel", tr: "Adsız", pl: "Bez tytułu") } else { m.title.as_str() };
+    let title = if m.title.is_empty() { untitled() } else { m.title.as_str() };
     SelectObject(dc, f_semi);
     text(dc, title, r(left, if named { PAD + 11 } else { PAD }, W - PAD, if named { PAD + 33 } else { PAD + COVER }), pal().text, DT_LEFT | DT_END_ELLIPSIS);
     SelectObject(dc, f_small);
