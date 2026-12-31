@@ -50,25 +50,44 @@ The dock is WinRust's glass dock in two pieces: Start and the apps in one, backg
 
 ### Desktop widgets
 
-- **Clock, today, month, system and music**: cards on the wallpaper, behind every window, light or dark as Windows is. The system card shows the CPU, the memory and the disk as three rings. None is there at first: right-click the desktop, "Widgets", or Settings, Personalization. Drag them where you like: they stand on the same grid as the icons, and an icon and a widget never cover each other.
-- **Click them**: the clock and the calendars open the date panel, the system card opens the task manager.
+- **Clock, today, month, system, music, batteries, notes, photos, world clock and countdown**: cards on the wallpaper, behind every window, light or dark as Windows is. The system card shows the CPU, the memory and the disk as three rings. None is there at first: right-click the desktop, "Widgets", or Settings, Personalization. Drag them where you like: they stand on the same grid as the icons, and an icon and a widget never cover each other.
+- **Three sizes**: right-click a widget for small, medium or large. Each size has a layout of its own.
+- **Notes, photos, world clock and countdown**: write on the note card itself, show the pictures of a folder you choose, pick your cities, count the days to a date. None of them needs the internet.
+- **Batteries**: rings for the battery of the PC and for the connected devices that tell their level.
+- **Click them**: the clock and the calendars open the date panel, the system card opens the task manager, the batteries the Bluetooth panel.
 - **Music**: the cover, the song, a line you can click to jump, and back, play and next. The card is hidden while nothing plays and leaves 30 seconds after a pause; its place stays free. A click on the cover opens the player. The time and the line are there only if the player tells Windows where the song is.
 - **Win+W** moves the windows aside so you see your widgets, and brings them back, like Win+D. The widgets board of Windows no longer opens with it.
 
-<p align="center"><img src="docs/winrapple/widgets.png" alt="The five widgets on a sample wallpaper, light above and dark below: clock, today, month, system and music with a sample song" width="100%"></p>
+<p align="center"><img src="docs/winrapple/widgets.png" alt="Five of the widgets on a sample wallpaper, light above and dark below: clock, today, month, system and music with a sample song" width="100%"></p>
+
+<p align="center"><img src="docs/winrapple/widgets-more.png" alt="World clock, countdown, note and photo widgets in the large size, with sample content, light above and dark below" width="100%"></p>
 
 ### Desktop icons
 
 - **One shape for every app**: square icons lose their corners, others stand on a light or dark tile. Folders and files keep their own shape. The small shortcut arrows are gone too. Settings, Personalization, "Desktop icons" has a switch for each.
-- **Dragging**: under the pointer is the icon itself, a little see-through, with a number when you take several. A fainter one shows where it will land.
+- **Dragging**: under the pointer is the icon itself, a little see-through, with a number when you take several. A fainter one shows where it will land. Files dragged out of a folder window look the same.
 
 <p align="center"><img src="docs/winrapple/icons.png" alt="Six Windows programs on the desktop, with rounded app icons off and on" width="70%"></p>
 
 <p align="center"><img src="docs/winrapple/dragging.png" alt="A dragged icon under the pointer, and three dragged at once with a red number" width="50%"></p>
 
+### Files
+
+- **Coloured tags**: a file or folder can have several. They show as dots in lists, on icons and on the desktop, and the sidebar lists everything of one colour. A tag stays with the file when you rename or move it in winrapple, not when another program does.
+- **Columns**: View, "Columns" (Ctrl+Shift+7) shows the folders on the way side by side.
+- **Choosing a folder** opens a window of winrapple instead of the old "Select Folder" one, in the programs of winrapple. The Windows one is still a button away.
+
+<p align="center"><img src="docs/winrapple/tags.png" alt="A folder of sample files with coloured tags" width="49%"> <img src="docs/winrapple/columns.png" alt="Column view: sample folders side by side" width="49%"></p>
+
+### Colour picker
+
+- **Win+Shift+C**: the screen stands still under a round loupe. A click or Enter copies the colour under it, the arrow keys move by one pixel, Esc leaves. Settings, Taskbar, "Screenshots" has the shortcut and the format, HEX or RGB.
+
+<p align="center"><img src="docs/winrapple/picker.png" alt="The loupe of the colour picker with the code of the colour below, light and dark" width="45%"></p>
+
 ### Quick Look
 
-- **Press Space on a file** and it opens on a card over its folder, or over the desktop: a picture, the text of a text file, or the icon with kind, size and date. The arrow keys go on to the next file, Space or Esc closes the card. Videos and PDFs show a still picture when Windows has one; they do not play.
+- **Press Space on a file** and it opens on a card over its folder, or over the desktop: a picture, the text of a text file, or the icon with kind, size and date. The arrow keys go on to the next file, Space or Esc closes the card. Space on a video plays it, with a line to move in it. PDFs show a still picture when Windows has one.
 
 <p align="center"><img src="docs/winrapple/quicklook-photo-light.png" alt="Quick Look with a sample picture, light" width="45%"> <img src="docs/winrapple/quicklook-photo-dark.png" alt="Quick Look with a sample picture, dark" width="45%"><br><img src="docs/winrapple/quicklook-note-light.png" alt="Quick Look with a sample text file, light" width="45%"> <img src="docs/winrapple/quicklook-note-dark.png" alt="Quick Look with a sample text file, dark" width="45%"></p>
 
