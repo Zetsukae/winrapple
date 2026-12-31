@@ -18,7 +18,7 @@ mod overlay_boot;
 mod restarts;
 mod runonce;
 mod schedule;
-mod shell;
+mod shell; mod stray_folder;
 
 use autostart::{autostart, night_light_cmd, startup_run};
 use overlay::{DesktopPolicy, bootstrap, overlay, replace_on};
