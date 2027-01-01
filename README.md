@@ -2,6 +2,8 @@
 
 <p align="center"><b>WinRust, redrawn to feel more like Apple.</b></p>
 
+<p align="center"><a href="https://ko-fi.com/G3G527AKUH"><img src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy Me a Coffee at ko-fi.com" height="36"></a></p>
+
 <p align="center"><img src="docs/winrapple/dock-light.png" alt="The dock, light, with sample apps: the icon under the pointer grows" width="90%"><br><img src="docs/winrapple/dock-dark.png" alt="The dock, dark" width="90%"></p>
 <p align="center"><img src="docs/winrapple/settings-light.png" alt="Settings: a plain sidebar with coloured icon squares, and cards, light" width="49%"> <img src="docs/winrapple/settings-dark.png" alt="Settings: a plain sidebar with coloured icon squares, and cards, dark" width="49%"></p>
 <p align="center"><img src="docs/winrapple/explorer-light.png" alt="The file manager: one bar with the path and the window buttons, blue folders, striped rows, light" width="49%"> <img src="docs/winrapple/explorer-dark.png" alt="The file manager: one bar with the path and the window buttons, blue folders, striped rows, dark" width="49%"></p>
@@ -11,7 +13,7 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 > [!WARNING]
 > winrapple is new, and so far I have only used it on my own PC. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
 
-If you like winrapple, you can [support me on Ko-fi](https://ko-fi.com/zetsukae): it goes into my future projects. To support WinRust itself, sponsor [one of its maintainers](https://github.com/sponsors/Gh0st2222).
+If you like winrapple, a tip on [Ko-fi](https://ko-fi.com/zetsukae) goes into my future projects. To support WinRust itself, sponsor [one of its maintainers](https://github.com/sponsors/Gh0st2222).
 
 ## New compared to WinRust
 
