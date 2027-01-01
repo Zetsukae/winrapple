@@ -11,6 +11,8 @@ winrapple is a fork of [WinRust](https://github.com/HuhDept/WinRust) by HuhDept 
 > [!WARNING]
 > winrapple is new, and so far I have only used it on my own PC. Installed in full, it does what WinRust does: it hides the Windows taskbar, turns off Windows Search and can replace Explorer as the shell. It uses the same folders and names as WinRust, so do not install both. Read [what gets installed](docs/WINRUST-README.md#what-gets-installed) and [how to remove it](docs/WINRUST-README.md#remove) first.
 
+If you like winrapple, you can [support me on Ko-fi](https://ko-fi.com/zetsukae): it goes into my future projects. To support WinRust itself, sponsor [one of its maintainers](https://github.com/sponsors/Gh0st2222).
+
 ## New compared to WinRust
 
 ### Desktops, snapping and layouts
